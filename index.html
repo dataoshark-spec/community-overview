@@ -4731,7 +4731,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29I";
+const APP_VERSION = "2026.11.29K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -7049,7 +7049,12 @@ function tPlaceCaretAtPoint(el, x, y){
     } else caretEnd(el);
   } catch(e){ caretEnd(el); }
 }
+const tableChoiceOnlyFields = new Set(["planUnit","area","layout","status"]);
+function isTableChoiceOnly(cell){
+  return tableChoiceOnlyFields.has(cell?.dataset.field);
+}
 function tCellBeginType(cell){
+  if (isTableChoiceOnly(cell)) return;
   if(cell?.getAttribute("aria-readonly")==="true")return;
   if (!cell || !cell.classList.contains("tcell") || !cell.dataset.field || !editMode) return;
   const active = document.activeElement;
@@ -7061,6 +7066,7 @@ function tCellBeginType(cell){
   caretEnd(cell);
 }
 function tCellEdit(cell, x, y, opts){
+  if (isTableChoiceOnly(cell)) return;
   if(cell?.getAttribute("aria-readonly")==="true")return;
   opts = opts || {};
   if (!cell || !cell.classList.contains("tcell") || !cell.dataset.field || !editMode) return;
@@ -7099,6 +7105,7 @@ function tCellInsertPlainText(cell, text){
   }
 }
 function tCellPastePlain(cell, text){
+  if (isTableChoiceOnly(cell)) return;
   if(cell?.getAttribute("aria-readonly")==="true")return;
   if (!cell || !text || !editMode) return;
   if (!tCellIsEditing(cell)) tCellBeginType(cell);
@@ -7271,7 +7278,7 @@ tableWrap.addEventListener("keydown", e => {
   if (!c || !c.classList.contains("tcell") || !c.dataset.field || tCellIsEditing(c)) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (["Tab","Enter","Escape","F2","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End","PageUp","PageDown"].includes(e.key)) return;
-  if(c.getAttribute("aria-readonly")==="true"){e.preventDefault();return;}
+  if(isTableChoiceOnly(c) || c.getAttribute("aria-readonly")==="true"){e.preventDefault();return;}
   if (e.key === "Delete" || e.key === "Backspace"){
     e.preventDefault(); c.textContent = ""; tCommitCell(c); refreshAreaFilteredRow(c); return;
   }
@@ -14849,7 +14856,7 @@ function paintPropertyState(state){
       event.stopPropagation();if(event.key==='Enter'&&!event.isComposing&&!event.repeat){if(event.target.hasAttribute('data-full-name')){event.preventDefault();saveFullName();}else if(event.target.hasAttribute('data-add-input')){event.preventDefault();add();}else if(event.target.hasAttribute('data-rename-input')){event.preventDefault();rename();}}return;
     }
     if(tint.contains(event.target)&&!event.target.closest('#miniColorDialog')){event.stopPropagation();return;}
-    if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' ')&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target);}
+    if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target);}
   },true);
   const placeOpen=()=>{if(active)place();};
   window.addEventListener('resize',placeOpen);
