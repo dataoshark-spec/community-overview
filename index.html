@@ -4731,7 +4731,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29K";
+const APP_VERSION = "2026.11.29L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9019,12 +9019,17 @@ function closeFormChoice(returnFocus = false){
 function positionFormChoice(){
   if(!activeChoice) return;
   const control = activeChoice.parentElement;
-  const bounds = control.closest(".modal-body").getBoundingClientRect();
+  const body = control.closest(".modal-body");
+  const bounds = body.getBoundingClientRect();
   const anchor = control.getBoundingClientRect();
-  const width = Math.min(Math.max(anchor.width,249),control.closest(".modal-body").clientWidth-16);
-  choiceMenu.style.width = width+"px";
-  choiceMenu.style.left = Math.min(0,bounds.right-8-width-anchor.left)+"px";
-  const viewport=window.visualViewport;
+  const viewport = window.visualViewport;
+  const bodyLeft = bounds.left + body.clientLeft;
+  const viewportLeft = viewport?.offsetLeft ?? 0;
+  const left = Math.max(bodyLeft, viewportLeft) + 8;
+  const right = Math.min(bodyLeft + body.clientWidth, viewportLeft + (viewport?.width ?? innerWidth)) - 8;
+  const width = Math.min(Math.max(anchor.width, 249), Math.max(0, right - left));
+  choiceMenu.style.width = width + "px";
+  choiceMenu.style.left = (Math.max(left, Math.min(anchor.left, right - width)) - anchor.left) + "px";
   const top=Math.max(bounds.top,viewport?.offsetTop ?? 0);
   const bottom=Math.min(bounds.bottom,viewport ? viewport.offsetTop+viewport.height : innerHeight);
   const below=Math.max(0,Math.floor(bottom-anchor.bottom-8));
