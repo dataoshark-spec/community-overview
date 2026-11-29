@@ -874,18 +874,16 @@ async function openCommunityTarget(value){
   #modalBg .form-row-four input{min-width:0;width:100%;padding-inline:clamp(4px,1.5vw,10px);}
   #modalBg .form-choice-field{display:grid;align-content:start;gap:5px;min-width:0;}
   .form-choice-control{position:relative;min-width:0;}
-  #modalBg .form-choice-control input{padding-right:26px;}
-  .form-choice-arrow{position:absolute;inset:1px 1px 1px auto;width:24px;border-radius:0 9px 9px 0;}
+  #modalBg .form-choice-control > input{appearance:none;padding-right:26px;text-align:start;text-overflow:ellipsis;cursor:pointer;}
+  .form-choice-arrow{position:absolute;inset:1px 1px 1px auto;width:24px;pointer-events:none;}
   .form-choice-arrow::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-25%);border:3px solid transparent;border-top-color:var(--ink-soft);pointer-events:none;}
-  #modalBg button.form-choice-arrow{padding:0;border:0;background:transparent;color:inherit;cursor:pointer;}
-  .form-choice-arrow[aria-expanded="true"]::after{transform:translate(-50%,-75%) rotate(180deg);}
+  [data-options-for][aria-expanded="true"] + .form-choice-arrow::after{transform:translate(-50%,-75%) rotate(180deg);}
   .form-choice-control:has(.form-choice-menu){z-index:21;}
   #modalBg .form-choice-menu{display:flex;right:auto;min-width:0;max-width:none;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;}
   #modalBg .form-choice-menu.opens-up{top:auto;bottom:calc(100% + 6px);}
   #modalBg .form-choice-menu .cselect-opt{flex:none;min-height:34px;}
   #modalBg .form-choice-menu .cselect-opt:focus-visible{outline:1px solid var(--accent-deep);outline-offset:-1px;}
     #modalBg .form-choice-control:focus-within>input,#modalBg .form-choice-control:has(.form-choice-menu)>input{border-color:var(--accent-deep);box-shadow:0 0 0 3px var(--accent-tint);}
-  #modalBg button.form-choice-arrow:focus{outline:none;box-shadow:none;}
   #modalBg .form-choice-menu{padding:6px 6px 0;overflow:hidden;}
   #modalBg .form-choice-menu.short-choice-space{overflow-y:auto;}
   .short-choice-space .choice-list{flex:none;overflow:visible;}
@@ -3323,20 +3321,20 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <div class="modal-body">
         <div class="form-row-four">
           <div class="form-choice-field">
-            <label for="f_planUnit">重劃區</label>
-            <div class="form-choice-control"><input id="f_planUnit" autocomplete="off"><button type="button" class="form-choice-arrow" data-options-for="planUnit" aria-label="選擇重劃區" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"></button></div>
+            <label id="label_planUnit" for="f_planUnit">重劃區</label>
+            <div class="form-choice-control"><input id="f_planUnit" type="button" data-options-for="planUnit" aria-labelledby="label_planUnit f_planUnit" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
           </div>
           <div class="form-choice-field">
-            <label for="f_area">區域</label>
-            <div class="form-choice-control"><input id="f_area" autocomplete="off"><button type="button" class="form-choice-arrow" data-options-for="area" aria-label="選擇區域" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"></button></div>
+            <label id="label_area" for="f_area">區域</label>
+            <div class="form-choice-control"><input id="f_area" type="button" data-options-for="area" aria-labelledby="label_area f_area" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
           </div>
           <div class="form-choice-field">
-            <label for="f_layout">格局</label>
-            <div class="form-choice-control"><input id="f_layout" autocomplete="off"><button type="button" class="form-choice-arrow" data-options-for="layout" aria-label="選擇格局" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"></button></div>
+            <label id="label_layout" for="f_layout">格局</label>
+            <div class="form-choice-control"><input id="f_layout" type="button" data-options-for="layout" aria-labelledby="label_layout f_layout" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
           </div>
           <div class="form-choice-field">
-            <label for="f_status">狀態</label>
-            <div class="form-choice-control"><input id="f_status" autocomplete="off"><button type="button" class="form-choice-arrow" data-options-for="status" aria-label="選擇狀態" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"></button></div>
+            <label id="label_status" for="f_status">狀態</label>
+            <div class="form-choice-control"><input id="f_status" type="button" data-options-for="status" aria-labelledby="label_status f_status" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
           </div>
         </div>
         <div class="row2 name-floor-row">
@@ -4733,7 +4731,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29H";
+const APP_VERSION = "2026.11.29I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9156,7 +9154,7 @@ function openFormChoice(button){
   const footer=document.createElement("div");footer.className="choice-custom";
   footer.innerHTML='<input data-custom maxlength="80" aria-label="自訂選項" placeholder="自訂…" autocomplete="off"><p class="choice-feedback" role="status"></p><button type="button" data-add-choice class="btn-primary">加入</button>';
   choiceMenu.replaceChildren(list,footer);
-  choiceMenu.setAttribute("aria-label",button.getAttribute("aria-label"));
+  choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
   button.parentElement.append(choiceMenu);
   positionFormChoice();
@@ -9166,7 +9164,7 @@ function openFormChoice(button){
 }
 for(const button of choiceButtons){
   button.addEventListener("click",()=>activeChoice===button?closeFormChoice():openFormChoice(button));
-  F[button.dataset.optionsFor].addEventListener("keydown",e=>{
+  button.addEventListener("keydown",e=>{
     if(e.key==="ArrowDown" && !e.isComposing){e.preventDefault();openFormChoice(button);}
   });
 }
