@@ -1333,13 +1333,13 @@ async function openCommunityTarget(value){
   .tlinks{overflow:hidden;}   /* 連結格:即使欄寬瞬間小於三顆膠囊,也裁切不外溢到隔壁欄 */
   .tchips{display:flex;justify-content:center;width:100%;gap:5px;flex-wrap:nowrap;}
   .tchip{font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer;border-radius:7px;padding:5px 8px;border:1px solid var(--line);
-    color:var(--text-faint);background:var(--surface-1);user-select:none;transition:all .12s;position:relative;}
+    color:var(--text-faint);background:var(--surface-1);user-select:none;transition:color .12s,background-color .12s,border-color .12s;position:relative;}
   .tchip.on{color:#27353D;background:var(--accent);border-color:var(--accent);}
   .tchip.on.leju{background:#C6553F;border-color:#C6553F;}
   .tchip.on.n591{background:#2C6FB0;border-color:#2C6FB0;}
   .tchip:not(.on):hover::after{content:"＋";position:absolute;top:-5px;right:-5px;width:14px;height:14px;font-size:.6rem;line-height:14px;text-align:center;border-radius:50%;background:var(--ink-soft);color:#fff;}
   .tdel{padding:7px;text-align:center;}
-  .tdel button{position:relative;display:flex;margin-inline:auto;align-items:center;justify-content:center;width:32px;height:31px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink-soft);cursor:pointer;transition:all .15s;
+  .tdel button{position:relative;display:flex;margin-inline:auto;align-items:center;justify-content:center;width:32px;height:31px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink-soft);cursor:pointer;transition:color .15s,background-color .15s,border-color .15s;
     touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}   /* relative:長按描邊(lp-ring)要以按鈕自身定位;flex:圖示真置中;touch-action:手機長按不被捲動手勢攔走 */
   .tdel button svg{display:block;}
   .table-wrap:not(.tsel-on) .tdel button:active,
@@ -1398,7 +1398,7 @@ async function openCommunityTarget(value){
   @media(max-width:440px){#discreetChoices{grid-template-columns:repeat(2,minmax(0,1fr));}}
   @media(pointer:coarse){#discreetChoices label{min-height:44px;}}
   .exp-focus-btn{display:none;}
-  .table-mode .exp-focus-btn,.exp-focus-btn.discreet-toggle{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:all .15s;}
+  .table-mode .exp-focus-btn,.exp-focus-btn.discreet-toggle{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
   @media (hover:hover){ .table-mode .exp-focus-btn:not(.on):hover,.exp-focus-btn.discreet-toggle:not(.on):hover{border-color:var(--border-2);} }
@@ -4733,7 +4733,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29D";
+const APP_VERSION = "2026.11.29E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
