@@ -1427,11 +1427,13 @@ async function openCommunityTarget(value){
      改用與 .dtl-body 相同的 15px 節奏;段內標題→自己的內容框仍是 8px,分群才清楚。 */
   .dtl-notes{display:flex;flex-direction:column;gap:15px;}
   .dtl-sec{display:flex;flex-direction:column;gap:8px;}
-  .dtl-area-toggle{width:100%;min-height:26px;padding:0;border:0;background:none;text-align:start;font-family:inherit;cursor:pointer;}
-  .dtl-area-toggle .dtl-chevron{box-sizing:border-box;margin-inline-start:auto;padding:7px;width:26px;height:26px;color:var(--text-faint);transition:transform .18s ease;}
+  .dtl-area-toggle{margin-inline-start:auto;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:none;cursor:pointer;}
+  .dtl-area-toggle .dtl-chevron{box-sizing:border-box;width:12px;height:12px;color:var(--text-faint);transition:transform .18s ease;}
   .dtl-area-toggle[aria-expanded=true] .dtl-chevron{transform:rotate(180deg);}
+  #dtlAreaFields:not([hidden]){display:grid;gap:8px;}
+  #dtlAreaFields .dtl-h{color:var(--ink-soft);}
   .dtl-area-toggle:focus-visible{outline:1px solid var(--accent-deep);outline-offset:2px;border-radius:5px;}
-  @media(hover:hover){.dtl-area-toggle:hover .dtl-chevron{background:var(--surface-2);border-radius:7px;}}
+  @media(hover:hover){.dtl-area-toggle:hover{background:var(--surface-2);}}
   @media(prefers-reduced-motion:reduce){.dtl-area-toggle .dtl-chevron{transition:none;}}
   .dtl-h{display:flex;align-items:center;gap:7px;font-size:.86rem;font-weight:800;color:var(--ink);letter-spacing:.02em;}
   .dtl-h svg{width:15px;height:15px;color:var(--accent);flex:none;}
@@ -4731,7 +4733,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29L";
+const APP_VERSION = "2026.11.29M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9291,7 +9293,6 @@ function renderDetailBody(d, areaExpanded=false){
   }
   // 區段/格內小圖示
   const headingIcon = paths => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
-  const locationIcon=headingIcon('<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/>');
   const infoIcon=headingIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/>');
   const rulerIcon=headingIcon('<path d="m3 15 12-12 6 6L9 21zM13 5l2.5 2.5M10 8l2 2M7 11l2.5 2.5"/>');
   const IC_USER  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.6-3.4 4.3-5 7.5-5s5.9 1.6 7.5 5"/></svg>';
@@ -9322,14 +9323,16 @@ function renderDetailBody(d, areaExpanded=false){
     }).join("")).join("");
     return `<div class="dtl-card dtl-field-grid ${extraClass}">${content}</div>`;
   }
-  function section(icon, title, content){
-    return content ? `<div class="dtl-sec"><div class="dtl-h">${icon}${title}</div>${content}</div>` : "";
+  function section(icon, title, content, action = ""){
+    return content ? `<div class="dtl-sec"><div class="dtl-h">${icon}${title}${action}</div>${content}</div>` : "";
   }
   const locationGrid=grid([["planUnit","area"]]);
-  const location=locationGrid ? `<div class="dtl-sec"><button type="button" class="dtl-h dtl-area-toggle" aria-expanded="${areaExpanded}" aria-controls="dtlAreaFields">${locationIcon}區域<svg class="dtl-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button><div id="dtlAreaFields" ${areaExpanded?"":"hidden"}>${locationGrid}</div></div>` : "";
-  const basic = section(infoIcon, "基本資料", grid([
+  const areaToggle = locationGrid ? `<button type="button" class="dtl-area-toggle" aria-label="區域資料" aria-expanded="${areaExpanded}" aria-controls="dtlAreaFields"><svg class="dtl-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : "";
+  const location = locationGrid ? `<div id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">區域</div>${locationGrid}</div>` : "";
+  const basicGrid = grid([
     ["price","layout","floor"], ["addr"], ["floorPrice","cost"]
-  ], "dtl-basic"));
+  ], "dtl-basic");
+  const basic = section(infoIcon, "基本資料", basicGrid + location, areaToggle);
   const measurements = section(rulerIcon, "坪數", grid([
     ["totalArea","mainPlus"], ["mainArea","ancillaryArea"]
   ]));
@@ -9338,7 +9341,7 @@ function renderDetailBody(d, areaExpanded=false){
   const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg)?needToViewHTML(needSeg(d,sg)):'<span class="tneed-ph">—</span>')+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
   const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-h">${IC_DOC}${esc(communityFieldLabel("note"))}</div><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
-  body.innerHTML = location + basic + measurements + agent + segHTML;
+  body.innerHTML = basic + measurements + agent + segHTML;
   if (segHTML){
     const id = d.id;
     initNeedFontControls(body,()=>items.find(x=>x.id===id),(sg,size)=>commitNeedFontSize(id,sg,size));
