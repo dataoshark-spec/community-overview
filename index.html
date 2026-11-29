@@ -4733,7 +4733,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29E";
+const APP_VERSION = "2026.11.29F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -8063,6 +8063,7 @@ function getFilteredItems(linkSelections = listFilters().links, scope = itemsInC
 let lastTableKey=null,lastCardKey=null,lastTableBody=null,lastCardNode=null;
 let returnTable=null,returnTimer=0,returnPosition=null;
 const navigationRender=Symbol("navigationRender");
+const settingsCardReturn=Symbol("settingsCardReturn");
 const viewPositions={card:0,table:{top:0,left:0}};
 const desktopTableLayout=matchMedia("(min-width:820px)");
 function releaseReturnTable(){
@@ -8127,8 +8128,9 @@ function applyFilter(resumeTable=null){
     lastTableKey=key;
   } else {
     tableWrap.style.display = "none"; cardsEl.style.display = "";
-    const key=!editMode&&!selectMode?tableContentKey(list,emptyText):null;
-    if(resumeTable!==navigationRender||!key||key!==lastCardKey||lastCardNode!==cardsEl.firstElementChild){
+    const key=!selectMode?tableContentKey(list,emptyText):null;
+    const reuseCardView=resumeTable===settingsCardReturn||(!editMode&&resumeTable===navigationRender);
+    if(!reuseCardView||!key||key!==lastCardKey||lastCardNode!==cardsEl.firstElementChild){
       cardsEl.innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty">${emptyText}</p>`;
     }
     lastCardNode=cardsEl.firstElementChild;lastCardKey=key;
@@ -12402,7 +12404,7 @@ function closeSettings(event){
     settingsListReturn=null;
     listView.classList.add("active");
     syncTableMode();
-    applyFilter(navigationRender);
+    applyFilter(viewMode==="card"?settingsCardReturn:navigationRender);
     updateLH();
     if(viewMode==="table")syncTableChrome();
     const body=tableWrap.querySelector(".tbody-wrap"),head=tableWrap.querySelector(".thead-wrap");
