@@ -1199,7 +1199,7 @@ async function openCommunityTarget(value){
   @media(min-width:820px){
     #app.table-mode.returning-to-cover,#app.table-mode.table-behind-settings{max-width:480px;}
     #app:is(.returning-to-cover,.table-behind-settings) .list:not(.active){
-      display:flex;position:fixed;top:0;left:2vw;width:96vw;visibility:hidden;pointer-events:none;
+      display:flex;position:fixed;top:0;left:2vw;width:96vw;visibility:hidden;opacity:0;pointer-events:none;
     }
   }
   /* ===== editable table ===== */
@@ -4733,7 +4733,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29C";
+const APP_VERSION = "2026.11.29D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
