@@ -1188,6 +1188,7 @@ async function openCommunityTarget(value){
   .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;}
   .mode-btn svg{width:18px;height:18px;}
   .mode-btn.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+  [data-theme="dark"] .mode-btn.on{background:var(--accent);border-color:var(--accent);color:var(--paper);}
   @media (hover:hover){ .mode-btn:not(.on):hover{border-color:var(--border-2);color:var(--ink);} }
   .mode-btn:active{transform:scale(.94);}
 
@@ -4732,7 +4733,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29B";
+const APP_VERSION = "2026.11.29C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
