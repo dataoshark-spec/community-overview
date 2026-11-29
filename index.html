@@ -1973,7 +1973,7 @@ button.cl-district-bar{cursor:pointer;}
 
   /* table-row-hover:start — visual-only pointer feedback; keep row geometry and alerts. */
   .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover{
-    --row-hover-tint:rgba(15,122,95,.10);--row-hover-line:rgba(15,122,95,.36);
+    --row-hover-tint:color-mix(in srgb,var(--accent-deep) 10%,transparent);--row-hover-line:color-mix(in srgb,var(--accent-deep) 36%,transparent);
   }
   .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-warn{
     --row-hover-tint:rgba(193,137,16,.10);--row-hover-line:rgba(169,112,4,.38);
@@ -1982,7 +1982,7 @@ button.cl-district-bar{cursor:pointer;}
     --row-hover-tint:rgba(204,65,37,.08);--row-hover-line:rgba(192,65,37,.36);
   }
   [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover{
-    --row-hover-tint:rgba(91,203,167,.13);--row-hover-line:rgba(111,217,183,.40);
+    --row-hover-tint:color-mix(in srgb,var(--accent-deep) 13%,transparent);--row-hover-line:color-mix(in srgb,var(--accent-deep) 40%,transparent);
   }
   [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-warn{
     --row-hover-tint:rgba(242,183,64,.12);--row-hover-line:rgba(242,183,64,.45);
@@ -4732,7 +4732,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.27U";
+const APP_VERSION = "2026.11.29A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
