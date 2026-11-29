@@ -4732,7 +4732,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.11.29A";
+const APP_VERSION = "2026.11.29B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -17895,7 +17895,18 @@ function choose(first,last,base,toggle){
  if(toggle&&base.has(last))selection.delete(last);
  paint();
 }
+// Track the press as well as the click: finishing a range drag over the margin must keep the range.
+const backgroundSurfaces='html,body,#app,#list,.list-header,.topbar,.tabs-row,.tabs,.search,.controls,.sort-controls,.sort-primary,.table-setup-tools,.ctrl-right,#listCountSpace,#tableWrap,.tbody-wrap';
+let backgroundPress=null;
+function selectionBackground(e){
+ const el=e.target;
+ if(!(el instanceof HTMLElement)||!el.matches(backgroundSurfaces))return false;
+ const rect=el.getBoundingClientRect();
+ const x=e.clientX-rect.left-el.clientLeft,y=e.clientY-rect.top-el.clientTop;
+ return x>=0&&x<el.clientWidth&&y>=0&&y<el.clientHeight;
+}
 window.addEventListener('pointerdown',e=>{
+ backgroundPress=e.isPrimary&&e.button===0&&on()&&selectionBackground(e)?e.target:null;
  if(menu.contains(e.target)||badge.contains(e.target))return;
  if(!menu.hidden)hideMenu();
  swallowClick=false;gesture=null;
@@ -17930,10 +17941,13 @@ window.addEventListener('pointermove',e=>{
  gesture.last=k;choose(gesture.start,k,gesture.base,false);
 },true);
 window.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}},true);
-window.addEventListener('pointercancel',()=>{gesture=null;swallowClick=false},true);
-window.addEventListener('blur',()=>{gesture=null;swallowClick=false;hideMenu()});
+window.addEventListener('pointercancel',()=>{backgroundPress=null;gesture=null;swallowClick=false},true);
+window.addEventListener('blur',()=>{backgroundPress=null;gesture=null;swallowClick=false;hideMenu()});
 window.addEventListener('dragstart',e=>{if(gesture&&cellAt(e.target))e.preventDefault()},true);
 window.addEventListener('click',e=>{
+ const dismiss=backgroundPress===e.target&&e.button===0&&on()&&selectionBackground(e);
+ backgroundPress=null;
+ if(dismiss){clear();return;}
  if(swallowClick&&table.contains(e.target)){swallowClick=false;halt(e);return;}
  const k=cellAt(e.target);if(!k||!available()||!touchSelecting)return;
  halt(e);if(selection.has(k))selection.delete(k);else selection.add(k);
