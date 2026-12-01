@@ -1191,10 +1191,6 @@ async function openCommunityTarget(value){
   .mode-btn:active{transform:scale(.94);}
 
   @media(min-width:820px){
-    #cards .cp-card{content-visibility:auto;contain-intrinsic-block-size:auto 235px;}
-    #cards .compact-card{contain-intrinsic-block-size:auto 86px;}
-  }
-  @media(min-width:820px){
     #app.table-mode.returning-to-cover,#app.table-mode.table-behind-settings{max-width:480px;}
     #app:is(.returning-to-cover,.table-behind-settings) .list:not(.active){
       display:flex;position:fixed;top:0;left:2vw;width:96vw;visibility:hidden;opacity:0;pointer-events:none;
@@ -4854,7 +4850,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02H";
+const APP_VERSION = "2026.12.02K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -12540,9 +12536,15 @@ function applyBackup(parsed){
   if(typeof hideNeedHover==="function") hideNeedHover();
   items=next.items;cats=next.cats;deleted=next.deleted;window._resetAt=next.resetAt;
   window.__catsTs=next.catsTs;window.__settingsTs=next.settingsTs;
-  applySettings(next.settings);resetListFilters();visiblePreferences=PropertyCore.clone(collectSettings());
-  renderCover();applyFilter();
-  onLocalChange("data");toast("已匯入 "+items.length+" 筆物件");
+  applySettings(next.settings,false);resetListFilters();visiblePreferences=PropertyCore.clone(collectSettings());
+  renderCover();
+  if(listView.classList.contains("active"))applyFilter();
+  lastAppliedPropertySignature=propertySignature(next);
+  onLocalChange("data");
+  // Saving local defaults can also merge another window's changes.
+  const saved=PropertyCore.local().current;
+  if(propertySignature(saved)!==lastAppliedPropertySignature)paintPropertyState(saved);
+  toast("已匯入 "+items.length+" 筆物件");
   return true;
 }
 
@@ -13017,7 +13019,7 @@ function collectSettings(){
   const communityFeatures=PropertyCore.local().current.settings.communityFeatures;
   return { ...(communityFeatures?{communityFeatures:PropertyCore.clone(communityFeatures)}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(PropertyCore.local().current.settings,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
 }
-function applySettings(s){
+function applySettings(s,renderList=true){
   if (!s || typeof s !== "object") return;
   s=PropertyCore.settings(s);
   districtTabs=s.communityFeatures?.values.districtTabs||{order:[],initial:''};
@@ -13046,7 +13048,7 @@ function applySettings(s){
   loadFloorFilterSettings(s);
   if (s.colFilter || s.fltP || s.tableColFilter || s.tableFltP || s.tableAreaRanges || s.tableFloorRanges || Object.hasOwn(s,"tableNumericOrder")){ applyColFilterState(s); saveColFilterState(regularFilters); }
   window.CommunityData?.refresh("apply");
-  applyFilter();
+  if(renderList)applyFilter();
 }
 applySettings(PropertyCore.local().current.settings);
 visiblePreferences=PropertyCore.clone(collectSettings());
@@ -14484,18 +14486,20 @@ function showFormConflict(message){
  b.onclick=()=>PropertyCore.download({app:"community-table-v3-form-draft",id:editingId,base:formBaseRec,values:readDraftRec()},"社區總覽_保留草稿.json");
  notice.append(p,b);notice.scrollIntoView({block:"nearest"});
 }
+function propertySignature(state){return JSON.stringify(PropertyCore.mainFrom(state));}
+let lastAppliedPropertySignature=propertySignature(PropertyCore.local().current);
 function paintPropertyState(state){
  PropertyCore.local().acknowledge(state);
  window.propertyUndo?.refresh();
  items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
  window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
- applySettings(state.settings);visiblePreferences=PropertyCore.clone(collectSettings());
- renderCover();renderSortOptions();applyFilter();
+ applySettings(state.settings,false);visiblePreferences=PropertyCore.clone(collectSettings());
+ renderCover();renderSortOptions();
+ if(listView.classList.contains("active"))applyFilter();
+ lastAppliedPropertySignature=propertySignature(state);
 }
 (function(){
- let timer=null,pending=false,refreshing=false,lastPaint="";
- const signature=s=>JSON.stringify(PropertyCore.mainFrom(s));
- lastPaint=signature(PropertyCore.local().current);
+ let timer=null,pending=false,refreshing=false;
  function queue(){pending=true;clearTimeout(timer);timer=setTimeout(run,2000);}
  function run(force=false){
   if(force)pending=true;
@@ -14505,7 +14509,7 @@ function paintPropertyState(state){
   refreshing=true;
   try{
    const latest=PropertyCore.local().readLatest();
-   if(signature(latest)!==lastPaint){paintPropertyState(latest);lastPaint=signature(latest);}
+   if(propertySignature(latest)!==lastAppliedPropertySignature)paintPropertyState(latest);
    pending=false;
    if(window._pendingMerge)applyPendingMergeIfAny();
   }catch(e){
@@ -16332,7 +16336,8 @@ function paintPropertyState(state){
   };
   window.CommunityData.subscribe(()=>{
     if(customOrderOpen())return;
-    refreshProfiles();renderSortOptions();applyFilter();
+    refreshProfiles();renderSortOptions();
+    if(listView.classList.contains("active"))applyFilter();
   });
   const originalClose=closeCustomOrder;
   closeCustomOrder=function(...args){const result=originalClose(...args);refreshProfiles();renderSortOptions();return result;};
