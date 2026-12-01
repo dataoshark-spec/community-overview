@@ -1936,7 +1936,7 @@ async function openCommunityTarget(value){
 .fo-swatch{height:30px;min-width:0;padding:4px;display:grid;place-items:center;border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer;}
 .fo-swatch[aria-pressed="true"]{border-color:var(--ink-soft);background:var(--surface-2);}
 .fo-swatch span{width:20px;height:20px;border-radius:50%;background:var(--pure);}
-.fo-custom{display:flex;align-items:center;gap:10px;font-size:13px;}.fo-custom input[type="color"]{width:42px;height:30px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px;}.fo-custom .fo-input{width:110px;padding:6px;}
+.fo-custom{display:flex;align-items:center;gap:10px;font-size:13px;}.fo-custom input[type="color"]{width:42px;height:30px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px;}.fo-custom .fo-input{flex:1 1 0;min-width:0;padding:6px;}
 .fo-range{width:100%;margin:4px 0;accent-color:var(--accent-deep);}
 .fo-quick{display:flex;gap:6px;margin:8px 0;}.fo-quick button{flex:1;font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);cursor:pointer;}
 .fo-preview-cell{height:32px;line-height:32px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
@@ -4823,7 +4823,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01W";
+const APP_VERSION = "2026.12.01X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
