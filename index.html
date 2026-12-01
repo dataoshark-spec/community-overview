@@ -890,7 +890,8 @@ async function openCommunityTarget(value){
   .choice-list{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
   .choice-option-row{display:flex;align-items:center;gap:3px;padding:1px 0;}
   #modalBg .choice-option-row .cselect-opt{flex:1;min-width:0;}
-  #modalBg .form-choice-menu .nm{font-weight:400;}
+  #modalBg .form-choice-menu .cselect-opt{gap:6px;}
+  #modalBg .form-choice-menu .nm{flex:0 1 auto;font-weight:400;}
   #modalBg .form-choice-menu .sel .nm{font-weight:600;}
   #modalBg .choice-empty{justify-content:center;color:var(--ink-soft);}
   #modalBg .choice-empty{position:relative;} #modalBg .choice-empty .nm{flex:0 1 auto;} #modalBg .choice-empty .chk{position:absolute;right:10px;}
@@ -1889,10 +1890,10 @@ async function openCommunityTarget(value){
 .fo-close:hover{background:var(--surface-3);color:var(--ink);}
 .fo-line{display:flex;align-items:center;gap:5px;min-height:43px;}
 .fo-option,.fo-clear{font:inherit;border:0;background:transparent;color:var(--ink);text-align:left;border-radius:8px;cursor:pointer;}
-.fo-option{flex:1;min-width:0;min-height:38px;padding:8px 9px;display:flex;align-items:center;justify-content:space-between;gap:4px;}
+.fo-option{flex:1;min-width:0;min-height:38px;padding:8px 9px;display:flex;align-items:center;justify-content:flex-start;gap:6px;}
 .fo-option span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fo-option[aria-pressed="true"],.fo-option:hover{background:var(--surface-2);}
-.fo-check{color:var(--ink-soft);}
+.fo-check{flex:none;color:var(--ink-soft);}
 .fo-clear{width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
@@ -1934,8 +1935,8 @@ async function openCommunityTarget(value){
 .fo-preview-row>[data-preview-field="price"]{flex:none;max-width:36%;text-align:right;}
 .fo-preview-row>span:only-child{max-width:100%;}
 @media(max-width:480px){.fo-preview-cell.fo-preview-row{padding-inline:8px;}}
-.fo-preview-cell.fo-status-preview{height:34px;line-height:32px;border-radius:11px;}
-.fo-preview-cell{height:32px;line-height:32px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
+
+.fo-preview-cell{height:34px;line-height:32px;border-radius:11px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
 @media(pointer:coarse){.fo-color,.fo-rename,.fo-option,.fo-close,.fo-swatch{min-height:44px;}.fo-input{font-size:16px;}.fo-palette{grid-template-columns:repeat(4,1fr);}}
 
 #communityLinkNames{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
@@ -2182,8 +2183,9 @@ button.cl-district-bar{cursor:pointer;}
 .caf-note{font-size:12px;color:var(--ink-soft);line-height:1.6;margin:9px 0 14px;}
 .caf-error{color:var(--danger);font-size:13px;line-height:1.5;margin:10px 0 0;}.caf-error:empty{display:none;}
 .caf-actions{display:flex;gap:8px;margin-top:16px;}.caf-actions>button{flex:1;min-width:0;}
-#fieldOptionMenu .fo-option.caf-community-option{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 4px;}
-#fieldOptionMenu .caf-option-info{grid-column:1/-1;font-size:11px;font-weight:400;color:var(--ink-soft);white-space:normal;text-align:left;line-height:1.4;}
+#fieldOptionMenu .fo-option.caf-community-option{flex-wrap:wrap;row-gap:2px;}
+#fieldOptionMenu .caf-community-option[aria-pressed="true"]>span:first-child{max-width:calc(100% - 1.5em);}
+#fieldOptionMenu .caf-option-info{flex:0 0 100%;font-size:11px;font-weight:400;color:var(--ink-soft);white-space:normal;text-align:left;line-height:1.4;}
 #fieldOptionMenu .caf-picker-status{font-size:11px;color:var(--ink-soft);margin:0 5px 8px;line-height:1.5;}
 @media(max-width:480px){.caf-dialog{padding:14px;}.caf-field{grid-template-columns:49px minmax(0,1fr);}.caf-dialog .fo-input{font-size:16px;}}
 
@@ -2350,13 +2352,13 @@ button.cl-district-bar{cursor:pointer;}
 </style><style id="option-delete-style">
 /* Field option deletion with an explicit, reviewable confirmation. */
 #fieldOptionMenu{width:318px;}
-#fieldOptionMenu[data-field="status"]:has(.fo-add){
+#fieldOptionMenu:has(.fo-add){
   width:max-content;
   min-width:min(248px,calc(100vw - 20px));
   max-width:min(318px,calc(100vw - 20px));
 }
-#fieldOptionMenu[data-field="status"] .fo-option{justify-content:flex-start;gap:6px;}
-#fieldOptionMenu[data-field="status"] .fo-check{flex:none;}
+
+
 #fieldOptionMenu .fo-line{gap:4px;}
 #fieldOptionMenu .fo-delete{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:7px;cursor:pointer;}
 #fieldOptionMenu .fo-delete:hover{border-color:#b66b66;color:#9c4842;background:#faf1ef;}
@@ -4822,7 +4824,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AI";
+const APP_VERSION = "2026.12.02A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15043,7 +15045,7 @@ function paintPropertyState(state){
   function showTint(index){
     const entry=active.options[index];draft={field:active.field,name:entry.name,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
     tint.setAttribute('aria-label',appearanceTitle(entry.name));
-    tint.innerHTML=`<div class="fo-head"><span>${esc(appearanceTitle(entry.name))}</span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">整格預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
+    tint.innerHTML=`<div class="fo-head"><span>${esc(appearanceTitle(entry.name))}</span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
     if(active.field==='status'){
       const scope=document.createElement('div');
       scope.className='fo-type-row';
@@ -15064,8 +15066,8 @@ function paintPropertyState(state){
   function updateStatusPreview(preview,visual){
     const whole=draft.tintScope==='row';
     preview.classList.toggle('fo-preview-row',whole);
-    preview.classList.add('fo-status-preview');
-    preview.previousElementSibling.textContent='即時預覽';
+
+
     const activeRow=cellForActive()?.closest('tr');
     const matches=row=>row?.querySelector('.tcell[data-field="status"]')?.title.trim()===draft.name;
     const rows=tableWrap.querySelectorAll('.tbody-wrap tr[data-id]');
