@@ -1383,23 +1383,25 @@ async function openCommunityTarget(value){
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
   .exp-focus-on .tbody-wrap table:has(tr.exp-open) tbody tr:not(.exp-open):not(.needexp) > td{opacity:.32;transition:opacity .2s;}
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
-  .discreet-toggle{-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
-  #discreetDialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
-  #discreetDialog::backdrop{background:rgba(12,20,18,.45);}
-  #discreetDialog h2{margin:0;font-size:1.1rem;}
-  #discreetDialog p{color:var(--ink-soft);font-size:.84rem;margin:8px 0;}
-  #discreetChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
-  #discreetChoices label{display:flex;align-items:center;gap:7px;min-height:36px;padding:5px 2px;cursor:pointer;}
-  #discreetChoices input{accent-color:var(--accent);width:16px;height:16px;}
-  #discreetDialog .fpanel-foot{justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px;}
+  :is(.discreet-toggle,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
+  :is(#discreetDialog,#statusHideDialog){position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
+  :is(#discreetDialog,#statusHideDialog)::backdrop{background:rgba(12,20,18,.45);}
+  :is(#discreetDialog,#statusHideDialog) h2{margin:0;font-size:1.1rem;}
+  :is(#discreetDialog,#statusHideDialog) p{color:var(--ink-soft);font-size:.84rem;margin:8px 0;}
+  :is(#discreetChoices,#statusHideChoices){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
+  :is(#discreetChoices,#statusHideChoices) label{display:flex;align-items:center;gap:7px;min-height:36px;padding:5px 2px;cursor:pointer;}
+  :is(#discreetChoices,#statusHideChoices) input{accent-color:var(--accent);width:16px;height:16px;}
+  :is(#discreetDialog,#statusHideDialog) .fpanel-foot{justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px;}
   .table-wrap .discreet-empty{margin:0;padding:28px 12px;color:var(--ink-soft);text-align:center;}
-  @media(max-width:440px){#discreetChoices{grid-template-columns:repeat(2,minmax(0,1fr));}}
-  @media(pointer:coarse){#discreetChoices label{min-height:44px;}}
+  @media(max-width:440px){:is(#discreetChoices,#statusHideChoices){grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media(pointer:coarse){:is(#discreetChoices,#statusHideChoices) label{min-height:44px;}}
+  #statusHideChoices label{min-width:0;overflow-wrap:anywhere;}
+  #statusHideChoices input{flex:none;}
   .exp-focus-btn{display:none;}
-  .table-mode .exp-focus-btn,.exp-focus-btn.discreet-toggle{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
+  .table-mode .exp-focus-btn,.exp-focus-btn:is(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
-  @media (hover:hover){ .table-mode .exp-focus-btn:not(.on):hover,.exp-focus-btn.discreet-toggle:not(.on):hover{border-color:var(--border-2);} }
+  @media (hover:hover){ .table-mode .exp-focus-btn:not(.on):hover,.exp-focus-btn:is(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
   .needexp-lab{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.74rem;color:var(--text-faint);font-weight:600;margin-bottom:8px;}
   .needexp-hbtn{flex:none;display:inline-block;font-family:inherit;font-size:.78rem;font-weight:700;color:var(--accent-deep);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:6px 14px;cursor:pointer;}
   .needexp-hbtn-ph{visibility:hidden;pointer-events:none;}
@@ -3258,6 +3260,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
           <button type="button" class="link-filter-trigger" id="linkFilterBtn" aria-label="連結篩選" aria-haspopup="dialog" aria-expanded="false" aria-controls="linkFilterBg">連結 <span aria-hidden="true">▾</span></button>
           <!-- link-filter:end -->
           <button type="button" class="flt-clear-btn" id="fltClearAll" title="清除所有欄位篩選" aria-label="清除所有欄位篩選"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h14l-5.4 6.4V18l-3.2 1.6v-8.2L3.5 5Z"/><path d="m17 16 4.5 4.5M21.5 16 17 20.5"/></svg></button>
+          <button type="button" class="exp-focus-btn" id="statusHideBtn" title="隱藏狀態：點一下切換，長按選擇狀態" aria-label="隱藏狀態" aria-pressed="false" aria-haspopup="dialog" aria-controls="statusHideDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7l4-4h6a1 1 0 0 1 1 1v6l-4 4M14 17l-3.5 3.5a1.7 1.7 0 0 1-2.4 0L3.5 16a1.7 1.7 0 0 1 0-2.4L7 10"/><circle cx="17.3" cy="6.7" r="1"/><path d="m3 3 18 18"/></svg></button>
           <button type="button" class="exp-focus-btn discreet-toggle" id="discreetBtn" title="低調模式：點一下切換，長按設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
           <button type="button" class="exp-focus-btn" id="expFocusBtn" title="展開備註時聚焦：其他列變淡" aria-pressed="false" aria-label="展開聚焦"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/></svg></button>
           <button type="button" class="view-btn" id="viewBtn" title="切換檢視" aria-label="切換檢視"></button>
@@ -3555,6 +3558,15 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 <!-- ===== Category dropdown menu (table view) ===== -->
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
+  <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
+    <h2 id="statusHideTitle">隱藏狀態</h2>
+    <p id="statusHideDesc">勾選要隱藏的物件狀態。套用後，表格和卡片都會隱藏這些物件。</p>
+    <div class="visibility-choices" id="statusHideChoices"></div>
+    <div class="fpanel-foot">
+      <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
+      <button type="button" class="cal-fbtn cal-today" id="statusHideApply">套用</button>
+    </div>
+  </dialog>
   <dialog id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
     <h2 id="discreetTitle">低調模式設定</h2>
     <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
@@ -4792,7 +4804,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01R";
+const APP_VERSION = "2026.12.01S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -6556,6 +6568,15 @@ function setViewMode(vm,resume=null){
 const T_COLS = ["重劃區","區域","格局","狀態","案名","門牌","樓層","網站","售價","底價","成本","總坪","主附","主建","附屬","車類","車數","車坪","承辦","電話","公司","註"];
 // ---- 表格欄寬調整(拖曳 + 雙擊自適應 + 記憶/同步)。表格填滿容器，最後可見欄承接剩餘寬度。 ----
 const T_FIELDS = ["planUnit","area","layout","status","name","addr","floor","links","price","floorPrice","cost","totalArea","mainPlus","mainArea","ancillaryArea","parkingType","parkingCount","parkingArea","agent","tel","store","note"];
+const HIDDEN_STATUS_KEY = "community_table_v3_hidden_status_v1";
+function readHiddenStatus(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(HIDDEN_STATUS_KEY));
+    const values=new Set(Array.isArray(saved?.values)?saved.values.filter(v=>typeof v==="string"&&v.length):[]);
+    return {on:saved?.on===true&&values.size>0,values};
+  }catch{return {on:false,values:new Set()};}
+}
+let hiddenStatus=readHiddenStatus();
 const DISCREET_KEY = STORE_KEY.replace(/data_v4$/, "discreet_v1");
 function loadDiscreet(){
   try {
@@ -7009,7 +7030,7 @@ function isNeedExpEditing(){
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function(){
   if(customOrderOpen()||tabDraft)return true;
-  if (bulkCommunityOpen() || document.getElementById("discreetDialog").open) return true;
+  if (bulkCommunityOpen() || document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
   const a = document.activeElement;
@@ -8011,19 +8032,53 @@ document.getElementById("viewBtn").addEventListener("click", () => {
     window.scrollTo(0,0);
   }else window.scrollTo(0,viewPositions.card);
 });
-const discreetDialog = document.getElementById("discreetDialog");
-(function(){
-  const buttons = Array.from(document.querySelectorAll(".discreet-toggle"));
-  const choices = document.getElementById("discreetChoices");
+function bindVisibilityButton(button,dialog,openDialog,toggle){
+  let hold = null, suppressTap = false;
   // A touch that opens a native dialog can send its release-click to a checkbox
   // under the finger. Only a new gesture may activate a dialog control.
   let suppressDialogClick = false;
-  discreetDialog.addEventListener("pointerdown",() => { suppressDialogClick = false; },true);
-  discreetDialog.addEventListener("click", e => {
+  dialog.addEventListener("pointerdown",() => { suppressDialogClick = false; },true);
+  dialog.addEventListener("click", e => {
     if (suppressDialogClick && e.detail){
       suppressDialogClick = false; e.preventDefault(); e.stopImmediatePropagation();
     }
   },true);
+  function stopHold(){
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  }
+  button.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
+    stopHold(); suppressTap = false;
+    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(() => {
+      suppressTap = true; suppressDialogClick = true; openDialog();
+    },550)};
+    button.setPointerCapture(e.pointerId);
+  });
+  button.addEventListener("pointermove", e => {
+    if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
+  });
+  button.addEventListener("pointerup",stopHold);
+  button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
+  button.addEventListener("lostpointercapture",stopHold);
+  window.addEventListener("blur",stopHold);
+  button.addEventListener("contextmenu", e => e.preventDefault());
+  button.addEventListener("click", e => {
+    if (e.detail && suppressTap){ suppressTap = false; return; }
+    if (dialog.open) return;
+    toggle();
+  });
+  button.addEventListener("keydown", e => {
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")){
+      e.preventDefault(); openDialog();
+    }
+  });
+}
+const statusHideDialog=document.getElementById("statusHideDialog");
+const discreetDialog = document.getElementById("discreetDialog");
+(function(){
+  const buttons = Array.from(document.querySelectorAll(".discreet-toggle"));
+  const choices = document.getElementById("discreetChoices");
   function syncButton(){
     for (const button of buttons){
       button.classList.toggle("on",discreet.on);
@@ -8111,37 +8166,9 @@ const discreetDialog = document.getElementById("discreetDialog");
     choices.querySelector('input[value="cost"]').focus({preventScroll:true});
   }
   for (const button of buttons){
-    let hold = null, suppressTap = false;
-    function stopHold(){
-      if (hold) clearTimeout(hold.timer);
-      hold = null;
-    }
-    button.addEventListener("pointerdown", e => {
-      if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
-      stopHold(); suppressTap = false;
-      hold = {id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(() => {
-        suppressTap = true; suppressDialogClick = true; openDialog(button);
-      },550)};
-      button.setPointerCapture(e.pointerId);
-    });
-    button.addEventListener("pointermove", e => {
-      if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
-    });
-    button.addEventListener("pointerup",stopHold);
-    button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
-    button.addEventListener("lostpointercapture",stopHold);
-    window.addEventListener("blur",stopHold);
-    button.addEventListener("contextmenu", e => e.preventDefault());
-    button.addEventListener("click", e => {
-      if (e.detail && suppressTap){ suppressTap = false; return; }
-      if (discreetDialog.open) return;
-      if (!discreet.on && !discreet.fields.length){ openDialog(button); return; }
-      setDiscreet(!discreet.on,discreet.fields);
-    });
-    button.addEventListener("keydown", e => {
-      if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")){
-        e.preventDefault(); openDialog(button);
-      }
+    bindVisibilityButton(button,discreetDialog,()=>openDialog(button),()=>{
+      if (!discreet.on && !discreet.fields.length) openDialog(button);
+      else setDiscreet(!discreet.on,discreet.fields);
     });
   }
   document.getElementById("discreetCancel").onclick = () => discreetDialog.close();
@@ -8151,7 +8178,50 @@ const discreetDialog = document.getElementById("discreetDialog");
   };
   syncButton();
 })();
-discreetDialog.addEventListener("close", () => {
+(function(){
+  const button=document.getElementById("statusHideBtn"), choices=document.getElementById("statusHideChoices");
+  function prepareStatusChange(){
+    if(lpop.classList.contains("show"))commitLink();
+    flushEditing();
+    const expanded=tableWrap.querySelector("tr.needexp");
+    if(expanded)commitAllSegs(expanded);
+    if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById("saveErrorRetry"))return false;
+    if(catmenu.classList.contains("show"))closeCatMenu();
+    return true;
+  }
+  function refresh(){
+    button.classList.toggle("on",hiddenStatus.on);
+    button.setAttribute("aria-pressed",String(hiddenStatus.on));
+  }
+  function apply(on,values){
+    if(!prepareStatusChange())return false;
+    exitSelectMode();
+    hiddenStatus={on:on&&values.size>0,values};
+    refresh();applyFilter();
+    let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
+    try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
+    catch{message+="。設定只套用於這次使用";}
+    toast(message);return true;
+  }
+  function open(){
+    if(statusHideDialog.open||!prepareStatusChange())return;
+    hideNeedHover();
+    const options=new Set([...CommunityFields.getOptions("status").map(option=>option.name),...items.map(item=>String(item.status||"").trim()).filter(Boolean),...hiddenStatus.values]);
+    choices.innerHTML=[...options].map(v=>`<label><input type="checkbox" value="${esc(v)}"${hiddenStatus.values.has(v)?" checked":""}><span>${esc(v)}</span></label>`).join("");
+    statusHideDialog.showModal();
+  }
+  bindVisibilityButton(button,statusHideDialog,open,()=>{
+    if(!hiddenStatus.values.size){open();return;}
+    apply(!hiddenStatus.on,hiddenStatus.values);
+  });
+  document.getElementById("statusHideCancel").onclick=()=>statusHideDialog.close();
+  document.getElementById("statusHideApply").onclick=()=>{
+    const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
+    if(apply(values.size>0,values))statusHideDialog.close();
+  };
+  refresh();
+})();
+for(const dialog of [discreetDialog,statusHideDialog])dialog.addEventListener("close", () => {
   if (window._pendingMerge) applyPendingMergeIfAny();
 });
 document.getElementById("modeBtn").addEventListener("click", () => setEditMode(!editMode));
@@ -8185,7 +8255,7 @@ function getFilteredItems(linkSelections = listFilters().links, scope = itemsInC
   // 例:「北屯/大樓/322」= 同時符合這三個條件的物件;「/」本身只是分隔符,不參與比對。
   // 沒打「/」時行為與原本完全相同(單一關鍵字)。與客戶總覽同一套做法。
   const terms = searchEl.value.toLowerCase().split(/[\/／]/).map(t => t.trim()).filter(Boolean);
-  let list = scope;
+  let list = hiddenStatus.on ? scope.filter(item=>!hiddenStatus.values.has(String(item.status||"").trim())) : scope;
   if (terms.length) list = list.filter(d => { const hay = searchHay(d); return terms.every(t => hay.includes(t)); });
   const filtered=applyColFilters(list, skipField);
   return viewMode==="table" ? filtered : applyLinkFilters(filtered,linkSelections);   // 連結條件與其他欄位、關鍵字篩選一起符合
@@ -8845,6 +8915,7 @@ function tabTrapTarget(){
   if(tabDraft)return document.querySelector("#districtTabDialog .cl-dialog");
   if(customOrderOpen())return document.querySelector("#customOrderBg .modal");
   if (bulkCommunityOpen()) return document.getElementById("bulkCommunityDialog");
+  if (statusHideDialog.open) return statusHideDialog;
   if (discreetDialog.open) return discreetDialog;
   const linkDialog=document.getElementById("linkDeleteDialog");if(linkDialog.open)return linkDialog;
   if (confirmBg && confirmBg.classList.contains("open")) return confirmBg.querySelector(".confirm");
@@ -8895,7 +8966,7 @@ confirmBg.addEventListener("click", e => { if (e.target === confirmBg && _confir
 function tabModeToggleAllowed(){
   if(tabDraft||document.activeElement?.closest('#tabs,#districtTabSettings'))return false;
   if (bulkCommunityOpen() || (!currentCat && (selectMode || tselMode) && document.activeElement?.closest("#selbar"))) return false;
-  if (discreetDialog.open) return false;
+  if (discreetDialog.open || statusHideDialog.open) return false;
   /* search-help:start */ if (!document.getElementById("searchHelpPop").hidden || document.activeElement === document.getElementById("searchHelpBtn")) return false; /* search-help:end */
   if (needOrderBusy) return false;
   const on = (id, cls) => { const el = document.getElementById(id); return !!(el && el.classList.contains(cls)); };
@@ -8943,7 +9014,7 @@ document.addEventListener("keydown", e => {
     }
     return;
   }
-  if (discreetDialog.open) return;
+  if (discreetDialog.open || statusHideDialog.open) return;
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
@@ -13497,7 +13568,7 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
   }
 
   document.addEventListener("touchstart", function(e){
-    if (e.touches.length !== 1 || customOrderOpen() || discreetDialog.open || e.target.closest(".discreet-toggle")){ track = false; return; }
+    if (e.touches.length !== 1 || customOrderOpen() || discreetDialog.open || statusHideDialog.open || e.target.closest(".discreet-toggle,#statusHideBtn")){ track = false; return; }
     const t = e.touches[0];
     sx = t.clientX; sy = t.clientY; st = Date.now(); track = true;
     detailWasOpen = detailBg.classList.contains("open");
