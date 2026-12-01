@@ -3161,6 +3161,9 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     dialog.querySelector('[data-mini-apply]').onclick=apply;
     dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
     for(const type of ['input','change','click','keydown','touchstart'])dialog.addEventListener(type,e=>e.stopPropagation());
+    if(owner?.id==='fieldTintPanel'){
+      bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,close);
+    }
     dialog.showModal();trigger.setAttribute('aria-expanded','true');
     dialog.querySelector('.mini-close').focus({preventScroll:true});
   }
@@ -4849,7 +4852,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02F";
+const APP_VERSION = "2026.12.02G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -13549,14 +13552,14 @@ function bindTablePanelSwipe(panel,isOpen,cancel){
     start=null;
     if(!isOpen())return;
     event.stopPropagation();
-    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip]'))return;
+    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.fo-order-grip'))return;
     const t=event.touches[0];
     start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp};
   },{passive:true});
   panel.addEventListener('touchmove',event=>{
-    if(!start)return;
+    if(!start||event.timeStamp<start.time)return;
     const t=event.touches[0];
-    if(event.touches.length!==1||Math.abs(t.clientY-start.y)>Math.max(16,Math.abs(t.clientX-start.x)))start=null;
+    if(event.touches.length!==1||t.identifier!==start.id||Math.abs(t.clientY-start.y)>Math.max(16,Math.abs(t.clientX-start.x)))start=null;
   },{passive:true});
   panel.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   panel.addEventListener('touchend',event=>{
@@ -14663,6 +14666,10 @@ function paintPropertyState(state){
   const shade=document.createElement('div');shade.className='fo-mobile-backdrop';shade.setAttribute('aria-hidden','true');
   document.body.append(shade,menu,tint);
   shade.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+  const mobileFieldOpen=()=>mobileFields.matches&&!!active;
+  bindTablePanelSwipe(menu,()=>mobileFieldOpen()&&!draft,dismissFieldLayer);
+  bindTablePanelSwipe(tint,()=>mobileFieldOpen()&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
+  bindTablePanelSwipe(shade,mobileFieldOpen,dismissFieldLayer);
   for(const panel of [menu,tint])panel.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],saveOptions());}
   function replaceOption(field,previous,next){const index=catalogs[field].findIndex(x=>x.name===previous);if(index<0)catalogs[field].push(next);else catalogs[field][index]=next;}
