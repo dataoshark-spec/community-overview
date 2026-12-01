@@ -1939,6 +1939,10 @@ async function openCommunityTarget(value){
 .fo-custom{display:flex;align-items:center;gap:10px;font-size:13px;}.fo-custom input[type="color"]{width:42px;height:30px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px;}.fo-custom .fo-input{flex:1 1 0;min-width:0;padding:6px;}
 .fo-range{width:100%;margin:4px 0;accent-color:var(--accent-deep);}
 .fo-quick{display:flex;gap:6px;margin:8px 0;}.fo-quick button{flex:1;font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);cursor:pointer;}
+.fo-preview-cell.fo-preview-row{display:flex;align-items:stretch;gap:1px;padding:0 3px;border-radius:8px;}
+.fo-preview-row>span{min-width:0;flex:1 1 0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.fo-preview-row>[data-preview-field="name"]{flex-grow:2.6;text-align:left;}
+.fo-preview-row>[data-preview-field="price"]{flex-grow:1.6;}
 .fo-preview-cell{height:32px;line-height:32px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
 @media(pointer:coarse){.fo-color,.fo-rename,.fo-option,.fo-close,.fo-swatch{min-height:44px;}.fo-input{font-size:16px;}.fo-palette{grid-template-columns:repeat(4,1fr);}}
 
@@ -4824,7 +4828,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01Y";
+const APP_VERSION = "2026.12.01Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15064,6 +15068,43 @@ function paintPropertyState(state){
     tint.querySelector('.fo-preview-cell').previousElementSibling.before(textControls,weightControls);
     tint.classList.add('show');updateTint();place();tint.querySelector('input[type="range"]').focus({preventScroll:true});
   }
+  function updateStatusPreview(preview,visual){
+    const whole=draft.tintScope==='row';
+    preview.classList.toggle('fo-preview-row',whole);
+    const label=preview.previousElementSibling;
+    if(!whole){
+      label.textContent='狀態格即時預覽';
+      preview.textContent=draft.name;
+      return;
+    }
+    const activeRow=cellForActive()?.closest('tr');
+    const matches=row=>row?.querySelector('.tcell[data-field="status"]')?.title.trim()===draft.name;
+    const rows=tableWrap.querySelectorAll('.tbody-wrap tr[data-id]');
+    const source=matches(activeRow)?activeRow:Array.from(rows).find(matches);
+    label.textContent=source?'整列即時預覽':'整列即時預覽（範例）';
+    const sample={status:draft.name,name:'範例社區／4A',area:'北屯',floor:'4/22',price:'2,480'};
+    const headings={status:'狀態',name:'案名',area:'區域',floor:'樓層',price:'售價'};
+    const visible=tableFields();
+    const forced=draft.alpha>0&&draft.rowInk;
+    const reference=source||Array.from(rows).find(row=>!row.hasAttribute('data-row-ink'));
+    const cells=[];
+    for(const [field,example] of Object.entries(sample)){
+      if(!visible.includes(field))continue;
+      const selector='.tcell[data-field="'+field+'"]';
+      const cell=source?.querySelector(selector);
+      const styleCell=cell||reference?.querySelector(selector);
+      const style=styleCell&&getComputedStyle(styleCell);
+      const span=document.createElement('span');
+      span.dataset.previewField=field;
+      span.textContent=cell?(cell.textContent.trim()||'—'):example;
+      span.title=headings[field]+'：'+span.textContent;
+      span.style.color=forced||(style&&(source||field!=='status')?style.color:field==='status'?visual?.ink||'var(--ink)':'var(--ink)');
+      span.style.fontWeight=field==='status'?String(draft.fontWeight):style?.fontWeight||'400';
+      if(cell&&!draft.alpha)span.style.backgroundColor=getComputedStyle(cell.closest('td')).backgroundColor;
+      cells.push(span);
+    }
+    preview.replaceChildren(...cells);
+  }
   function updateTint(){
     tint.querySelector('[data-percent]').textContent=draft.alpha+'%';tint.querySelector('input[type="range"]').value=draft.alpha;const swatch=tint.querySelector('[data-field-tint-color]');swatch.value=draft.hex;swatch.style.setProperty('--mini-ink',draft.hex);tint.querySelector('[data-hex]').value=draft.hex;
     tint.querySelectorAll('[data-pure]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pure===draft.hex)));
@@ -15075,7 +15116,6 @@ function paintPropertyState(state){
       tint.querySelector('#fieldTextColorLabel').textContent=whole?'狀態格字色':'文字顏色';
       for(const button of tint.querySelectorAll('button[data-row-ink]'))button.setAttribute('aria-pressed',String(button.dataset.rowInk===draft.rowInk));
       for(const button of tint.querySelectorAll('[data-tint-scope]'))button.setAttribute('aria-pressed',String(button.dataset.tintScope===draft.tintScope));
-      tint.querySelector('.fo-preview-cell').previousElementSibling.textContent='底色預覽';
       tint.querySelector('.fo-note').textContent=draft.tintScope==='row'?'同狀態的物件整列套用此底色，優先於各欄底色。':'只變更同狀態物件的狀態格底色。';
     }
     const visual=appearance(draft),preview=tint.querySelector('.fo-preview-cell');preview.style.background=visual?.bg||'var(--card)';preview.style.color=draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:visual?.ink||'var(--ink)';preview.style.fontWeight=String(draft.fontWeight);
@@ -15083,6 +15123,7 @@ function paintPropertyState(state){
     const text=draft.text||(visual?visual.ink==='#ffffff'?'white':'black':document.documentElement.dataset.theme==='dark'?'white':'black');
     tint.querySelectorAll('[data-text-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.textColor===text)));
     paint();
+    if(draft.field==='status')updateStatusPreview(preview,visual);
   }
   menu.addEventListener('click',event=>{
     event.stopPropagation();const b=event.target.closest('button');if(!b||!active)return;
