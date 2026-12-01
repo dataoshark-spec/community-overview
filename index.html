@@ -2213,6 +2213,7 @@ button.cl-district-bar{cursor:pointer;}
 /* Color and font weight use the same compact segmented control. */
 #fieldTintPanel .fo-type-row{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--ink-soft);}
 #fieldTintPanel .fo-type-row>span{white-space:nowrap;}
+#fieldTintPanel .fo-weight-settings{grid-template-columns:minmax(60px,max-content) minmax(0,1fr);}
 #fieldTintPanel .fo-type-options{display:flex;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
 #fieldTintPanel .fo-type-options button{flex:1;min-width:0;min-height:38px;display:flex;align-items:center;justify-content:center;padding:6px 8px;border:0;border-radius:0;background:var(--card);color:var(--ink);font:inherit;font-weight:400;cursor:pointer;}
 #fieldTintPanel .fo-type-options button+button{border-left:1px solid var(--line);}
@@ -4823,7 +4824,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01X";
+const APP_VERSION = "2026.12.01Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15055,6 +15056,11 @@ function paintPropertyState(state){
     textControls.innerHTML='<span id="fieldTextColorLabel">文字顏色</span><div class="fo-type-options" role="group" aria-labelledby="fieldTextColorLabel"><button type="button" data-text-color="black" aria-pressed="false">黑字</button><button type="button" data-text-color="white" aria-pressed="false">白字</button></div>';
     const weightControls=document.createElement('div');weightControls.className='fo-weight-settings fo-type-row';
     weightControls.innerHTML='<span id="fieldWeightLabel">字體粗細</span><div class="fo-type-options" role="group" aria-labelledby="fieldWeightLabel"><button type="button" data-font-weight="400" aria-label="細" aria-pressed="false">細</button><button type="button" data-font-weight="600" aria-label="中" aria-pressed="false">中</button><button type="button" data-font-weight="700" aria-label="粗" aria-pressed="false">粗</button></div>';
+    if(active.field==='status'){
+      const label=weightControls.querySelector('#fieldWeightLabel');
+      label.textContent='狀態格粗細';
+      label.title='只調整顯示「'+entry.name+'」的狀態格';
+    }
     tint.querySelector('.fo-preview-cell').previousElementSibling.before(textControls,weightControls);
     tint.classList.add('show');updateTint();place();tint.querySelector('input[type="range"]').focus({preventScroll:true});
   }
