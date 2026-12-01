@@ -1885,6 +1885,7 @@ async function openCommunityTarget(value){
 #fieldOptionMenu.show,#fieldTintPanel.show {display:block;}
 #fieldTintPanel {z-index:12510;width:296px;padding:14px;}
 .fo-head>span{min-width:0;font-size:17px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;}
+.fo-title-detail{color:var(--ink-soft);font-weight:400;}
 .fo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px;font-weight:700;}
 .fo-close{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-soft);border-radius:10px;width:44px;height:44px;flex:none;font-size:26px;line-height:1;font-weight:500;display:grid;place-items:center;cursor:pointer;}
 .fo-close:hover{background:var(--surface-3);color:var(--ink);}
@@ -4824,7 +4825,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02A";
+const APP_VERSION = "2026.12.02B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15041,11 +15042,12 @@ function paintPropertyState(state){
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
 
-  function appearanceTitle(name){return name+'・細部調整';}
+  const appearanceDetail='細部調整';
+  function appearanceTitle(name){return name+' '+appearanceDetail;}
   function showTint(index){
     const entry=active.options[index];draft={field:active.field,name:entry.name,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
     tint.setAttribute('aria-label',appearanceTitle(entry.name));
-    tint.innerHTML=`<div class="fo-head"><span>${esc(appearanceTitle(entry.name))}</span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
+    tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
     if(active.field==='status'){
       const scope=document.createElement('div');
       scope.className='fo-type-row';
