@@ -4773,7 +4773,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01M";
+const APP_VERSION = "2026.12.01N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18036,7 +18036,7 @@ const touch=document.createElement('button');
 touch.id='bulkTouch';touch.type='button';touch.textContent='多選';
 document.querySelector('.table-setup-tools').append(touch);
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
-menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
+menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image>複製圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
 document.body.append(menu);
 const actions=menu.firstElementChild,form=menu.querySelector('form'),input=form.querySelector('input'),error=form.querySelector('[role=alert]');
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
@@ -18216,19 +18216,18 @@ window.addEventListener('contextmenu',e=>{
 menu.querySelector('[data-end]').onclick=()=>{clear();table.focus({preventScroll:true});};
 menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=document.createElement('button');
-exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy]').after(exportBtn);
+exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy-image]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
 dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字色</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
 const exportPrefsKey='community_table_v3_export_image_style_v1';
-function loadExportStyle(){
+function readExportStyle(){
  try{
    const saved=JSON.parse(localStorage.getItem(exportPrefsKey)||'{}');
-   ink.value=saved?.ink==='black'?'black':'source';
-   density.value=saved?.density==='compact'?'compact':'normal';
- }catch{}
+   return {ink:saved?.ink==='black'?'black':'source',density:saved?.density==='compact'?'compact':'normal'};
+ }catch{return {ink:'source',density:'normal'};}
 }
 function changeExportStyle(){
  try{localStorage.setItem(exportPrefsKey,JSON.stringify({ink:ink.value,density:density.value}));}catch{}
@@ -18268,10 +18267,10 @@ function snapshot(){
  });
  return {fs:chosen.map(c=>c.field),headers:chosen.map(c=>c.label),headerStyles:chosen.map(c=>c.style),counts:chosen.map(c=>c.count),rows:projected};
 }
-function draw(){
+function drawImageSheet(shot,cv,options,sheet=null){
  const ctx=cv.getContext('2d'),fs=shot.fs,ds=shot.rows;
  const family='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
- const vector=document.createDocumentFragment();
+ const vector=sheet?document.createDocumentFragment():null;
  let weight,size,fontFamily;
  function font(w,s,f=family){
    weight=w;size=s;fontFamily=f;
@@ -18290,7 +18289,7 @@ function draw(){
  }
  function rect(x,y,w,h){
    ctx.fillRect(x,y,w,h);
-   node('rect',{x,y,width:w,height:h,fill:ctx.fillStyle});
+   if(vector)node('rect',{x,y,width:w,height:h,fill:ctx.fillStyle});
  }
  const baselines=new Map();
  function text(value,x,middle){
@@ -18300,9 +18299,9 @@ function draw(){
    }
    const y=middle+baselines.get(ctx.font);
    ctx.fillText(value,x,y);
-   if(value)node('text',{x,y,fill:ctx.fillStyle,'text-anchor':ctx.textAlign==='center'?'middle':'start','font-family':fontFamily,'font-weight':weight,'font-size':size}).textContent=value;
+   if(value&&vector)node('text',{x,y,fill:ctx.fillStyle,'text-anchor':ctx.textAlign==='center'?'middle':'start','font-family':fontFamily,'font-weight':weight,'font-size':size}).textContent=value;
  }
- const headers=shot.headers,black=ink.value==='black',compact=density.value==='compact';
+ const headers=shot.headers,black=options.ink==='black',compact=options.density==='compact';
  const headSize=compact?14:16,bodySize=compact?16:17;
  const inset=compact?7:11,rowHeight=compact?26:35,margin=compact?18:28;
  const long=new Set(['addr','store','note','name','tel']);
@@ -18319,12 +18318,12 @@ function draw(){
  });
  const groupLabel=row=>[row.district,row.community||'未指定社區'].filter(Boolean).join('　／　');
  font(700,headSize+2);
- const minGroupWidth=groupBox.checked?ds.reduce((w,row)=>Math.max(w,Math.ceil(ctx.measureText(groupLabel(row)).width)+80),0):0;
+ const minGroupWidth=options.group?ds.reduce((w,row)=>Math.max(w,Math.ceil(ctx.measureText(groupLabel(row)).width)+80),0):0;
  const total=widths.reduce((a,b)=>a+b,0),width=Math.max(450,(Math.max(total,minGroupWidth))+2*margin);
  widths.forEach((v,i)=>widths[i]=v*(width-2*margin)/total);
  function wrap(s,limit){const out=[''];for(const ch of String(s)){if(ch==='\n'){out.push('');continue}let i=out.length-1;if(out[i]&&ctx.measureText(out[i]+ch).width>limit)out.push(ch);else out[i]+=ch;}return out;}
- font(700,27);const titleLines=wrap(field.value.trim()||'物件清單',width-2*margin);
- const top=(compact?32:48)+titleLines.length*35,head=compact?30:40,group=groupBox.checked;
+ font(700,27);const titleLines=wrap(options.title.trim()||'物件清單',width-2*margin);
+ const top=(compact?32:48)+titleLines.length*35,head=compact?30:40,group=options.group;
  let h=top+head;const layouts=[];let previous=null;
  for(const row of ds){
  const label=group?groupLabel(row):'';
@@ -18334,7 +18333,13 @@ function draw(){
  }
  const height=h+margin;const scale=Math.min(3,Math.floor(14000/Math.max(width,height)),Math.floor(Math.sqrt(54000000/(width*height))));
  if(scale<1){throw Error('圖片太大，請縮小選取範圍')}
- cv.width=width*scale;cv.height=height*scale;sheet.setAttribute('viewBox','0 0 '+width+' '+height);sheet.setAttribute('font-family',family);sheet.style.setProperty('--ix-width',width+'px');ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#a8b8c2';rect(0,0,width,2);
+ cv.width=width*scale;cv.height=height*scale; 
+ if(sheet){
+   sheet.setAttribute('viewBox','0 0 '+width+' '+height);
+   sheet.setAttribute('font-family',family);
+   sheet.style.setProperty('--ix-width',width+'px');
+ }
+ ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#a8b8c2';rect(0,0,width,2);
  ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);titleLines.forEach((s,i)=>text(s,margin,(compact?32:42)+i*35));
  function cells(texts,styles,y,rh,heading=false){
  let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';cellFont(styles[j],heading?headSize:bodySize);ctx.fillStyle=black?'#000':styles[j]?.color||'#1a3339';
@@ -18355,16 +18360,24 @@ function draw(){
  ctx.fillStyle='#d7e2e3';
  rect(margin,top,1,h-top);
  rect(width-margin-1,top,1,h-top);
- sheet.replaceChildren(vector);
+ if(sheet)sheet.replaceChildren(vector);
+}
+function draw(){
+ drawImageSheet(shot,cv,{title:field.value,group:groupBox.checked,ink:ink.value,density:density.value},sheet);
+ const ds=shot.rows,fs=shot.fs;
  const partial=shot.headers.flatMap((label,i)=>shot.counts[i]<ds.length?[label+' '+shot.counts[i]+' 格']:[]);
  dialog.querySelector('small').textContent=ds.length+' 戶 · '+fs.length+' 欄 · 已選 '+shot.counts.reduce((a,b)=>a+b,0)+' 格 · '+cv.width+' × '+cv.height+' px'+(partial.length?'　部分選取：'+partial.join('、'):'');
 }
-function openExport(){
- shot=snapshot();if(!shot.fs.length)return;hideMenu(false);loadExportStyle();
+function imageDefaults(shot){
  const names=new Set(shot.rows.map(r=>r.community));const named=shot.counts[shot.fs.indexOf('name')]===shot.rows.length&&!names.has('');
- field.value=named?(names.size===1?[...names][0]+'｜物件清單':'跨社區物件清單'):'物件清單';
+ const title=named?(names.size===1?[...names][0]+'｜物件清單':'跨社區物件清單'):'物件清單';
  const districtOK=shot.rows.every(r=>r.district);if(!districtOK)shot.rows.forEach(r=>r.district='');
- groupBox.checked=named&&names.size>1;
+ return {...readExportStyle(),title,group:named&&names.size>1};
+}
+function openExport(){
+ shot=snapshot();if(!shot.fs.length)return;hideMenu(false);
+ const options=imageDefaults(shot);
+ field.value=options.title;groupBox.checked=options.group;ink.value=options.ink;density.value=options.density;
  stage.classList.remove('ix-large');dialog.querySelector('.ix-zoom').textContent='放大檢視';if(!renderPreview())return;dialog.showModal();dialog.querySelector('.ix-close').focus();
 }
 function renderPreview(){
@@ -18374,9 +18387,48 @@ function renderPreview(){
 dialog.addEventListener('keydown',e=>e.stopPropagation());
 dialog.addEventListener('close',()=>{shot=null;cv.width=cv.height=1;sheet.replaceChildren();if(!badge.hidden)badge.focus({preventScroll:true});});
 document.fonts?.addEventListener('loadingdone',()=>{if(dialog.open&&shot)renderPreview();});
+function pngBlob(canvas){
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+   if(blob)resolve(blob);else reject(new Error('圖片未能產生，請縮小選取範圍後重試'));
+ },'image/png'));
+}
+const copyImage=actions.querySelector('[data-copy-image]');
+copyImage.onclick=async()=>{
+ if(copyImage.disabled)return;
+ hideMenu(true);
+ if(!navigator.clipboard?.write||!window.ClipboardItem){
+   report('此瀏覽器無法複製圖片，請使用「匯出圖片」下載 PNG');return;
+ }
+ copyImage.disabled=true;
+ const canvas=document.createElement('canvas');
+ let renderingError;
+ try{
+   // Register the clipboard write in the click handler, before rendering or PNG encoding.
+   const png=Promise.resolve().then(()=>{
+     const data=snapshot();
+     if(!data.fs.length)throw new Error('請先選取儲存格');
+     drawImageSheet(data,canvas,imageDefaults(data));
+     return pngBlob(canvas);
+   });
+   png.catch(err=>{renderingError=err;});
+   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+   report('已複製圖片，可直接貼上');
+ }catch(err){
+   report(renderingError?.message||'無法複製圖片，請確認剪貼簿權限或使用「匯出圖片」');
+ }finally{
+   canvas.width=canvas.height=1;copyImage.disabled=false;
+ }
+};
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupBox.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
-dialog.querySelector('.ix-download').onclick=()=>{if(!field.value.trim()){field.value='物件清單';draw()}cv.toBlob(b=>{if(!b){report('圖片未能產生，請縮小選取範圍後重試');return;}const u=URL.createObjectURL(b),a=document.createElement('a');a.download=field.value.trim().replace(/[\\/:*?"<>|]/g,'_')+'.png';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)},'image/png')};
+dialog.querySelector('.ix-download').onclick=async()=>{
+ if(!field.value.trim()){field.value='物件清單';draw();}
+ const filename=field.value.trim().replace(/[\\/:*?"<>|]/g,'_')+'.png';
+ try{
+   const url=URL.createObjectURL(await pngBlob(cv)),link=document.createElement('a');
+   link.download=filename;link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+ }catch(err){report(err.message);}
+};
 
 
 menu.querySelector('[data-cancel]').onclick=()=>hideMenu(true);
