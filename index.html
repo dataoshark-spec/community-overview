@@ -4810,7 +4810,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01U";
+const APP_VERSION = "2026.12.01V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -14707,7 +14707,16 @@ function paintPropertyState(state){
       const overflow=button.getBoundingClientRect().bottom-menu.getBoundingClientRect().bottom+6;
       if(overflow>0)menu.scrollTop+=overflow;
     }
-    if(draft){const m=menu.getBoundingClientRect(),w=tint.offsetWidth,h=tint.offsetHeight;tint.style.left=Math.max(10,Math.min(m.right+8+w<innerWidth?m.right+8:m.left-w-8,innerWidth-w-10))+'px';tint.style.top=Math.max(10,Math.min(m.top,innerHeight-h-10))+'px';}
+    if(draft){
+      const m=menu.getBoundingClientRect(),gap=10;
+      tint.style.maxHeight=Math.max(0,bottom-top-2*gap)+'px';
+      tint.style.maxWidth=Math.max(0,right-left-2*gap)+'px';
+      const {width,height}=tint.getBoundingClientRect();
+      const x=m.right+8+width<=right-gap?m.right+8:m.left-width-8;
+      const y=m.top+height<=bottom-gap?m.top:m.bottom-height;
+      tint.style.left=Math.max(left+gap,Math.min(x,right-gap-width))+'px';
+      tint.style.top=Math.max(top+gap,Math.min(y,bottom-gap-height))+'px';
+    }
   }
   function close(){const cell=cellForActive();active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
   function cancelTint(){draft=null;tint.classList.remove('show');paint();}
@@ -15114,6 +15123,8 @@ function paintPropertyState(state){
     if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target);}
   },true);
   const placeOpen=()=>{if(active)place();};
+  const tintSizeObserver=new ResizeObserver(()=>{if(draft)place();});
+  tintSizeObserver.observe(tint,{box:'border-box'});
   window.addEventListener('resize',placeOpen);
   window.visualViewport?.addEventListener('resize',placeOpen);
   window.visualViewport?.addEventListener('scroll',placeOpen);
