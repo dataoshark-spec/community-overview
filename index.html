@@ -3114,8 +3114,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline:2px solid #46777b;outline-offset:2px}
 @media(forced-colors:active){#imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
 #imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px;min-height:34px;width:auto}
-@media(max-width:540px){#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{padding:8px 12px;gap:8px}#imageExportPreview .ix-head{padding:6px 12px}#imageExportPreview .ix-stage{min-height:0}}.ix-tools{border-top:1px solid #d8e2e3}.ix-title{font:inherit;color:#203940;padding:6px 9px;border:1px solid #bdcfd2;border-radius:7px;width:min(300px,47vw)}.ix-stage{overflow:auto;min-height:60px;background:#e8eeee;padding:12px;max-height:65dvh}.ix-stage canvas{display:block;width:min(100%,var(--ix-width));height:auto;margin:0 auto;background:white;box-shadow:0 1px 6px #173b3f1a}/* Keep wide lists readable at layout width and enlarge lists that already fit. */
-.ix-stage.ix-large canvas{width:max(var(--ix-width),min(150%,calc(var(--ix-width) * 1.5)));max-width:none}.ix-foot small{margin-right:auto;color:#53696e}#imageExportPreview .ix-download{background:#24565a;color:white;border-color:#24565a}.ix-tools label{display:flex;align-items:center;gap:6px}#imageExportPreview .ix-group input{width:auto} #imageExportPreview{color-scheme:light} #imageExportPreview .ix-title{background:#fff}
+@media(max-width:540px){#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{padding:8px 12px;gap:8px}#imageExportPreview .ix-head{padding:6px 12px}#imageExportPreview .ix-stage{min-height:0}}.ix-tools{border-top:1px solid #d8e2e3}.ix-title{font:inherit;color:#203940;padding:6px 9px;border:1px solid #bdcfd2;border-radius:7px;width:min(300px,47vw)}.ix-stage{overflow:auto;min-height:60px;background:#e8eeee;padding:12px;max-height:65dvh}.ix-stage .ix-sheet{display:block;width:min(100%,var(--ix-width));height:auto;margin:0 auto;background:white;box-shadow:0 1px 6px #173b3f1a}/* Keep wide lists readable at layout width and enlarge lists that already fit. */
+.ix-stage.ix-large .ix-sheet{width:max(var(--ix-width),min(150%,calc(var(--ix-width) * 1.5)));max-width:none}.ix-foot small{margin-right:auto;color:#53696e}#imageExportPreview .ix-download{background:#24565a;color:white;border-color:#24565a}.ix-tools label{display:flex;align-items:center;gap:6px}#imageExportPreview .ix-group input{width:auto} #imageExportPreview{color-scheme:light} #imageExportPreview .ix-title{background:#fff}
 </style>
 </head>
 <body>
@@ -4750,7 +4750,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01F";
+const APP_VERSION = "2026.12.01G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18183,8 +18183,9 @@ menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=document.createElement('button');
 exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><canvas aria-label="匯出圖片預覽"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
+const sheet=dialog.querySelector('.ix-sheet');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
 const exportPrefsKey='community_table_v3_export_image_style_v1';
 function loadExportStyle(){
@@ -18229,16 +18230,44 @@ function snapshot(){
 }
 function draw(){
  const ctx=cv.getContext('2d'),fs=shot.fs,ds=shot.rows;
- const font=(w,s)=>ctx.font=w+' '+s+'px "Microsoft JhengHei", "PingFang TC",sans-serif';
+ const family='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+ const vector=document.createDocumentFragment();
+ let weight,size;
+ function font(w,s){
+   weight=w;size=s;
+   ctx.font=w+' '+s+'px '+family;
+ }
+ // Both outputs share coordinates, text metrics and colors. The preview keeps
+ // glyphs as text so the browser rasterizes them at the current display size.
+ function node(tag,attrs){
+   const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+   vector.append(el);
+   return el;
+ }
+ function rect(x,y,w,h){
+   ctx.fillRect(x,y,w,h);
+   node('rect',{x,y,width:w,height:h,fill:ctx.fillStyle});
+ }
+ const baselines=new Map();
+ function text(value,x,middle){
+   if(!baselines.has(ctx.font)){
+     const m=ctx.measureText('國Ag');
+     baselines.set(ctx.font,(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2 || 0);
+   }
+   const y=middle+baselines.get(ctx.font);
+   ctx.fillText(value,x,y);
+   if(value)node('text',{x,y,fill:ctx.fillStyle,'text-anchor':ctx.textAlign==='center'?'middle':'start','font-weight':weight,'font-size':size}).textContent=value;
+ }
  const headers=shot.headers,black=ink.value==='black',compact=density.value==='compact';
- const headSize=compact?13:15,bodySize=compact?14:16;
+ const headSize=compact?14:16,bodySize=compact?16:17;
  const inset=compact?7:11,rowHeight=compact?26:35,margin=compact?18:28;
  const long=new Set(['addr','store','note','name','tel']);
  const singleLine=value=>String(value).replace(/[\r\n\u2028\u2029]+/g,' ');
  const widths=fs.map((f,j)=>{
    font(700,headSize);
    let widest=ctx.measureText(headers[j]).width;
-   font(f==='name'?600:400,bodySize);
+   font(f==='name'?700:500,bodySize);
    for(const row of ds)widest=Math.max(widest,ctx.measureText(singleLine(row.cells[j])).width);
    return Math.max(compact?48:66,Math.ceil(widest)+(compact?16:28));
  });
@@ -18256,19 +18285,20 @@ function draw(){
  }
  const height=h+margin;const scale=Math.min(3,Math.floor(14000/Math.max(width,height)),Math.floor(Math.sqrt(54000000/(width*height))));
  if(scale<1){throw Error('圖片太大，請縮小選取範圍')}
- cv.width=width*scale;cv.height=height*scale;cv.dataset.width=width;cv.style.setProperty('--ix-width',width+'px');ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#275c60';ctx.fillRect(0,0,width,5);
- ctx.textBaseline='middle';ctx.fillStyle=black?'#000':'#17363a';font(700,27);titleLines.forEach((s,i)=>ctx.fillText(s,margin,(compact?32:42)+i*35));
+ cv.width=width*scale;cv.height=height*scale;sheet.setAttribute('viewBox','0 0 '+width+' '+height);sheet.setAttribute('font-family',family);sheet.style.setProperty('--ix-width',width+'px');ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#275c60';rect(0,0,width,5);
+ ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);titleLines.forEach((s,i)=>text(s,margin,(compact?32:42)+i*35));
  function cells(texts,colors,y,rh,heading=false){
- let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';font(heading?700:fs[j]==='name'?600:400,heading?headSize:bodySize);ctx.fillStyle=black?'#000':colors[j]||'#1a3339';
- const lines=texts[j];lines.forEach((s,k)=>ctx.fillText(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle='#d7e2e3';ctx.fillRect(x-0.5,y,1,rh)}}
+ let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';font(heading?700:fs[j]==='name'?700:500,heading?headSize:bodySize);ctx.fillStyle=black?'#000':colors[j]||'#1a3339';
+ const lines=texts[j];lines.forEach((s,k)=>text(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle='#d7e2e3';rect(x-0.5,y,1,rh)}}
  ctx.textAlign='left';
  }
- ctx.fillStyle='#dfe9ea';ctx.fillRect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerColors,top,head,true);
- let idx=0;for(const row of layouts){if(row.group){ctx.fillStyle='#eaf1ef';ctx.fillRect(margin,row.y,width-2*margin,row.h);ctx.fillStyle='#477376';ctx.fillRect(margin,row.y,3,row.h);font(700,headSize);ctx.fillStyle=black?'#000':'#294b50';ctx.fillText(row.group,margin+12,row.y+row.h/2);idx=0;continue}
- if(idx++%2){ctx.fillStyle='#f7f9f9';ctx.fillRect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.colors,row.y,row.h);ctx.fillStyle='#dbe4e5';ctx.fillRect(margin,row.y+row.h-1,width-2*margin,1);}
+ ctx.fillStyle='#dfe9ea';rect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerColors,top,head,true);
+ let idx=0;for(const row of layouts){if(row.group){ctx.fillStyle='#eaf1ef';rect(margin,row.y,width-2*margin,row.h);ctx.fillStyle='#477376';rect(margin,row.y,3,row.h);font(700,headSize);ctx.fillStyle=black?'#000':'#294b50';text(row.group,margin+12,row.y+row.h/2);idx=0;continue}
+ if(idx++%2){ctx.fillStyle='#f7f9f9';rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.colors,row.y,row.h);ctx.fillStyle='#dbe4e5';rect(margin,row.y+row.h-1,width-2*margin,1);}
  ctx.fillStyle='#d7e2e3';
- ctx.fillRect(margin,top,1,h-top);
- ctx.fillRect(width-margin-1,top,1,h-top);
+ rect(margin,top,1,h-top);
+ rect(width-margin-1,top,1,h-top);
+ sheet.replaceChildren(vector);
  const partial=shot.headers.flatMap((label,i)=>shot.counts[i]<ds.length?[label+' '+shot.counts[i]+' 格']:[]);
  dialog.querySelector('small').textContent=ds.length+' 戶 · '+fs.length+' 欄 · 已選 '+shot.counts.reduce((a,b)=>a+b,0)+' 格 · '+cv.width+' × '+cv.height+' px'+(partial.length?'　部分選取：'+partial.join('、'):'');
 }
@@ -18282,10 +18312,11 @@ function openExport(){
 }
 function renderPreview(){
  try{draw();dialog.querySelector('.ix-download').disabled=false;return true;}
- catch(err){dialog.querySelector('.ix-download').disabled=true;cv.width=cv.height=1;dialog.querySelector('small').textContent=err.message;report(err.message);return false;}
+ catch(err){dialog.querySelector('.ix-download').disabled=true;cv.width=cv.height=1;sheet.replaceChildren();dialog.querySelector('small').textContent=err.message;report(err.message);return false;}
 }
 dialog.addEventListener('keydown',e=>e.stopPropagation());
-dialog.addEventListener('close',()=>{shot=null;cv.width=cv.height=1;if(!badge.hidden)badge.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{shot=null;cv.width=cv.height=1;sheet.replaceChildren();if(!badge.hidden)badge.focus({preventScroll:true});});
+document.fonts?.addEventListener('loadingdone',()=>{if(dialog.open&&shot)renderPreview();});
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupBox.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
 dialog.querySelector('.ix-download').onclick=()=>{if(!field.value.trim()){field.value='物件清單';draw()}cv.toBlob(b=>{if(!b){report('圖片未能產生，請縮小選取範圍後重試');return;}const u=URL.createObjectURL(b),a=document.createElement('a');a.download=field.value.trim().replace(/[\\/:*?"<>|]/g,'_')+'.png';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)},'image/png')};
