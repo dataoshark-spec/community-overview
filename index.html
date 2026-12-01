@@ -1398,10 +1398,10 @@ async function openCommunityTarget(value){
   #statusHideChoices label{min-width:0;overflow-wrap:anywhere;}
   #statusHideChoices input{flex:none;}
   .exp-focus-btn{display:none;}
-  .table-mode .exp-focus-btn,.exp-focus-btn:is(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
+  .table-mode .exp-focus-btn,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
-  @media (hover:hover){ .table-mode .exp-focus-btn:not(.on):hover,.exp-focus-btn:is(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
+  @media (hover:hover){ .table-mode .exp-focus-btn:not(.on):hover,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
   .needexp-lab{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.74rem;color:var(--text-faint);font-weight:600;margin-bottom:8px;}
   .needexp-hbtn{flex:none;display:inline-block;font-family:inherit;font-size:.78rem;font-weight:700;color:var(--accent-deep);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:6px 14px;cursor:pointer;}
   .needexp-hbtn-ph{visibility:hidden;pointer-events:none;}
@@ -4810,7 +4810,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01T";
+const APP_VERSION = "2026.12.01U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
