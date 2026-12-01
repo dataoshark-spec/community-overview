@@ -4829,7 +4829,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AC";
+const APP_VERSION = "2026.12.01AD";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15043,7 +15043,7 @@ function paintPropertyState(state){
   }
 
   function showTint(index){
-    const entry=active.options[index];draft={field:active.field,name:entry.name,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,fontWeight:[400,600,700].includes(entry.fontWeight)?entry.fontWeight:(active.field==='name'?700:400),text:['black','white'].includes(entry.text)?entry.text:null};
+    const entry=active.options[index];draft={field:active.field,name:entry.name,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,fontWeight:[400,600,700].includes(entry.fontWeight)?entry.fontWeight:(active.field==='status'?undefined:active.field==='name'?700:400),text:['black','white'].includes(entry.text)?entry.text:null};
     tint.setAttribute('aria-label',labels[active.field]+'底色設定');
     tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} 的底色</span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">整格預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
     if(active.field==='status'){
@@ -15059,14 +15059,13 @@ function paintPropertyState(state){
     const textControls=document.createElement('div');
     textControls.className='fo-text-settings fo-type-row';
     textControls.innerHTML='<span id="fieldTextColorLabel">文字顏色</span><div class="fo-type-options" role="group" aria-labelledby="fieldTextColorLabel"><button type="button" data-text-color="black" aria-pressed="false">黑字</button><button type="button" data-text-color="white" aria-pressed="false">白字</button></div>';
-    const weightControls=document.createElement('div');weightControls.className='fo-weight-settings fo-type-row';
-    weightControls.innerHTML='<span id="fieldWeightLabel">字體粗細</span><div class="fo-type-options" role="group" aria-labelledby="fieldWeightLabel"><button type="button" data-font-weight="400" aria-label="細" aria-pressed="false">細</button><button type="button" data-font-weight="600" aria-label="中" aria-pressed="false">中</button><button type="button" data-font-weight="700" aria-label="粗" aria-pressed="false">粗</button></div>';
-    if(active.field==='status'){
-      const label=weightControls.querySelector('#fieldWeightLabel');
-      label.textContent='狀態格字';
-      label.title='只調整顯示「'+entry.name+'」的狀態格';
+    const previewLabel=tint.querySelector('.fo-preview-cell').previousElementSibling;
+    previewLabel.before(textControls);
+    if(active.field!=='status'){
+      const weightControls=document.createElement('div');weightControls.className='fo-weight-settings fo-type-row';
+      weightControls.innerHTML='<span id="fieldWeightLabel">字體粗細</span><div class="fo-type-options" role="group" aria-labelledby="fieldWeightLabel"><button type="button" data-font-weight="400" aria-label="細" aria-pressed="false">細</button><button type="button" data-font-weight="600" aria-label="中" aria-pressed="false">中</button><button type="button" data-font-weight="700" aria-label="粗" aria-pressed="false">粗</button></div>';
+      previewLabel.before(weightControls);
     }
-    tint.querySelector('.fo-preview-cell').previousElementSibling.before(textControls,weightControls);
     tint.classList.add('show');updateTint();place();tint.querySelector('input[type="range"]').focus({preventScroll:true});
   }
   function updateStatusPreview(preview,visual){
@@ -15074,15 +15073,17 @@ function paintPropertyState(state){
     preview.classList.toggle('fo-preview-row',whole);
     preview.classList.add('fo-status-preview');
     preview.previousElementSibling.textContent='即時預覽';
-    if(!whole){
-
-      preview.textContent=draft.name;
-      return;
-    }
     const activeRow=cellForActive()?.closest('tr');
     const matches=row=>row?.querySelector('.tcell[data-field="status"]')?.title.trim()===draft.name;
     const rows=tableWrap.querySelectorAll('.tbody-wrap tr[data-id]');
     const source=matches(activeRow)?activeRow:Array.from(rows).find(matches);
+    const statusCell=(source||activeRow)?.querySelector('.tcell[data-field="status"]');
+    const weight=statusCell?getComputedStyle(statusCell).fontWeight:String(draft.fontWeight||400);
+    preview.style.fontWeight=weight;
+    if(!whole){
+      preview.textContent=draft.name;
+      return;
+    }
     if(!source)tint.querySelector('.fo-note').prepend('此列為範例。');
     const sample={status:draft.name,name:'範例社區／4A',area:'北屯',floor:'4/22',price:'2,480'};
     const headings={status:'狀態',name:'案名',area:'區域',floor:'樓層',price:'售價'};
@@ -15101,7 +15102,7 @@ function paintPropertyState(state){
       span.textContent=cell?(cell.textContent.trim()||'—'):example;
       span.title=headings[field]+'：'+span.textContent;
       span.style.color=forced||(style&&(source||field!=='status')?style.color:field==='status'?visual?.ink||'var(--ink)':'var(--ink)');
-      span.style.fontWeight=field==='status'?String(draft.fontWeight):style?.fontWeight||'400';
+      span.style.fontWeight=field==='status'?weight:style?.fontWeight||'400';
       if(cell&&!draft.alpha)span.style.backgroundColor=getComputedStyle(cell.closest('td')).backgroundColor;
       cells.push(span);
     }
@@ -15120,7 +15121,7 @@ function paintPropertyState(state){
       for(const button of tint.querySelectorAll('[data-tint-scope]'))button.setAttribute('aria-pressed',String(button.dataset.tintScope===draft.tintScope));
       tint.querySelector('.fo-note').textContent=draft.tintScope==='row'?'同狀態的物件整列套用此底色，優先於各欄底色。':'只變更同狀態物件的狀態格底色。';
     }
-    const visual=appearance(draft),preview=tint.querySelector('.fo-preview-cell');preview.style.background=visual?.bg||'var(--card)';preview.style.color=draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:visual?.ink||'var(--ink)';preview.style.fontWeight=String(draft.fontWeight);
+    const visual=appearance(draft),preview=tint.querySelector('.fo-preview-cell');preview.style.background=visual?.bg||'var(--card)';preview.style.color=draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:visual?.ink||'var(--ink)';if(draft.field!=='status')preview.style.fontWeight=String(draft.fontWeight);
     tint.querySelectorAll('[data-font-weight]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.fontWeight)===draft.fontWeight)));
     const text=draft.text||(visual?visual.ink==='#ffffff'?'white':'black':document.documentElement.dataset.theme==='dark'?'white':'black');
     tint.querySelectorAll('[data-text-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.textColor===text)));
@@ -15156,7 +15157,7 @@ function paintPropertyState(state){
     event.stopPropagation();const b=event.target.closest('button');if(!b||!draft)return;
     if(b.hasAttribute('data-cancel-tint')){cancelTint();return;}
     if(b.hasAttribute('data-tint-done')){
-      const f=draft.field,name=draft.name,next=clone(catalogs),index=next[f].findIndex(x=>x.name===name),entry={name,hex:draft.hex,alpha:draft.alpha,fontWeight:draft.fontWeight,...(f==='status'&&draft.rowInk?{rowInk:draft.rowInk}:{}),...(f==='status'&&draft.tintScope==='row'?{tintScope:'row'}:{}),...(draft.text?{text:draft.text}:{})};
+      const f=draft.field,name=draft.name,next=clone(catalogs),index=next[f].findIndex(x=>x.name===name),entry={name,hex:draft.hex,alpha:draft.alpha,...(draft.fontWeight?{fontWeight:draft.fontWeight}:{}),...(f==='status'&&draft.rowInk?{rowInk:draft.rowInk}:{}),...(f==='status'&&draft.tintScope==='row'?{tintScope:'row'}:{}),...(draft.text?{text:draft.text}:{})};
       if(index<0)next[f].push(entry);else next[f][index]=entry;
       if(!saveCatalog(next)){error(CommunityData.lastError||'尚未儲存成功，請重試。');return;}
       refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);showMenu();paint();toast('已套用底色與文字樣式');return;
