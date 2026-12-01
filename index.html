@@ -4750,7 +4750,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01G";
+const APP_VERSION = "2026.12.01H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18183,7 +18183,7 @@ menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=document.createElement('button');
 exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字色</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
