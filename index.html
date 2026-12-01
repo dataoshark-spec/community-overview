@@ -2423,6 +2423,29 @@ button.cl-district-bar{cursor:pointer;}
 .cl-name-fixed .fo-input:disabled{background:var(--surface-3);color:var(--ink-soft);-webkit-text-fill-color:var(--ink-soft);opacity:1;cursor:not-allowed;}
 </style>
 <style id="community-link-separators-style">
+.ptable tbody .cl-plan-row>td{
+  border-top-color:transparent;
+  border-bottom-color:color-mix(in srgb,var(--district-source) 50%,var(--line));
+}
+.cl-district-bar{letter-spacing:.045em;}
+.ptable tbody .cl-community-row>td{
+  border-top-color:transparent;
+  border-bottom-color:var(--line);
+  background:var(--card)!important;
+}
+.ptable tbody .cl-plan-row>td.cl-district-pinned,
+.ptable tbody .cl-community-row>td.cl-community-pinned{box-shadow:none;}
+:is(.cl-community-row,.cl-appearance-preview) .cl-link-slot.cl-community-name{
+  font-size:calc(var(--cl-slot-size,13px) + 1px);
+  font-weight:clamp(500,calc(var(--cl-slot-weight,700) + 100),800);
+  color:var(--cl-slot-ink,var(--ink));
+}
+:is(.cl-community-row,.cl-appearance-preview) .cl-link-slot:not(.cl-community-name){
+  font-weight:max(400,calc(var(--cl-slot-weight,700) - 100));
+}
+.cl-community-row .has-link .cl-slot-name{
+  text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);
+}
 .cl-community-row .cl-link-slot,
 .cl-appearance-preview .cl-link-slot {
   border-right-color:transparent;
@@ -2435,8 +2458,8 @@ button.cl-district-bar{cursor:pointer;}
   top:25%;
   bottom:25%;
   width:1px;
-  background:var(--cl-slot-ink,var(--ink-soft));
-  opacity:.12;
+  background:currentColor;
+  opacity:.18;
   pointer-events:none;
 }
 </style>
@@ -4750,7 +4773,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01L";
+const APP_VERSION = "2026.12.01M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15145,11 +15168,22 @@ function paintPropertyState(state){
   function paintDistrict(element,name,look){
     const tint=look.mode==='follow'?districtTints.get(name):{hex:look.background,alpha:100};
     const resolved=tint?.hex&&tint.alpha>0?CommunityFields.appearance({hex:tint.hex,alpha:tint.alpha}):null;
-    const ink={auto:resolved?.ink||'var(--ink)',black:'#000000',white:'#FFFFFF',custom:look.inkColor};
+    const ink={auto:'color-mix(in srgb,var(--ink) 88%,var(--district-source))',black:'#000000',white:'#FFFFFF',custom:look.inkColor};
+    const source=resolved?.bg||'var(--surface-2)';
+    element.style.setProperty('--district-source',source);
+    // Keep a contrasting neutral base for explicitly chosen text colors.
+    const explicitInk=look.ink==='auto'?null:ink[look.ink];
+    let paper='var(--card)';
+    if(explicitInk){
+      const rgb=[1,3,5].map(i=>parseInt(explicitInk.slice(i,i+2),16)/255)
+        .map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+      paper=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#192329':'#fbfcfc';
+    }
+    element.style.setProperty('--district-paper',paper);
     element.style.setProperty('--district-height',look.height+'px');
     element.style.setProperty('--district-size',look.fontSize+'px');
     element.style.setProperty('--district-weight',String(look.fontWeight));
-    element.style.setProperty('--district-bg',resolved?.bg||'var(--surface-2)');
+    element.style.setProperty('--district-bg','color-mix(in srgb,var(--district-source) 32%,var(--district-paper))');
     element.style.setProperty('--district-ink',ink[look.ink]);
   }
   function districtControl(name,preview=false){
@@ -15178,7 +15212,8 @@ function paintPropertyState(state){
   function styleSlot(element,slot){
     element.style.setProperty('--cl-slot-size',slot.fontSize+'px');
     element.style.setProperty('--cl-slot-weight',String(slot.fontWeight));
-    if(slot.background)element.style.setProperty('--cl-slot-bg',slot.background);
+    const base=slot.ink==='white'?'#202b32':slot.ink==='black'?'#fbfcfc':'var(--card)';
+    element.style.setProperty('--cl-slot-bg','color-mix(in srgb,'+(slot.background||'var(--surface-2)')+' 5%, '+base+')');
     if(slot.ink!=='auto'){element.style.setProperty('--cl-slot-ink',slot.ink==='black'?'#000000':'#FFFFFF');element.dataset.clInk=slot.ink;}
   }
   function buildBar(community,labels,urls,look,preview=false){
