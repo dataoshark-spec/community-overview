@@ -3095,6 +3095,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 @media(pointer:coarse){#miniColorDialog footer button {min-height:42px;}}
 .fo-mobile-backdrop{display:none;}
 @media(max-width:819px){
+  #fieldOptionMenu .fo-line{min-height:48px;}
+  #modalBg .choice-option-row .choice-rename{min-height:44px;}
   body:has(#fieldOptionMenu.show) .fo-mobile-backdrop{display:block;position:fixed;inset:0;z-index:12499;background:rgba(22,35,44,.44);touch-action:none;}
   body:has(#fieldTintPanel.show) #fieldOptionMenu{visibility:hidden;}
   #fieldOptionMenu.show,#fieldTintPanel.show{
@@ -4852,7 +4854,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02G";
+const APP_VERSION = "2026.12.02H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
