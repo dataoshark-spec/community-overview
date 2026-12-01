@@ -4829,7 +4829,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AA";
+const APP_VERSION = "2026.12.01AB";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15063,7 +15063,7 @@ function paintPropertyState(state){
     weightControls.innerHTML='<span id="fieldWeightLabel">字體粗細</span><div class="fo-type-options" role="group" aria-labelledby="fieldWeightLabel"><button type="button" data-font-weight="400" aria-label="細" aria-pressed="false">細</button><button type="button" data-font-weight="600" aria-label="中" aria-pressed="false">中</button><button type="button" data-font-weight="700" aria-label="粗" aria-pressed="false">粗</button></div>';
     if(active.field==='status'){
       const label=weightControls.querySelector('#fieldWeightLabel');
-      label.textContent='狀態格粗細';
+      label.textContent='狀態格字';
       label.title='只調整顯示「'+entry.name+'」的狀態格';
     }
     tint.querySelector('.fo-preview-cell').previousElementSibling.before(textControls,weightControls);
