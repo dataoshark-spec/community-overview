@@ -893,7 +893,7 @@ async function openCommunityTarget(value){
   #modalBg .form-choice-menu .cselect-opt{gap:6px;}
   #modalBg .form-choice-menu .nm{flex:0 1 auto;font-weight:400;}
   #modalBg .form-choice-menu .sel .nm{font-weight:600;}
-  #modalBg .choice-empty{color:var(--ink-soft);}
+  #modalBg .form-choice-menu .choice-empty{justify-content:center;color:var(--ink-soft);}
   .choice-rename{flex:none;font-family:inherit;font-size:.73rem;font-weight:600;color:var(--accent-deep);border:1px solid var(--line);border-radius:7px;background:var(--card);padding:4px 6px;cursor:pointer;}
   .choice-custom{flex:none;display:grid;gap:7px;margin:0 -6px;padding:9px 15px;border-top:1px solid var(--line);}
   #modalBg .choice-custom input,#choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
@@ -1901,7 +1901,7 @@ async function openCommunityTarget(value){
 #fltBody .fopt-main{gap:7px;}
 #fltBody .fopt-main input[type="checkbox"],#statusHideChoices input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
 #fltBody .fopt-main input[type="checkbox"]:checked,#statusHideChoices input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
-.fo-clear{width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
+.fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
 .fo-dot{width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);outline:1px solid var(--dot);display:block;}
@@ -4830,7 +4830,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02D";
+const APP_VERSION = "2026.12.02E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9374,10 +9374,10 @@ function openFormChoice(button){
     row.tabIndex=-1;
     const label=document.createElement("span");
     label.className="nm";
-    label.textContent=name || "－";
+    label.textContent=name || "—";
     if(!name){row.classList.add("choice-empty");row.setAttribute("aria-label","留白");}
     row.append(label);
-    row.classList.add('field-choice-ring');
+    if(name)row.classList.add('field-choice-ring');
     if(!name || !known.includes(name))return row;
     const wrapper=document.createElement("div"),rename=document.createElement("button");
     wrapper.className="choice-option-row";rename.type="button";rename.className="choice-rename";rename.dataset.rename=name;
@@ -14748,7 +14748,7 @@ function paintPropertyState(state){
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
-    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear field-choice-ring" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除 ${esc(opt.name)} 選項">刪除</button></div>`).join('')+
       `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><button type="button" class="fo-primary" data-add>加入</button></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
