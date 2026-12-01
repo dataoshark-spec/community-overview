@@ -1952,6 +1952,7 @@ button.cl-district-bar{cursor:pointer;}
 .ptable .cl-unnamed{text-align:center;color:var(--ink-soft);font-size:12px;line-height:30px;}
 .table-wrap.tsel-on .cl-link-slot{pointer-events:none;opacity:.65;}
 .cl-backdrop{position:fixed;inset:0;z-index:13000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.35);box-sizing:border-box;}
+#communityLinkTitle:focus{outline:none;}
 .cl-backdrop.open{display:flex;}.cl-dialog{box-sizing:border-box;width:100%;max-width:460px;max-height:calc(100dvh - 28px);overflow:auto;padding:18px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0003;font-family:inherit;}
 .cl-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}.cl-editor-head h2{margin:0;font-family:inherit;font-size:17px;line-height:1.45;overflow-wrap:anywhere;}
 .cl-help{margin:9px 0 14px;font-size:13px;line-height:1.6;color:var(--ink-soft);}.cl-name-fields{display:grid;gap:10px;}.cl-name-fields label{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:center;font-size:14px;color:var(--ink-soft);}
@@ -4786,7 +4787,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01P";
+const APP_VERSION = "2026.12.01Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15318,7 +15319,7 @@ function paintPropertyState(state){
   tabModeToggleAllowed=function(){return !editor&&previousTabAllowed();};
   tabTrapTarget=function(){return editor?dialog:previousTabTarget();};
   function error(message){const output=editor&&dialog.querySelector('.cl-error');if(output)output.textContent=message;else toast(message);}
-  function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle">${esc(title)}</h2><button type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
+  function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}</h2><button type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
   function footer(extra=''){return `<div class="cl-editor-footer"><p class="cl-error" role="alert"></p><div class="cl-editor-actions">${extra}<button type="button" class="fo-secondary" data-cl-close>取消</button><button type="button" class="fo-primary" data-cl-save>儲存</button></div></div>`;}
   function nameInputHTML(name,index){
     return `<label class="cl-name-row"><span>第 ${index+2} 格</span><input class="fo-input" data-name-slot="${index}" aria-label="第 ${index+2} 格名稱" maxlength="24" value="${esc(name)}" placeholder="留白顯示－" autocomplete="off"></label>`;
@@ -15377,7 +15378,9 @@ function paintPropertyState(state){
       const url=communities.get(community)?.[slot]||'';
       dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(slot+2)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
     }
-    lockOverlay();backdrop.classList.add('open');namesButton.setAttribute('aria-expanded',String(kind==='names'));(kind==='district'?dialog.querySelector('[data-cl-height]'):dialog.querySelector('input:not(:disabled)'))?.focus({preventScroll:true});
+    lockOverlay();backdrop.classList.add('open');namesButton.setAttribute('aria-expanded',String(kind==='names'));
+    const initialFocus=dialog.querySelector(kind==='url'?'#communityLinkURL':'#communityLinkTitle');
+    initialFocus.focus({preventScroll:true});
   }
   function close(){
     if(!editor)return;editor.colorPicker?.destroy();const returnTo=editor.returnTo;editor=null;backdrop.classList.remove('open');namesButton.setAttribute('aria-expanded','false');dialog.innerHTML='';unlockOverlay();if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
