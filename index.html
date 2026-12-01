@@ -1939,10 +1939,11 @@ async function openCommunityTarget(value){
 .fo-custom{display:flex;align-items:center;gap:10px;font-size:13px;}.fo-custom input[type="color"]{width:42px;height:30px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px;}.fo-custom .fo-input{flex:1 1 0;min-width:0;padding:6px;}
 .fo-range{width:100%;margin:4px 0;accent-color:var(--accent-deep);}
 .fo-quick{display:flex;gap:6px;margin:8px 0;}.fo-quick button{flex:1;font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);cursor:pointer;}
-.fo-preview-cell.fo-preview-row{display:flex;align-items:stretch;gap:1px;padding:0 3px;border-radius:8px;}
+.fo-preview-cell.fo-preview-row{display:flex;align-items:stretch;gap:1px;padding:0 3px;}
 .fo-preview-row>span{min-width:0;flex:1 1 0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .fo-preview-row>[data-preview-field="name"]{flex-grow:2.6;text-align:left;}
 .fo-preview-row>[data-preview-field="price"]{flex-grow:1.6;}
+.fo-preview-cell.fo-status-preview{height:34px;line-height:32px;border-radius:11px;}
 .fo-preview-cell{height:32px;line-height:32px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
 @media(pointer:coarse){.fo-color,.fo-rename,.fo-option,.fo-close,.fo-swatch{min-height:44px;}.fo-input{font-size:16px;}.fo-palette{grid-template-columns:repeat(4,1fr);}}
 
@@ -4828,7 +4829,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01Z";
+const APP_VERSION = "2026.12.01AA";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15071,9 +15072,10 @@ function paintPropertyState(state){
   function updateStatusPreview(preview,visual){
     const whole=draft.tintScope==='row';
     preview.classList.toggle('fo-preview-row',whole);
-    const label=preview.previousElementSibling;
+    preview.classList.add('fo-status-preview');
+    preview.previousElementSibling.textContent='即時預覽';
     if(!whole){
-      label.textContent='狀態格即時預覽';
+
       preview.textContent=draft.name;
       return;
     }
@@ -15081,7 +15083,7 @@ function paintPropertyState(state){
     const matches=row=>row?.querySelector('.tcell[data-field="status"]')?.title.trim()===draft.name;
     const rows=tableWrap.querySelectorAll('.tbody-wrap tr[data-id]');
     const source=matches(activeRow)?activeRow:Array.from(rows).find(matches);
-    label.textContent=source?'整列即時預覽':'整列即時預覽（範例）';
+    if(!source)tint.querySelector('.fo-note').prepend('此列為範例。');
     const sample={status:draft.name,name:'範例社區／4A',area:'北屯',floor:'4/22',price:'2,480'};
     const headings={status:'狀態',name:'案名',area:'區域',floor:'樓層',price:'售價'};
     const visible=tableFields();
