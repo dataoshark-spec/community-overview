@@ -3093,6 +3093,25 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #miniColorDialog footer button {flex:1;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;}
 #miniColorDialog footer [data-mini-apply] {background:var(--ink);color:var(--card);border-color:var(--ink);}
 @media(pointer:coarse){#miniColorDialog footer button {min-height:42px;}}
+.fo-mobile-backdrop{display:none;}
+@media(max-width:819px){
+  body:has(#fieldOptionMenu.show) .fo-mobile-backdrop{display:block;position:fixed;inset:0;z-index:12499;background:rgba(22,35,44,.44);touch-action:none;}
+  body:has(#fieldTintPanel.show) #fieldOptionMenu{visibility:hidden;}
+  #fieldOptionMenu.show,#fieldTintPanel.show{
+    width:min(400px,calc(100vw - 24px));min-width:0;box-sizing:border-box;
+    transform:translate(-50%,-50%);padding:0 12px 12px;border-radius:16px;
+    overscroll-behavior:contain;scroll-padding-top:62px;
+  }
+  #fieldOptionMenu .fo-head,#fieldTintPanel .fo-head{
+    position:sticky;top:0;z-index:2;box-sizing:border-box;min-height:60px;
+    margin:0 -12px 8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);
+  }
+  #fieldTintPanel #miniColorDialog{
+    inset:auto;left:var(--picker-left,50%);top:var(--picker-top,50%);transform:translate(-50%,-50%);
+    margin:0;width:min(400px,var(--picker-width,calc(100vw - 24px)));max-height:var(--picker-height,calc(100dvh - 24px));
+  }
+  #fieldTintPanel #miniColorDialog .mini-close{width:44px;height:44px;flex:none;font-size:26px;}
+}
 
 
 </style><script>
@@ -4830,7 +4849,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02E";
+const APP_VERSION = "2026.12.02F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -14640,7 +14659,10 @@ function paintPropertyState(state){
   function catalogFresh(){if(active&&JSON.stringify(CommunityData.read('catalogs',initial))!==active.catalogBase){error('欄位選項已更新，請保留輸入並重新開啟設定。');toast('欄位選項已更新，這次變更尚未儲存。');return false;}return true;}
   const menu=document.createElement('section');menu.id='fieldOptionMenu';menu.setAttribute('role','dialog');
   const tint=document.createElement('section');tint.id='fieldTintPanel';tint.setAttribute('role','dialog');
-  document.body.append(menu,tint);
+  const mobileFields=matchMedia('(max-width:819px)');
+  const shade=document.createElement('div');shade.className='fo-mobile-backdrop';shade.setAttribute('aria-hidden','true');
+  document.body.append(shade,menu,tint);
+  shade.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
   for(const panel of [menu,tint])panel.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],saveOptions());}
   function replaceOption(field,previous,next){const index=catalogs[field].findIndex(x=>x.name===previous);if(index<0)catalogs[field].push(next);else catalogs[field][index]=next;}
@@ -14720,6 +14742,21 @@ function paintPropertyState(state){
     const cell=cellForActive();if(!cell){close();return;}
     const view=window.visualViewport,top=view?.offsetTop??0,left=view?.offsetLeft??0;
     const bottom=top+(view?.height??innerHeight),right=left+(view?.width??innerWidth);
+    if(mobileFields.matches){
+      for(const panel of [menu,tint]){
+        panel.style.left=(left+(right-left)/2)+'px';panel.style.top=(top+(bottom-top)/2)+'px';
+        panel.style.maxWidth=Math.max(0,right-left-24)+'px';panel.style.maxHeight=Math.max(0,bottom-top-24)+'px';
+        panel.setAttribute('aria-modal','true');
+      }
+      tint.style.setProperty('--picker-left',tint.style.left);tint.style.setProperty('--picker-top',tint.style.top);
+      tint.style.setProperty('--picker-width',tint.style.maxWidth);tint.style.setProperty('--picker-height',tint.style.maxHeight);
+      if(document.activeElement===menu.querySelector('[data-add-input]')){
+        const add=menu.querySelector('[data-add]');if(add)add.scrollIntoView({block:'nearest'});
+      }
+      return;
+    }
+    for(const panel of [menu,tint])panel.removeAttribute('aria-modal');
+    menu.style.removeProperty('max-width');
     menu.style.maxHeight=Math.max(0,bottom-top-20)+'px';
     const r=cell.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight;
     menu.style.left=Math.max(left+10,Math.min(r.left,right-mw-10))+'px';
@@ -14741,7 +14778,14 @@ function paintPropertyState(state){
     }
   }
   function close(){const cell=cellForActive();active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
-  function cancelTint(){draft=null;tint.classList.remove('show');paint();}
+  function cancelTint(){const field=draft;draft=null;tint.classList.remove('show');paint();
+    if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
+  }
+  function dismissFieldLayer(){
+    if(draft)cancelTint();
+    else if(active&&active.mode!=='menu')showMenu();
+    else close();
+  }
   function head(text){return `<div class="fo-head"><span>${esc(text)}</span><button type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
   function showMenu(){
     if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
@@ -14753,7 +14797,7 @@ function paintPropertyState(state){
       `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><button type="button" class="fo-primary" data-add>加入</button></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
-    menu.classList.add('show');place();
+    menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;place();
   }
   let optionPress=null;
   function cancelOptionPress(){
@@ -14826,7 +14870,7 @@ function paintPropertyState(state){
     const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
     refreshCatalogs();active={field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
     const input=menu.querySelector('[data-full-name]');
-    if(input){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
+    if(input&&!mobileFields.matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
     else menu.querySelector('button').focus({preventScroll:true});
   }
   function error(message){menu.querySelector('.fo-error').textContent=message;}
@@ -15065,7 +15109,8 @@ function paintPropertyState(state){
     textControls.innerHTML='<span id="fieldTextColorLabel">文字顏色</span><div class="fo-type-options" role="group" aria-labelledby="fieldTextColorLabel"><button type="button" data-text-color="auto" aria-pressed="false">自動</button><button type="button" data-text-color="black" aria-pressed="false">黑字</button><button type="button" data-text-color="white" aria-pressed="false">白字</button></div>';
     const previewLabel=tint.querySelector('.fo-preview-cell').previousElementSibling;
     previewLabel.before(textControls);
-    tint.classList.add('show');updateTint();place();tint.querySelector('input[type="range"]').focus({preventScroll:true});
+    tint.classList.add('show');tint.scrollTop=0;updateTint();place();
+    tint.querySelector(mobileFields.matches?'[data-cancel-tint]':'input[type="range"]').focus({preventScroll:true});
   }
   function updateStatusPreview(preview,visual){
     const whole=draft.tintScope==='row';
@@ -15127,7 +15172,7 @@ function paintPropertyState(state){
   }
   menu.addEventListener('click',event=>{
     event.stopPropagation();const b=event.target.closest('button');if(!b||!active)return;
-    if(b.hasAttribute('data-close'))close();
+    if(b.hasAttribute('data-close')){if(mobileFields.matches)dismissFieldLayer();else close();}
     else if(b.hasAttribute('data-order-save'))saveOptionOrder();
     else if(b.hasAttribute('data-clear'))choose('');
     else if(b.hasAttribute('data-select')){
@@ -15169,6 +15214,7 @@ function paintPropertyState(state){
   });
   tint.addEventListener('input',event=>{if(!draft)return;if(event.target.type==='range')draft.alpha=Number(event.target.value);else if(event.target.hasAttribute('data-field-tint-color'))draft.hex=event.target.value;else if(event.target.hasAttribute('data-hex')){if(!/^#[a-f0-9]{6}$/i.test(event.target.value))return;draft.hex=event.target.value;}updateTint();});
   document.addEventListener('click',event=>{
+    if(event.target===shade){event.preventDefault();event.stopImmediatePropagation();if(active)dismissFieldLayer();return;}
     if(event.composedPath().includes(menu)||event.composedPath().includes(tint))return;
     if(window.DesktopQuickEdit?.current?.kind==='option'&&event.target.closest('#communityDefaultsBg'))return;
     const cell=event.target.closest('.tcell[data-field]');
