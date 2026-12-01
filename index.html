@@ -4750,7 +4750,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01H";
+const APP_VERSION = "2026.12.01K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18204,9 +18204,14 @@ for(const control of [ink,density])control.addEventListener('blur',()=>control.r
 let shot;
 function snapshot(){
  paint();
- const columns=Array.from(table.querySelectorAll('.thead-wrap th[data-col]'),th=>({
-   field:th.dataset.col,index:th.cellIndex,label:th.querySelector('.th-label').textContent,color:getComputedStyle(th.querySelector('.th-label')).color,count:0
- }));
+ function textStyle(element){
+   const style=getComputedStyle(element);
+   return {color:style.color,weight:style.fontWeight,family:style.fontFamily};
+ }
+ const columns=Array.from(table.querySelectorAll('.thead-wrap th[data-col]'),th=>{
+   const label=th.querySelector('.th-label');
+   return {field:th.dataset.col,index:th.cellIndex,label:label.textContent,style:textStyle(label),count:0};
+ });
  const records=new Map(items.map(row=>[row.id,row]));
  const source=rows().filter(tr=>tr.querySelector('td.bulk-cell'));
  for(const tr of source)for(const col of columns)if(tr.cells[col.index]?.classList.contains('bulk-cell'))col.count++;
@@ -18215,27 +18220,30 @@ function snapshot(){
    const record=records.get(tr.dataset.id);
    const community=namedCommunity(record);
    let district='';
-   const colors=[];
+   const styles=[];
    const cells=chosen.map((col,j)=>{
      const td=tr.cells[col.index];
      if(!td.classList.contains('bulk-cell'))return '';
      if(col.field==='planUnit')district=String(record.planUnit||'');
      const content=td.querySelector('.tcell,.link-text')||td;
-     colors[j]=getComputedStyle(content.querySelector('.link-text,.cv,.tneed-ph')||content).color;
+     styles[j]=textStyle(content.querySelector('.link-text,.cv,.tneed-ph')||content);
      return content.innerText.trim();
    });
-   return {community,district,cells,colors};
+   return {community,district,cells,styles};
  });
- return {fs:chosen.map(c=>c.field),headers:chosen.map(c=>c.label),headerColors:chosen.map(c=>c.color),counts:chosen.map(c=>c.count),rows:projected};
+ return {fs:chosen.map(c=>c.field),headers:chosen.map(c=>c.label),headerStyles:chosen.map(c=>c.style),counts:chosen.map(c=>c.count),rows:projected};
 }
 function draw(){
  const ctx=cv.getContext('2d'),fs=shot.fs,ds=shot.rows;
  const family='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
  const vector=document.createDocumentFragment();
- let weight,size;
- function font(w,s){
-   weight=w;size=s;
-   ctx.font=w+' '+s+'px '+family;
+ let weight,size,fontFamily;
+ function font(w,s,f=family){
+   weight=w;size=s;fontFamily=f;
+   ctx.font=w+' '+s+'px '+f;
+ }
+ function cellFont(style,size){
+   font(style?.weight||400,size,style?.family||family);
  }
  // Both outputs share coordinates, text metrics and colors. The preview keeps
  // glyphs as text so the browser rasterizes them at the current display size.
@@ -18257,7 +18265,7 @@ function draw(){
    }
    const y=middle+baselines.get(ctx.font);
    ctx.fillText(value,x,y);
-   if(value)node('text',{x,y,fill:ctx.fillStyle,'text-anchor':ctx.textAlign==='center'?'middle':'start','font-weight':weight,'font-size':size}).textContent=value;
+   if(value)node('text',{x,y,fill:ctx.fillStyle,'text-anchor':ctx.textAlign==='center'?'middle':'start','font-family':fontFamily,'font-weight':weight,'font-size':size}).textContent=value;
  }
  const headers=shot.headers,black=ink.value==='black',compact=density.value==='compact';
  const headSize=compact?14:16,bodySize=compact?16:17;
@@ -18265,36 +18273,50 @@ function draw(){
  const long=new Set(['addr','store','note','name','tel']);
  const singleLine=value=>String(value).replace(/[\r\n\u2028\u2029]+/g,' ');
  const widths=fs.map((f,j)=>{
-   font(700,headSize);
+   cellFont(shot.headerStyles[j],headSize);
    let widest=ctx.measureText(headers[j]).width;
-   font(f==='name'?700:500,bodySize);
-   for(const row of ds)widest=Math.max(widest,ctx.measureText(singleLine(row.cells[j])).width);
+   for(const row of ds){
+     if(!row.cells[j])continue;
+     cellFont(row.styles[j],bodySize);
+     widest=Math.max(widest,ctx.measureText(singleLine(row.cells[j])).width);
+   }
    return Math.max(compact?48:66,Math.ceil(widest)+(compact?16:28));
  });
- const total=widths.reduce((a,b)=>a+b,0),width=Math.max(450,total+2*margin);
+ const groupLabel=row=>[row.district,row.community||'未指定社區'].filter(Boolean).join('　／　');
+ font(700,headSize+2);
+ const minGroupWidth=groupBox.checked?ds.reduce((w,row)=>Math.max(w,Math.ceil(ctx.measureText(groupLabel(row)).width)+80),0):0;
+ const total=widths.reduce((a,b)=>a+b,0),width=Math.max(450,(Math.max(total,minGroupWidth))+2*margin);
  widths.forEach((v,i)=>widths[i]=v*(width-2*margin)/total);
  function wrap(s,limit){const out=[''];for(const ch of String(s)){if(ch==='\n'){out.push('');continue}let i=out.length-1;if(out[i]&&ctx.measureText(out[i]+ch).width>limit)out.push(ch);else out[i]+=ch;}return out;}
  font(700,27);const titleLines=wrap(field.value.trim()||'物件清單',width-2*margin);
  const top=(compact?32:48)+titleLines.length*35,head=compact?30:40,group=groupBox.checked;
  let h=top+head;const layouts=[];let previous=null;
  for(const row of ds){
- const label=group?[row.district,row.community||'未指定社區'].filter(Boolean).join('　／　'):'';
- if(label&&label!==previous){layouts.push({group:label,y:h,h:rowHeight});h+=rowHeight}previous=label;
+ const label=group?groupLabel(row):'';
+ if(label&&label!==previous){layouts.push({group:label,y:h,h:rowHeight+5});h+=rowHeight+5}previous=label;
  const lines=row.cells.map(s=>[singleLine(s)]);
- layouts.push({lines,colors:row.colors,y:h,h:rowHeight});h+=rowHeight;
+ layouts.push({lines,styles:row.styles,y:h,h:rowHeight});h+=rowHeight;
  }
  const height=h+margin;const scale=Math.min(3,Math.floor(14000/Math.max(width,height)),Math.floor(Math.sqrt(54000000/(width*height))));
  if(scale<1){throw Error('圖片太大，請縮小選取範圍')}
  cv.width=width*scale;cv.height=height*scale;sheet.setAttribute('viewBox','0 0 '+width+' '+height);sheet.setAttribute('font-family',family);sheet.style.setProperty('--ix-width',width+'px');ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#275c60';rect(0,0,width,5);
  ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);titleLines.forEach((s,i)=>text(s,margin,(compact?32:42)+i*35));
- function cells(texts,colors,y,rh,heading=false){
- let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';font(heading?700:fs[j]==='name'?700:500,heading?headSize:bodySize);ctx.fillStyle=black?'#000':colors[j]||'#1a3339';
+ function cells(texts,styles,y,rh,heading=false){
+ let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';cellFont(styles[j],heading?headSize:bodySize);ctx.fillStyle=black?'#000':styles[j]?.color||'#1a3339';
  const lines=texts[j];lines.forEach((s,k)=>text(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle='#d7e2e3';rect(x-0.5,y,1,rh)}}
  ctx.textAlign='left';
  }
- ctx.fillStyle='#dfe9ea';rect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerColors,top,head,true);
- let idx=0;for(const row of layouts){if(row.group){ctx.fillStyle='#eaf1ef';rect(margin,row.y,width-2*margin,row.h);ctx.fillStyle='#477376';rect(margin,row.y,3,row.h);font(700,headSize);ctx.fillStyle=black?'#000':'#294b50';text(row.group,margin+12,row.y+row.h/2);idx=0;continue}
- if(idx++%2){ctx.fillStyle='#f7f9f9';rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.colors,row.y,row.h);ctx.fillStyle='#dbe4e5';rect(margin,row.y+row.h-1,width-2*margin,1);}
+ ctx.fillStyle='#becbd7';rect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerStyles,top,head,true);
+ let idx=0;for(const row of layouts){if(row.group){
+   const midX=width/2,midY=row.y+row.h/2;
+   ctx.fillStyle='#fff0cd';rect(margin,row.y,width-2*margin,row.h);
+   ctx.fillStyle='#e2c783';rect(margin,row.y+row.h-1,width-2*margin,1);
+   font(700,headSize+2);
+   const gap=ctx.measureText(row.group).width/2+10;
+   ctx.fillStyle='#bb9344';rect(midX-gap-22,midY,22,1);rect(midX+gap,midY,22,1);
+   ctx.textAlign='center';ctx.fillStyle=black?'#000':'#4e3919';text(row.group,midX,midY);ctx.textAlign='left';
+   idx=0;continue}
+ if(idx++%2){ctx.fillStyle='#f7f9f9';rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.styles,row.y,row.h);ctx.fillStyle='#dbe4e5';rect(margin,row.y+row.h-1,width-2*margin,1);}
  ctx.fillStyle='#d7e2e3';
  rect(margin,top,1,h-top);
  rect(width-margin-1,top,1,h-top);
