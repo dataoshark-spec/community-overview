@@ -1939,10 +1939,13 @@ async function openCommunityTarget(value){
 .fo-custom{display:flex;align-items:center;gap:10px;font-size:13px;}.fo-custom input[type="color"]{width:42px;height:30px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px;}.fo-custom .mini-color-control{flex:1 1 42px;min-width:36px;}.fo-custom .fo-input{flex:0 1 6em;min-width:0;padding:6px;}
 .fo-range{width:100%;margin:4px 0;accent-color:var(--accent-deep);}
 .fo-quick{display:flex;gap:6px;margin:8px 0;}.fo-quick button{flex:1;font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);cursor:pointer;}
-.fo-preview-cell.fo-preview-row{display:flex;align-items:stretch;gap:1px;padding:0 3px;}
-.fo-preview-row>span{min-width:0;flex:1 1 0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.fo-preview-row>[data-preview-field="name"]{flex-grow:2.6;text-align:left;}
-.fo-preview-row>[data-preview-field="price"]{flex-grow:1.6;}
+.fo-preview-cell.fo-preview-row{display:flex;align-items:stretch;justify-content:space-between;column-gap:4px;padding-inline:10px;}
+.fo-preview-row>span{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.fo-preview-row>[data-preview-field="status"],.fo-preview-row>[data-preview-field="area"]{flex:none;max-width:19%;}
+.fo-preview-row>[data-preview-field="floor"]{flex:none;max-width:22%;}
+.fo-preview-row>[data-preview-field="price"]{flex:none;max-width:36%;text-align:right;}
+.fo-preview-row>span:only-child{max-width:100%;}
+@media(max-width:480px){.fo-preview-cell.fo-preview-row{padding-inline:8px;}}
 .fo-preview-cell.fo-status-preview{height:34px;line-height:32px;border-radius:11px;}
 .fo-preview-cell{height:32px;line-height:32px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);font-size:13px;}
 @media(pointer:coarse){.fo-color,.fo-rename,.fo-option,.fo-close,.fo-swatch{min-height:44px;}.fo-input{font-size:16px;}.fo-palette{grid-template-columns:repeat(4,1fr);}}
@@ -4836,7 +4839,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AF";
+const APP_VERSION = "2026.12.01AG";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
