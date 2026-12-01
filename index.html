@@ -2781,7 +2781,9 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       row.setAttribute('role','option');row.setAttribute('aria-selected',String(o.selected));row.textContent=o.label;
       if(o.selected)selected=menu.childElementCount;menu.append(row);
     }
-    document.body.append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
+    menu.addEventListener('mousedown',e=>e.preventDefault());
+    // A modal dialog makes controls outside its top layer inert.
+    (s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
     position();if(owner)highlight(selected);
   }
   function choose(row){
@@ -2820,6 +2822,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       const match=Array.from(menu.children).findIndex(row=>row.textContent.trim().toLowerCase().startsWith(search));if(match>=0)highlight(match);}
   },true);
   window.addEventListener('focusin',e=>{if(owner&&e.target!==owner)close();});
+  document.addEventListener('close',e=>{if(owner&&e.target.contains(owner))close();},true);
   window.addEventListener('scroll',e=>{if(owner&&!menu.contains(e.target))position();},{capture:true,passive:true});
   window.addEventListener('resize',position);window.visualViewport?.addEventListener('resize',position);
 })();
@@ -3104,7 +3107,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview button{color:#233c41;background:#fff;border:1px solid var(--border,#ccd8dc);border-radius:7px;padding:5px 10px;cursor:pointer}#imageExportPreview{padding:0;border:1px solid #ccd9dc;border-radius:16px;width:min(1160px,94vw);max-width:94vw;color:#233c41;background:white;box-shadow:0 18px 80px #0d242e35;font:15px/1.4 "Microsoft JhengHei",sans-serif;margin:auto}#imageExportPreview::backdrop{background:#10282c80}#imageExportPreview[open]{display:flex;flex-direction:column;max-height:92dvh}#imageExportPreview .ix-head,#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{display:flex;align-items:center;gap:12px;padding:12px 18px;flex-wrap:wrap}.ix-head strong{font-size:19px}#imageExportPreview .ix-close{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border-radius:10px;background:#eff4f4;color:#29464d;font:400 30px/1 Arial,sans-serif}
 #imageExportPreview .ix-close:hover{background:#e1eaeb}
 #imageExportPreview .ix-close:focus-visible{outline:2px solid #46777b;outline-offset:2px}
-#imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px;min-height:34px;width:auto}
+#imageExportPreview .ix-options{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px 12px;margin-inline-start:auto;max-width:100%}#imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px;min-height:34px;width:auto}
 @media(max-width:540px){#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{padding:8px 12px;gap:8px}#imageExportPreview .ix-head{padding:6px 12px}#imageExportPreview .ix-stage{min-height:0}}.ix-tools{border-top:1px solid #d8e2e3}.ix-title{font:inherit;color:#203940;padding:6px 9px;border:1px solid #bdcfd2;border-radius:7px;width:min(300px,47vw)}.ix-stage{overflow:auto;min-height:60px;background:#e8eeee;padding:12px;max-height:65dvh}.ix-stage canvas{display:block;width:min(100%,var(--ix-width));height:auto;margin:0 auto;background:white;box-shadow:0 1px 6px #173b3f1a}.ix-stage.ix-large canvas{width:var(--ix-width);max-width:none}.ix-foot small{margin-right:auto;color:#53696e}#imageExportPreview .ix-download{background:#24565a;color:white;border-color:#24565a}.ix-tools label{display:flex;align-items:center;gap:6px}#imageExportPreview .ix-group input{width:auto} #imageExportPreview{color-scheme:light} #imageExportPreview .ix-title{background:#fff}
 </style>
 </head>
@@ -4740,7 +4743,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01C";
+const APP_VERSION = "2026.12.01D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18173,7 +18176,7 @@ menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=document.createElement('button');
 exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div><div class="ix-stage"><canvas aria-label="匯出圖片預覽"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><canvas aria-label="匯出圖片預覽"></canvas></div><div class="ix-foot"><small></small><button class="ix-zoom">放大檢視</button><button class="ix-download">下載 PNG</button></div>';document.body.append(dialog);
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
 const exportPrefsKey='community_table_v3_export_image_style_v1';
@@ -18255,6 +18258,9 @@ function draw(){
  ctx.fillStyle='#dfe9ea';ctx.fillRect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerColors,top,head,true);
  let idx=0;for(const row of layouts){if(row.group){ctx.fillStyle='#eaf1ef';ctx.fillRect(margin,row.y,width-2*margin,row.h);ctx.fillStyle='#477376';ctx.fillRect(margin,row.y,3,row.h);font(700,headSize);ctx.fillStyle=black?'#000':'#294b50';ctx.fillText(row.group,margin+12,row.y+row.h/2);idx=0;continue}
  if(idx++%2){ctx.fillStyle='#f7f9f9';ctx.fillRect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.colors,row.y,row.h);ctx.fillStyle='#dbe4e5';ctx.fillRect(margin,row.y+row.h-1,width-2*margin,1);}
+ ctx.fillStyle='#d7e2e3';
+ ctx.fillRect(margin,top,1,h-top);
+ ctx.fillRect(width-margin-1,top,1,h-top);
  const partial=shot.headers.flatMap((label,i)=>shot.counts[i]<ds.length?[label+' '+shot.counts[i]+' 格']:[]);
  dialog.querySelector('small').textContent=ds.length+' 戶 · '+fs.length+' 欄 · 已選 '+shot.counts.reduce((a,b)=>a+b,0)+' 格 · '+cv.width+' × '+cv.height+' px'+(partial.length?'　部分選取：'+partial.join('、'):'');
 }
