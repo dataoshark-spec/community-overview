@@ -4829,7 +4829,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AD";
+const APP_VERSION = "2026.12.01AE";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -18233,7 +18233,7 @@ const touch=document.createElement('button');
 touch.id='bulkTouch';touch.type='button';touch.textContent='多選';
 document.querySelector('.table-setup-tools').append(touch);
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
-menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image>複製圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
+menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image>複製圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
 document.body.append(menu);
 const actions=menu.firstElementChild,form=menu.querySelector('form'),input=form.querySelector('input'),error=form.querySelector('[role=alert]');
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
@@ -18707,8 +18707,9 @@ window.addEventListener('keydown',e=>{
   else if(!quoted&&(c==='\t'||c==='\r'||c==='\n')){row.push(v);v='';if(c!=='\t'){if(c==='\r'&&text[i+1]==='\n')i++;out.push(row);row=[];if(i===text.length-1)return out}}else v+=c}
   if(quoted)throw Error('貼上的資料缺少結尾引號');row.push(v);out.push(row);return out;
  }
- function write(entries,communityOnly=false,base=structuredClone(items),epoch=window._resetAt||0,baseFeatures=CommunityData.snapshot()){
+ function write(entries,operation='paste',base=structuredClone(items),epoch=window._resetAt||0,baseFeatures=CommunityData.snapshot()){
   if(!on()||!selection.size)throw Error('請先選取儲存格');
+  const communityOnly=operation==='fill', clearing=operation==='clear';
   const work=new Map(base.map(i=>[i.id,structuredClone(i)]));
   const model=CommunityShared.model;
   let locations=model.createState(base,epoch,baseFeatures.locations||null),shared=false;
@@ -18719,6 +18720,10 @@ window.addEventListener('keydown',e=>{
   for(const [k,raw,source] of [...entries].sort((a,b)=>rank(a)-rank(b))){
    const [id,f]=JSON.parse(k),it=work.get(id);
    if(!it||!keys().includes(f))throw Error('欄位或物件已變更，請重新選取');
+   if(clearing){
+    const value=f==='note'?needSeg(it,needOrder(it)[0]):f==='links'?plain(it,f):PropertyCore.areaValue(it,f);
+    if(value==null||value==='')continue;
+   }
    let v=raw.trim();
    if(['name','planUnit','area'].includes(f)){
     if(f==='name'&&communityOnly&&/[／/]/.test(v))throw Error('請只輸入社區名稱，原戶別會保留');
@@ -18728,6 +18733,16 @@ window.addEventListener('keydown',e=>{
     const field=f==='name'&&!communityOnly?'fullName':f;
     const plan=model.planEdit(locations,[...work.values()],{id,field,value:v});
     if(plan.needsResolution.length)throw Error('此社區的區域資料待確認，請先在社區資料統一設定');
+    if(clearing){
+     for(const next of plan.changes){
+      const old=work.get(next.id);
+      for(const linked of ['name','planUnit','area']){
+       if(String(next[linked]??'')!==String(old[linked]??'')&&!selection.has(token(next.id,linked))){
+        throw Error('同社區共用重劃區與區域。請一併選取受影響物件的該欄，再按多選刪除。');
+       }
+      }
+     }
+    }
     if(plan.changes.length){shared=true;locations=plan.state;for(const change of plan.changes)work.set(change.id,change)}
    }else if(source?.extra&&['note','links'].includes(f)&&source.field===f){
     const names=f==='note'?noteKeys:websiteKeys;
@@ -18752,6 +18767,9 @@ window.addEventListener('keydown',e=>{
   }
   for(const [id,values] of trios){
    const row=work.get(id),fields=Object.keys(values),explicit=fields.filter(f=>values[f]!=='');
+   if(clearing&&fields.includes('mainPlus')&&(values.mainArea??row.mainArea)&&(values.ancillaryArea??row.ancillaryArea)){
+    throw Error('主附由主建與附屬合計。請一併選取其中一個來源欄位，再按多選刪除。');
+   }
    if(fields.length===1){const f=fields[0];Object.assign(row,PropertyCore.linkedArea(row,f,values[f],PropertyCore.dependentArea(row,f)));continue;}
    Object.assign(row,values);
    if(fields.length===2&&explicit.length===2){
@@ -18760,11 +18778,23 @@ window.addEventListener('keydown',e=>{
    }
   }
   const changed=base.filter(it=>JSON.stringify(it)!==JSON.stringify(work.get(it.id))).map(it=>work.get(it.id));
-  if(!changed.length){report('內容相同，沒有新增還原紀錄');return}
+  if(!changed.length){report(clearing?'所選儲存格已是空白':'內容相同，沒有新增還原紀錄');return}
   if(!CommunityData.transaction(features=>{if(shared)features.locations=locations},changed,{baseFeatures,baseItems:base,resetAt:epoch,batchGroup:crypto.randomUUID()}))throw Error(CommunityData.lastError||'未能儲存，請檢查後再試');
-  report('已更新 '+changed.length+' 筆物件，可一次還原');redraw();
+  report(clearing?'已清空所選內容，可一次還原':'已更新 '+changed.length+' 筆物件，可一次還原');redraw();
  }
- menu.querySelector('form').onsubmit=e=>{e.preventDefault();if(!on()||form.hidden||!fillBase)return;try{if(fillKeys.length!==selection.size||fillKeys.some(k=>!selection.has(k)))throw Error('選取範圍已變更，請重新選取');write(fillKeys.map(k=>[k,input.value]),true,fillBase,fillEpoch,fillFeatures);hideMenu(true)}catch(err){error.textContent=err.message}};
+ menu.querySelector('form').onsubmit=e=>{e.preventDefault();if(!on()||form.hidden||!fillBase)return;try{if(fillKeys.length!==selection.size||fillKeys.some(k=>!selection.has(k)))throw Error('選取範圍已變更，請重新選取');write(fillKeys.map(k=>[k,input.value]),'fill',fillBase,fillEpoch,fillFeatures);hideMenu(true)}catch(err){error.textContent=err.message}};
+ function clearSelectedCells(){
+  if(!on()||!selection.size)return;
+  const count=selection.size;
+  paint();
+  hideMenu(true);
+  if(selection.size!==count){report('選取範圍已變更，請重新選取');return;}
+  try{
+   write([...selection].map(k=>[k,'']),'clear');
+   copiedRange=false;
+  }catch(err){report(err.message);}
+ }
+ actions.querySelector('[data-clear-cells]').onclick=clearSelectedCells;
  function paste(data){
   const text=data.getData('text/plain'),raw=data.getData(richType);
   if(!raw&&!Array.from(data.types).includes('text/plain'))return;
@@ -18794,7 +18824,12 @@ window.addEventListener('keydown',e=>{
  }
  window.addEventListener('paste',e=>{if(!on()||!selection.size||document.activeElement!==table)return;halt(e);try{paste(e.clipboardData);copiedRange=false}catch(err){report(err.message)}},true);
 window.addEventListener('keydown',e=>{
- if(!on()||document.activeElement!==table||e.isComposing)return;
+ if(!on()||e.isComposing)return;
+ const inMenu=!menu.hidden&&!actions.hidden&&actions.contains(document.activeElement);
+ if(e.key==='Delete'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&selection.size&&(document.activeElement===table||inMenu)){
+  halt(e);if(!e.repeat)clearSelectedCells();return;
+ }
+ if(document.activeElement!==table)return;
  if(e.shiftKey&&e.code==='Space'){halt(e);selectRows();return}
  if(e.key==='Escape'){halt(e);clear();return}
  if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){halt(e);const b=[...painted][0]?.getBoundingClientRect();if(b)showMenu(b.left,b.bottom);return}
