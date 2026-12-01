@@ -1883,6 +1883,7 @@ async function openCommunityTarget(value){
 #fieldOptionMenu,#fieldTintPanel { position:fixed; display:none; z-index:12500; width:272px; max-width:calc(100vw - 20px); max-height:calc(100dvh - 20px); overflow:auto; box-sizing:border-box; padding:8px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 32px #0002; font-family:inherit; font-size:14px; }
 #fieldOptionMenu.show,#fieldTintPanel.show {display:block;}
 #fieldTintPanel {z-index:12510;width:296px;padding:14px;}
+.fo-head>span{min-width:0;font-size:17px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;}
 .fo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px;font-weight:700;}
 .fo-close{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-soft);border-radius:10px;width:44px;height:44px;flex:none;font-size:26px;line-height:1;font-weight:500;display:grid;place-items:center;cursor:pointer;}
 .fo-close:hover{background:var(--surface-3);color:var(--ink);}
@@ -4821,7 +4822,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01AH";
+const APP_VERSION = "2026.12.01AI";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
