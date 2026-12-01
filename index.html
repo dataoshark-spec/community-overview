@@ -893,8 +893,7 @@ async function openCommunityTarget(value){
   #modalBg .form-choice-menu .cselect-opt{gap:6px;}
   #modalBg .form-choice-menu .nm{flex:0 1 auto;font-weight:400;}
   #modalBg .form-choice-menu .sel .nm{font-weight:600;}
-  #modalBg .choice-empty{justify-content:center;color:var(--ink-soft);}
-  #modalBg .choice-empty{position:relative;} #modalBg .choice-empty .nm{flex:0 1 auto;} #modalBg .choice-empty .chk{position:absolute;right:10px;}
+  #modalBg .choice-empty{color:var(--ink-soft);}
   .choice-rename{flex:none;font-family:inherit;font-size:.73rem;font-weight:600;color:var(--accent-deep);border:1px solid var(--line);border-radius:7px;background:var(--card);padding:4px 6px;cursor:pointer;}
   .choice-custom{flex:none;display:grid;gap:7px;margin:0 -6px;padding:9px 15px;border-top:1px solid var(--line);}
   #modalBg .choice-custom input,#choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
@@ -1894,12 +1893,14 @@ async function openCommunityTarget(value){
 .fo-option{flex:1;min-width:0;min-height:38px;padding:8px 9px;display:flex;align-items:center;justify-content:flex-start;gap:6px;}
 .fo-option span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fo-option[aria-pressed="true"],.fo-option:hover{background:var(--surface-2);}
-.fo-check{flex:none;color:var(--ink-soft);}
-#fieldOptionMenu .status-radio-option,#modalBg .form-choice-menu .status-radio-option{gap:7px;background:transparent;}
-.status-radio-option::before{content:"";box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%;}
-.status-radio-option:is([aria-selected="true"],[aria-pressed="true"])::before{border:4px solid var(--accent-deep);}
-@media(hover:hover){#fieldOptionMenu .status-radio-option:hover,#modalBg .form-choice-menu .status-radio-option:hover{background:var(--surface-2);}}
-#fieldOptionMenu .status-radio-option:focus-visible,#modalBg .form-choice-menu .status-radio-option:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
+.field-choice-ring::before{content:"";box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%;}
+.field-choice-ring:is([aria-selected="true"],[aria-pressed="true"])::before{border:4px solid var(--accent-deep);}
+#fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring,#communityDefaultsBg .caf-choice.field-choice-ring{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
+@media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover,#communityDefaultsBg .caf-choice.field-choice-ring:hover{background:var(--surface-2);}}
+#fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible,#communityDefaultsBg .caf-choice.field-choice-ring.active{outline:2px solid var(--accent-deep);outline-offset:-2px;}
+#fltBody .fopt-main{gap:7px;}
+#fltBody .fopt-main input[type="checkbox"],#statusHideChoices input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
+#fltBody .fopt-main input[type="checkbox"]:checked,#statusHideChoices input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
 .fo-clear{width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
@@ -2190,7 +2191,7 @@ button.cl-district-bar{cursor:pointer;}
 .caf-error{color:var(--danger);font-size:13px;line-height:1.5;margin:10px 0 0;}.caf-error:empty{display:none;}
 .caf-actions{display:flex;gap:8px;margin-top:16px;}.caf-actions>button{flex:1;min-width:0;}
 #fieldOptionMenu .fo-option.caf-community-option{flex-wrap:wrap;row-gap:2px;}
-#fieldOptionMenu .caf-community-option[aria-pressed="true"]>span:first-child{max-width:calc(100% - 1.5em);}
+#fieldOptionMenu .caf-community-option>span:first-child{max-width:calc(100% - 19px);}
 #fieldOptionMenu .caf-option-info{flex:0 0 100%;font-size:11px;font-weight:400;color:var(--ink-soft);white-space:normal;text-align:left;line-height:1.4;}
 #fieldOptionMenu .caf-picker-status{font-size:11px;color:var(--ink-soft);margin:0 5px 8px;line-height:1.5;}
 @media(max-width:480px){.caf-dialog{padding:14px;}.caf-field{grid-template-columns:49px minmax(0,1fr);}.caf-dialog .fo-input{font-size:16px;}}
@@ -2372,10 +2373,9 @@ button.cl-district-bar{cursor:pointer;}
 #fieldOptionMenu .fo-delete-usage{margin:3px 6px 14px;font-size:12px;color:var(--ink-soft);}
 #fieldOptionMenu .fo-delete-label{margin:0 6px 7px;font-size:13px;color:var(--ink-soft);}
 #fieldOptionMenu .fo-delete-options{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px;}
-#fieldOptionMenu .fo-delete-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer;}
-#fieldOptionMenu .fo-delete-choice:hover,#fieldOptionMenu .fo-delete-choice[aria-pressed="true"]{background:var(--surface-2);}
-#fieldOptionMenu .fo-delete-check{visibility:hidden;color:var(--accent-deep);}
-#fieldOptionMenu .fo-delete-choice[aria-pressed="true"] .fo-delete-check{visibility:visible;}
+#fieldOptionMenu .fo-delete-choice{width:100%;min-height:36px;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer;}
+
+
 #fieldOptionMenu .fo-delete-impact{font-size:12px;color:var(--ink-soft);line-height:1.65;margin:12px 6px 4px;}
 #fieldOptionMenu .fo-delete-confirm:disabled{opacity:.45;cursor:default;}
 @media(pointer:coarse){#fieldOptionMenu .fo-delete,#fieldOptionMenu .fo-delete-choice{min-height:44px;}}
@@ -4830,7 +4830,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02C";
+const APP_VERSION = "2026.12.02D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9377,15 +9377,7 @@ function openFormChoice(button){
     label.textContent=name || "－";
     if(!name){row.classList.add("choice-empty");row.setAttribute("aria-label","留白");}
     row.append(label);
-    if(field==='status'&&name){
-      row.classList.add('status-radio-option');
-    }else{
-      const check=document.createElement("span");
-      check.className="chk";
-      check.setAttribute("aria-hidden","true");
-      check.textContent="✓";
-      row.append(check);
-    }
+    row.classList.add('field-choice-ring');
     if(!name || !known.includes(name))return row;
     const wrapper=document.createElement("div"),rename=document.createElement("button");
     wrapper.className="choice-option-row";rename.type="button";rename.className="choice-rename";rename.dataset.rename=name;
@@ -14756,8 +14748,8 @@ function paintPropertyState(state){
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
-    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear" data-clear aria-label="清空這筆${labels[active.field]}">—</button>`+
-      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option${active.field==='status'?' status-radio-option':''}" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span>${active.field!=='status'&&opt.name===current?'<span class="fo-check">✓</span>':''}</button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除 ${esc(opt.name)} 選項">刪除</button></div>`).join('')+
+    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear field-choice-ring" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除 ${esc(opt.name)} 選項">刪除</button></div>`).join('')+
       `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><button type="button" class="fo-primary" data-add>加入</button></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
@@ -15008,7 +15000,7 @@ function paintPropertyState(state){
     const summary=use.used?use.itemCount+' 筆物件'+(use.communityCount?' · '+use.communityCount+' 個社區':''):'目前沒有物件或社區使用';
     menu.setAttribute('aria-label','刪除'+labels[field]+'選項');
     menu.innerHTML=head('刪除'+labels[field])+ '<div class="fo-delete-name">'+esc(selected.name)+'</div><p class="fo-delete-usage">'+summary+'</p>'+
-      (use.used?'<p class="fo-delete-label">原有內容改為</p><div class="fo-delete-options" role="group" aria-label="刪除後的欄位內容">'+active.deleteChoices.map((name,i)=>'<button type="button" class="fo-delete-choice" data-delete-target="'+i+'" aria-pressed="false"><span>'+esc(name||'清空')+'</span><span class="fo-delete-check" aria-hidden="true">✓</span></button>').join('')+'</div>':'')+
+      (use.used?'<p class="fo-delete-label">原有內容改為</p><div class="fo-delete-options" role="group" aria-label="刪除後的欄位內容">'+active.deleteChoices.map((name,i)=>'<button type="button" class="fo-delete-choice field-choice-ring" data-delete-target="'+i+'" aria-pressed="false"><span>'+esc(name||'清空')+'</span></button>').join('')+'</div>':'')+
       '<p class="fo-delete-impact"></p><p class="fo-error" role="alert"></p><div class="fo-actions"><button type="button" class="fo-secondary" data-back>取消</button><button type="button" class="fo-primary fo-delete-confirm" data-confirm-option-delete'+(use.used?' disabled':'')+'>確認刪除</button></div>';
     updateOptionDeleteImpact();place();menu.querySelector('[data-back]').focus({preventScroll:true});
   }
@@ -15983,7 +15975,7 @@ function paintPropertyState(state){
     if(!cafPickerState)return;
     const {input,menu,options}=cafPickerState;
     cafPickerState.active=options.length?Math.max(0,Math.min(options.length-1,index)):-1;
-    options.forEach((option,i)=>{const active=i===cafPickerState.active;option.classList.toggle('active',active);option.setAttribute('aria-selected',String(active));});
+    options.forEach((option,i)=>{const active=i===cafPickerState.active;option.classList.toggle('active',active);});
     const active=options[cafPickerState.active];
     if(active){input.setAttribute('aria-activedescendant',active.id);if(active.offsetTop<menu.scrollTop)menu.scrollTop=active.offsetTop;else if(active.offsetTop+active.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=active.offsetTop+active.offsetHeight-menu.clientHeight;}
     else input.removeAttribute('aria-activedescendant');
@@ -15994,7 +15986,7 @@ function paintPropertyState(state){
     const query=filter?input.value.trim().toLocaleLowerCase():'';
     const values=[...document.getElementById(input.dataset.cafList).options].map(option=>option.value).filter(value=>!query||value.toLocaleLowerCase().includes(query));
     menu.replaceChildren();
-    const options=values.map((value,i)=>{const option=document.createElement('button');option.type='button';option.className='caf-choice';option.id=menu.id+'-'+i;option.tabIndex=-1;option.setAttribute('role','option');option.dataset.cafChoice=value;option.textContent=value;menu.appendChild(option);return option;});
+    const options=values.map((value,i)=>{const option=document.createElement('button');option.type='button';option.className='caf-choice field-choice-ring';option.id=menu.id+'-'+i;option.tabIndex=-1;option.setAttribute('role','option');option.dataset.cafChoice=value;option.setAttribute('aria-selected',String(value===input.value));option.textContent=value;menu.appendChild(option);return option;});
     if(!options.length){const empty=document.createElement('div');empty.className='caf-choices-empty';empty.textContent='可直接輸入自訂內容';menu.appendChild(empty);}
     cafPickerState={input,wrap,menu,trigger,options,active:-1};menu.hidden=false;
     input.setAttribute('aria-expanded','true');trigger.setAttribute('aria-expanded','true');
