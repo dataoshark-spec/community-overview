@@ -1939,6 +1939,11 @@ button.cl-district-bar{cursor:pointer;}
 @media(hover:hover){button.cl-district-bar:hover .cl-district-edit{opacity:1;}}
 @media(hover:none){button.cl-district-bar .cl-district-edit{opacity:1;}}
 .cl-district-bar:focus-visible .cl-district-edit{opacity:1;}
+.cl-district-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;background:var(--surface-1,var(--card));border:1px solid var(--line);border-radius:9px;}
+.cl-district-mode button{min-width:0;min-height:42px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;}
+.cl-district-mode button[aria-pressed="true"]{background:#405964;color:white;border-color:#405964;font-weight:700;}
+.cl-district-mode button[aria-pressed="true"]::before{content:"✓" / "";margin-inline-end:5px;}
+.cl-district-mode button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;}
 .cl-district-colors{margin:10px 0 0;}
 .cl-district-colors .cl-inline-color-host{margin-top:10px;}
 .cl-district-colors [hidden],.cl-shared-appearance [data-district-text][hidden]{display:none;}
@@ -4787,7 +4792,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.01Q";
+const APP_VERSION = "2026.12.01R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15365,7 +15370,7 @@ function paintPropertyState(state){
       editor.draft={...districtShared,...editor.baseColor};
       const name=community||'未填寫';
       dialog.innerHTML=header(name+' · 重劃區橫桿')+'<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後套用</span></div><div class="cl-appearance-preview"></div></div>'+
-        '<div class="cl-settings-body">'+sharedSettingsHTML()+'<fieldset class="cl-shared-appearance cl-district-colors"><legend>'+esc(name)+' 的橫桿底色</legend><div class="cl-ink-controls" role="group" aria-label="此區橫桿底色"><button type="button" data-district-mode="follow">跟隨重劃區顏色</button><button type="button" data-district-mode="custom">自訂橫桿底色</button></div><div class="cl-inline-color-host"></div></fieldset></div>'+footer();
+        '<div class="cl-settings-body">'+sharedSettingsHTML()+'<fieldset class="cl-shared-appearance cl-district-colors"><legend>'+esc(name)+' 的橫桿底色</legend><div class="cl-district-mode" role="group" aria-label="此區橫桿底色"><button type="button" data-district-mode="follow">沿用重劃區顏色</button><button type="button" data-district-mode="custom">自訂橫桿顏色</button></div><div class="cl-inline-color-host"></div></fieldset></div>'+footer();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
       dialog.querySelector('.clcp-inline-head h3').textContent='自訂底色';
       updatePreview();
