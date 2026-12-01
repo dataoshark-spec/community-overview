@@ -4850,7 +4850,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02L";
+const APP_VERSION = "2026.12.02M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -17412,6 +17412,8 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-preview{border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:center;margin:0 0 18px;}
 #columnTypeDialog .ct-preview div{display:grid;place-items:center;min-height:34px;padding:6px 14px;overflow-wrap:anywhere;}
 #columnTypeDialog .ct-preview [data-preview="body"]{min-height:42px;white-space:pre-line;max-height:6em;overflow:auto;}
+#tableWrap .thead-wrap th[data-col]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+
 #columnTypeDialog .ct-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 #columnTypeDialog fieldset{min-width:0;margin:0;padding:10px 14px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:12px;}
 #columnTypeDialog legend{padding:0 5px;font-size:14px;font-weight:700;color:var(--ink);}
@@ -17430,6 +17432,10 @@ function paintPropertyState(state){
 #columnTypeDialog .cl-editor-actions{margin-top:16px;}
 #columnTypeDialog [data-ct-reset]{justify-self:start;color:var(--ink-soft);background:transparent;}
 #columnTypeDialog .ct-palette:not(:empty){margin-top:10px;}
+@media(max-width:480px){
+  #columnTypeDialog .cl-dialog{padding:15px;}
+  #columnTypeDialog .ct-controls{grid-template-columns:1fr;}
+}
 </style>
 <div id="columnTypeDialog" class="cl-backdrop"><section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="columnTypeTitle" tabindex="-1">
 <div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
@@ -17482,7 +17488,7 @@ function paintPropertyState(state){
         css.push(selector+'{'+(look.size?'font-size:'+look.size+'px!important;':'')+(look.color?'color:'+look.color+'!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'')+'}');
       }
     }
-    rules.textContent='@media (min-width:820px){'+css.join('\n')+'}';
+    rules.textContent=css.join('\n');
   }
   T_FIELDS.forEach(reload);paint();
   window.addEventListener('storage',e=>{if(e.key===null){T_FIELDS.forEach(reload);paint();return;}
@@ -17615,6 +17621,43 @@ function paintPropertyState(state){
   panel.addEventListener('pointerdown',e=>{backgroundDown=e.target===panel;});
   panel.addEventListener('click',e=>{if(backgroundDown&&e.target===panel)close();backgroundDown=false;});
   window.addEventListener('keydown',e=>{if(current&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);
+  // Use the same editor for a stationary touch and a desktop right click.
+  let hold=null,consumeRelease=false;
+  function cancelHold(){
+    if(hold)clearTimeout(hold.timer);
+    hold=null;
+  }
+  function touchHeading(target){
+    if(viewMode!=='table'||tselMode||current||target.closest('.col-resize'))return null;
+    const th=target.closest('.thead-wrap th[data-col]');
+    return th&&tableWrap.contains(th)&&T_FIELDS.includes(th.dataset.col)?th:null;
+  }
+  window.addEventListener('pointerdown',e=>{
+    cancelHold();consumeRelease=false;
+    if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0)return;
+    const th=touchHeading(e.target);
+    if(!th)return;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      cancelHold();
+      if(!th.isConnected||!th.getClientRects().length||touchHeading(th)!==th)return;
+      consumeRelease=true;
+      open(th);
+    },500)};
+  },{capture:true,passive:true});
+  window.addEventListener('pointermove',e=>{
+    if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)cancelHold();
+  },{capture:true,passive:true});
+  for(const type of ['pointerup','pointercancel']){
+    window.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancelHold();},{capture:true,passive:true});
+  }
+  window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
+  window.addEventListener('blur',cancelHold);
+  tableWrap.addEventListener('contextmenu',e=>{
+    if((hold||consumeRelease||e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&e.target.closest('.thead-wrap th[data-col]')&&!e.target.closest('.col-resize'))e.preventDefault();
+  });
+  window.addEventListener('click',e=>{
+    if(consumeRelease&&e.detail){consumeRelease=false;e.preventDefault();e.stopImmediatePropagation();}
+  },true);
   desktop.addEventListener('change',()=>{if(!desktop.matches)close();});
   tableWrap.addEventListener('contextmenu',e=>{
     if(!desktop.matches||e.button!==2||e.pointerType&&e.pointerType!=='mouse'||e.sourceCapabilities?.firesTouchEvents||viewMode!=='table'||tselMode||e.target.closest('.col-resize'))return;
