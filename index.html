@@ -2611,9 +2611,15 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
  #app.table-mode .table-setup-tools>button,#app.table-mode #rowHeightLabel{font-size:clamp(11px,3.3vw,13px);}
 }
 @media(max-width:440px){
- #app:not(.table-mode) #sortBtn .sort-ic,#app:not(.table-mode) #sortBtn .sort-label-suffix{display:none}
- #app:not(.table-mode) #sortBtn[data-default-sort] #sortTxt{font-size:0}
- #app:not(.table-mode) #sortBtn[data-default-sort] #sortTxt::after{content:'預設';font-size:14px}
+ #app:not(.table-mode) .controls,#app.table-mode .controls{display:flex;flex-wrap:wrap;row-gap:6px;}
+ #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 max-content;min-width:min(148px,100%);}
+ #app.table-mode .ctrl-right{margin-left:auto;}
+ #app.table-mode .table-setup-tools{order:1;flex:0 0 100%;}
+}
+@media(max-width:440px){
+ #app #sortBtn .sort-ic,#app #sortBtn .sort-label-suffix{display:none}
+ #app #sortBtn[data-default-sort] #sortTxt{font-size:0}
+ #app #sortBtn[data-default-sort] #sortTxt::after{content:'預設';font-size:14px}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -4869,7 +4875,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02U";
+const APP_VERSION = "2026.12.02V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
