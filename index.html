@@ -413,7 +413,6 @@ async function openCommunityTarget(value){
   .set-card-title{font-family:"Noto Serif TC",serif;font-size:1.1rem;font-weight:700;color:var(--ink);
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .set-card-desc{font-size:.85rem;color:var(--ink-soft);line-height:1.65;margin-top:8px;}
-  .set-card-desc .due-hl{color:var(--accent-deep);font-weight:700;}   /* 到期提醒說明:「7 天」以主題綠字強調 */
   .set-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;}
   .set-line-label{font-size:.95rem;font-weight:700;color:var(--ink);}
   .set-hint{font-size:.82rem;color:var(--accent-deep);margin-top:14px;font-weight:600;}
@@ -3378,11 +3377,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       </div>
 
       <div class="set-card">
-        <div class="set-card-title">到期提醒</div>
-        <p class="set-card-desc">物件到期前 <b class="due-hl">7 天</b> 開始提醒：卡片與表格皆以整列底色閃爍提示；已過期會以紅色、較快的速度閃爍。</p>
-      </div>
-
-      <div class="set-card">
         <div class="set-card-title">外觀主題</div>
         <div class="theme-picker" id="themePicker">
           <button type="button" data-theme-val="light">
@@ -4859,7 +4853,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02X";
+const APP_VERSION = "2026.12.02Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
