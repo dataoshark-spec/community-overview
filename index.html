@@ -2378,7 +2378,7 @@ button.cl-district-bar{cursor:pointer;}
 }
 [data-theme="dark"] #tableWrap .ptable.ro .single-property-link .tchip.property-link.on,
 #tableWrap .ptable .single-property-link .tchip.property-link.on{
-  flex:1 1 100%;width:100%;height:100%;padding:0;border:0;border-radius:0;
+  flex:1 1 100%;width:100%;height:100%;padding:0;border:1px solid transparent;border-radius:0;transition:none;
   background:transparent;color:var(--table-value-ink);font-size:13px;font-weight:500;line-height:1.25;
 }
 #tableWrap .ptable .single-property-link .tchip.property-link.on .link-text{
@@ -2473,8 +2473,12 @@ button.cl-district-bar{cursor:pointer;}
 .cl-order-grip{align-self:stretch;display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:0 2px;border:0;background:transparent;color:var(--ink-soft);font:inherit;white-space:nowrap;cursor:grab;touch-action:none;user-select:none;}
 .cl-order-grip:active{cursor:grabbing;}
 .cl-order-grip:focus-visible{outline:2px solid var(--accent-deep);border-radius:5px;}
-.cl-name-row[data-drop=before]{box-shadow:0 -2px var(--accent-deep);}
-.cl-name-row[data-drop=after]{box-shadow:0 2px var(--accent-deep);}
+.cl-name-row{position:relative;border-radius:8px;}
+.cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;background:var(--surface-2);border-radius:7px;}
+.cl-link-name-fields.is-reordering .cl-name-row:not(.cl-moving){transition:transform .14s ease;}
+.cl-link-name-fields .cl-moving{z-index:2;background:var(--surface-2);box-shadow:0 2px 8px #20344026;}
+.cl-link-name-fields .cl-moving .fo-input{background:var(--surface-2);}
+@media(prefers-reduced-motion:reduce){.cl-link-name-fields.is-reordering .cl-name-row{transition:none;}}
 .cl-community-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cl-name-fixed .fo-input:disabled{background:var(--surface-3);color:var(--ink-soft);-webkit-text-fill-color:var(--ink-soft);opacity:1;cursor:not-allowed;}
 </style>
@@ -4892,7 +4896,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AF";
+const APP_VERSION = "2026.12.02AG";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15691,7 +15695,7 @@ function paintPropertyState(state){
     list.innerHTML=editor.order.map((id,index)=>{
       const position='第 '+(index+1)+' 格',name=id===0?'社區名稱':editor.names[id-1];
       const input=id===0?'value="社區名稱" disabled':`data-name-slot="${id-1}" maxlength="24" value="${esc(name)}" placeholder="留白顯示－" autocomplete="off"`;
-      return `<div class="cl-name-row${id===0?' cl-name-fixed':''}" data-link-id="${id}"><button type="button" class="cl-order-grip" data-order-grip aria-label="${esc(position+' '+name+'，調整位置')}" title="拖曳或用上下方向鍵調整位置"><span aria-hidden="true">⠿</span>${position}</button><input class="fo-input" aria-label="${position}名稱" ${input}></div>`;
+      return `<div class="cl-name-row${id===0?' cl-name-fixed':''}" data-link-id="${id}"><button type="button" class="cl-order-grip" data-order-grip aria-label="${esc(position+' '+name+'，調整位置')}" title="拖曳或用上下方向鍵調整位置"><span class="cl-grip-pad" aria-hidden="true"><span class="manager-grip"></span></span><span class="cl-grip-position">${position}</span></button><input class="fo-input" aria-label="${position}名稱" ${input}></div>`;
     }).join('');
   }
   function moveName(from,to){
@@ -15706,35 +15710,55 @@ function paintPropertyState(state){
     let drag=null,frame=0;
     function finish(commit){
       if(!drag)return;
-      const {from,to,pointer}=drag;drag=null;
-      cancelAnimationFrame(frame);
+      const {from,to,pointer,rows,active,valid}=drag;drag=null;
+      cancelAnimationFrame(frame);frame=0;
+      window.removeEventListener('blur',cancel);
       if(list.hasPointerCapture(pointer))list.releasePointerCapture(pointer);
-      for(const row of list.children)row.removeAttribute('data-drop');
-      if(commit&&to>=0)moveName(from,to);
-    }
-    function track(){
-      if(!drag||!list.isConnected)return;
-      const rows=Array.from(list.children),bounds=list.getBoundingClientRect(),pane=scroller.getBoundingClientRect();
-      const inside=drag.x>=bounds.left-12&&drag.x<=bounds.right+12&&drag.y>=pane.top-16&&drag.y<=pane.bottom+16;
-      if(inside){
-        if(drag.y<pane.top+26)scroller.scrollTop-=7;
-        else if(drag.y>pane.bottom-26)scroller.scrollTop+=7;
-      }
-      const to=inside?rows.findIndex(row=>drag.y<row.getBoundingClientRect().bottom):-1;
-      drag.to=inside&&to===-1?rows.length-1:to;
+      list.classList.remove('is-reordering');
       rows.forEach((row,i)=>{
-        if(i===drag.to&&i!==drag.from)row.dataset.drop=i<drag.from?'before':'after';
-        else row.removeAttribute('data-drop');
+        row.style.transform='';
+        row.classList.remove('cl-moving');
+        row.querySelector('.cl-grip-position').textContent='第 '+(i+1)+' 格';
+      });
+      if(commit&&active&&valid)moveName(from,to);
+    }
+    function cancel(){finish(false);}
+    function track(){
+      if(!drag)return;
+      if(!editor||!list.isConnected){cancel();return;}
+      const {rows,tops,from,x,y,startY,startScroll}=drag;
+      if(!drag.active){
+        if(Math.abs(y-startY)<4)return;
+        drag.active=true;
+        list.classList.add('is-reordering');rows[from].classList.add('cl-moving');
+      }
+      const bounds=list.getBoundingClientRect(),pane=scroller.getBoundingClientRect();
+      drag.valid=x>=bounds.left-12&&x<=bounds.right+12&&y>=pane.top-16&&y<=pane.bottom+16;
+      if(drag.valid){
+        if(y<pane.top+26)scroller.scrollTop-=7;
+        else if(y>pane.bottom-26)scroller.scrollTop+=7;
+      }
+      const top=Math.max(tops[0],Math.min(tops.at(-1),tops[from]+y-startY+scroller.scrollTop-startScroll));
+      rows[from].style.transform='translateY('+(top-tops[from])+'px)';
+      let to=0;
+      while(to+1<tops.length&&top>=(tops[to]+tops[to+1])/2)to++;
+      if(drag.to===to)return;
+      drag.to=to;
+      rows.forEach((row,i)=>{
+        const dest=i===from?to:from<i&&i<=to?i-1:to<=i&&i<from?i+1:i;
+        if(i!==from)row.style.transform=dest===i?'':'translateY('+(tops[dest]-tops[i])+'px)';
+        row.querySelector('.cl-grip-position').textContent='第 '+(dest+1)+' 格';
       });
     }
     function tick(){track();if(drag&&list.isConnected)frame=requestAnimationFrame(tick);}
     list.addEventListener('pointerdown',event=>{
-      const grip=event.target.closest('.cl-order-grip');
-      if(!grip||drag||!event.isPrimary||event.button!==0)return;
+      const row=event.target.closest('.cl-name-row'),grip=event.target.closest('.cl-order-grip');
+      if(!row||(!grip&&(event.pointerType!=='mouse'||event.target.closest('input,button')))||drag||!event.isPrimary||event.button!==0)return;
       event.preventDefault();
-      const from=editor.order.indexOf(Number(grip.parentElement.dataset.linkId));
-      drag={from,to:from,pointer:event.pointerId,x:event.clientX,y:event.clientY};
-      list.setPointerCapture(event.pointerId);
+      const rows=Array.from(list.children),from=rows.indexOf(row);
+      drag={from,to:from,rows,tops:rows.map(el=>el.getBoundingClientRect().top),startScroll:scroller.scrollTop,
+        pointer:event.pointerId,startY:event.clientY,x:event.clientX,y:event.clientY,active:false,valid:true};
+      list.setPointerCapture(event.pointerId);window.addEventListener('blur',cancel);
     });
     list.addEventListener('pointermove',event=>{
       if(drag?.pointer!==event.pointerId)return;
@@ -15744,6 +15768,7 @@ function paintPropertyState(state){
     list.addEventListener('pointerup',event=>{
       if(drag?.pointer!==event.pointerId)return;
       drag.x=event.clientX;drag.y=event.clientY;track();
+      if(!drag)return;
       if(event.pointerType==='touch'){drag.awaitTouchEnd=true;return;}
       finish(true);frame=0;
     });
