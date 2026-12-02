@@ -3322,8 +3322,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
           <button type="button" class="link-filter-trigger" id="linkFilterBtn" aria-label="連結篩選" aria-haspopup="dialog" aria-expanded="false" aria-controls="linkFilterBg">連結 <span aria-hidden="true">▾</span></button>
           <!-- link-filter:end -->
           <button type="button" class="flt-clear-btn" id="fltClearAll" title="清除所有欄位篩選" aria-label="清除所有欄位篩選"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h14l-5.4 6.4V18l-3.2 1.6v-8.2L3.5 5Z"/><path d="m17 16 4.5 4.5M21.5 16 17 20.5"/></svg></button>
-          <button type="button" class="exp-focus-btn" id="statusHideBtn" title="隱藏狀態：點一下切換，長按選擇狀態" aria-label="隱藏狀態" aria-pressed="false" aria-haspopup="dialog" aria-controls="statusHideDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7l4-4h6a1 1 0 0 1 1 1v6l-4 4M14 17l-3.5 3.5a1.7 1.7 0 0 1-2.4 0L3.5 16a1.7 1.7 0 0 1 0-2.4L7 10"/><circle cx="17.3" cy="6.7" r="1"/><path d="m3 3 18 18"/></svg></button>
-          <button type="button" class="exp-focus-btn discreet-toggle" id="discreetBtn" title="低調模式：點一下切換，長按設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
+          <button type="button" class="exp-focus-btn" id="statusHideBtn" title="隱藏狀態：點一下切換，長按或按滑鼠右鍵選擇狀態" aria-label="隱藏狀態" aria-pressed="false" aria-haspopup="dialog" aria-controls="statusHideDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7l4-4h6a1 1 0 0 1 1 1v6l-4 4M14 17l-3.5 3.5a1.7 1.7 0 0 1-2.4 0L3.5 16a1.7 1.7 0 0 1 0-2.4L7 10"/><circle cx="17.3" cy="6.7" r="1"/><path d="m3 3 18 18"/></svg></button>
+          <button type="button" class="exp-focus-btn discreet-toggle" id="discreetBtn" title="低調模式：點一下切換，長按或按滑鼠右鍵設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
           <button type="button" class="exp-focus-btn" id="expFocusBtn" title="展開備註時聚焦：其他列變淡" aria-pressed="false" aria-label="展開聚焦"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/></svg></button>
           <button type="button" class="view-btn" id="viewBtn" title="切換檢視" aria-label="切換檢視"></button>
           <button type="button" class="mode-btn" id="modeBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.5 2.5 0 0 0-3.5-3.5L4.5 16.5V20Z"/><path d="m13.5 7.5 3.5 3.5"/></svg></button>
@@ -3486,7 +3486,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="modal-head">
         <h2 id="detailTitle"></h2>
-        <button type="button" class="exp-focus-btn discreet-toggle" id="detailDiscreetBtn" title="低調模式：點一下切換，長按設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
+        <button type="button" class="exp-focus-btn discreet-toggle" id="detailDiscreetBtn" title="低調模式：點一下切換，長按或按滑鼠右鍵設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
         <button class="x" id="detailClose" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body dtl-body" id="detailBody"></div>
@@ -4853,7 +4853,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02Y";
+const APP_VERSION = "2026.12.02Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8095,7 +8095,13 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
   button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
   button.addEventListener("lostpointercapture",stopHold);
   window.addEventListener("blur",stopHold);
-  button.addEventListener("contextmenu", e => e.preventDefault());
+  button.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    if (e.button !== 2 || (e.pointerType && e.pointerType !== "mouse")) return;
+    e.stopPropagation();
+    stopHold();
+    if (!dialog.open) openDialog();
+  });
   button.addEventListener("click", e => {
     if (e.detail && suppressTap){ suppressTap = false; return; }
     if (dialog.open) return;
