@@ -1342,6 +1342,11 @@ async function openCommunityTarget(value){
   .tdel button{position:relative;display:flex;margin-inline:auto;align-items:center;justify-content:center;width:32px;height:31px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink-soft);cursor:pointer;transition:color .15s,background-color .15s,border-color .15s;
     touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}   /* relative:長按描邊(lp-ring)要以按鈕自身定位;flex:圖示真置中;touch-action:手機長按不被捲動手勢攔走 */
   .tdel button svg{display:block;}
+  tr[data-status-row-tint] .tdel{--trash-rest:var(--trash-ink);--trash-press:var(--trash-button-ink);}
+  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) tr[data-status-row-tint].table-row-hover:not(.exp-open,.needexp,.duplicate-new,.history-highlight,.row-drag-ready) .tdel{--trash-rest:var(--trash-hover-ink);--trash-press:var(--trash-hover-button-ink);}
+  .table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel svg.tdi{color:var(--trash-rest);}
+  .table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel button:is(:active,.lp-run) svg.tdi{color:var(--trash-press);}
+  @media(hover:hover){.table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel button:hover svg.tdi{color:var(--trash-press);}}
   .table-wrap:not(.tsel-on) .tdel button:active,
   .table-wrap:not(.tsel-on) .tdel button.lp-run{background:color-mix(in srgb,currentColor 8%,transparent);}
   @media(hover:hover){.table-wrap:not(.tsel-on) .tdel button:hover{background:color-mix(in srgb,currentColor 8%,transparent);}}
@@ -4856,7 +4861,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AC";
+const APP_VERSION = "2026.12.02AD";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -14704,18 +14709,38 @@ function paintPropertyState(state){
   }
   function option(field,name){return catalogs[field].find(x=>x.name===name)||{name};}
   function tintFor(field,name){if(!colored.has(field))return null;return draft&&draft.field===field&&draft.name===name?draft:option(field,name);}
-  function appearance(spec){
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const luminance=channels=>channels.map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4)).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+  const mix=(base,overlay,alpha)=>base.map((n,i)=>Math.round(n*(1-alpha)+overlay[i]*alpha));
+  const contrastRatio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  function trashColors(spec,background,theme){
+    const soft=theme.getPropertyValue('--ink-soft').trim();
+    const preferred=spec.rowInk==='white'?'#ffffff':spec.rowInk==='black'?'#000000':soft;
+    const preferredLight=luminance(rgb(preferred));
+    function choose(surface){
+      const light=luminance(surface);
+      if(contrastRatio(preferredLight,light)>=3)return preferred;
+      return contrastRatio(0,light)>=contrastRatio(1,light)?'#000000':'#ffffff';
+    }
+    // Row hover adds a tint, and the button overlays 8% of its normal ink on hover or press.
+    const alpha=document.documentElement.dataset.theme==='dark' ? .13 : .10;
+    const hover=mix(background,rgb(theme.getPropertyValue('--accent-deep').trim()),alpha);
+    const buttonInk=rgb(soft);
+    return {trash:choose(background),hover:choose(hover),
+      button:choose(mix(background,buttonInk,.08)),hoverButton:choose(mix(hover,buttonInk,.08))};
+  }
+  function appearance(spec,forRow=false){
     if(!spec?.hex||(!spec.alpha&&!['black','white'].includes(spec.text)))return null;
     const theme=getComputedStyle(document.documentElement),raw=theme.getPropertyValue('--card').trim();
-    const base=/^#[a-f0-9]{6}$/i.test(raw)?raw:'#ffffff', rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-    const a=spec.alpha/100,pure=rgb(spec.hex),paper=rgb(base),mixed=paper.map((n,i)=>Math.round(n*(1-a)+pure[i]*a));
-    const luminance=channels=>channels.map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4)).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+    const base=/^#[a-f0-9]{6}$/i.test(raw)?raw:'#ffffff';
+    const mixed=mix(rgb(base),rgb(spec.hex),spec.alpha/100);
     const bgLight=luminance(mixed);
-    const contrast=light=>(Math.max(light,bgLight)+.05)/(Math.min(light,bgLight)+.05);
+    const contrast=light=>contrastRatio(light,bgLight);
     const original=theme.getPropertyValue('--ink').trim();
     const autoInk=contrast(luminance(rgb(original)))>=4.5?original:contrast(0)>=contrast(1)?'#000000':'#ffffff';
     const blackInk=document.documentElement.dataset.theme==='dark'&&contrast(0)<4.5?'#ffffff':'#000000';
-    return {bg:spec.alpha?`rgb(${mixed.join(',')})`:'transparent',ink:spec.text==='black'?blackInk:spec.text==='white'?'#ffffff':autoInk};
+    const result={bg:spec.alpha?`rgb(${mixed.join(',')})`:'transparent',ink:spec.text==='black'?blackInk:spec.text==='white'?'#ffffff':autoInk};
+    return forRow?Object.assign(result,trashColors(spec,mixed,theme)):result;
   }
   function paintDistrictTabs(){
     const entries=new Map(catalogs.planUnit.map(option=>[option.name,option]));
@@ -14745,17 +14770,26 @@ function paintPropertyState(state){
       }
       return;
     }
+    const rowStyles=new Map();
     const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
     tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
       const record=byId.get(row.dataset.id);if(!record)return;
       const {item,position}=record;
       const status=tintFor('status',valueOf(item,'status'));
-      const rowColor=status.tintScope==='row'&&status.alpha>0?appearance(status)?.bg:null;
-      row.toggleAttribute('data-status-row-tint',Boolean(rowColor));
-      if(rowColor&&status.rowInk)row.dataset.rowInk=status.rowInk;
+      if(status.tintScope==='row'&&status.alpha>0&&!rowStyles.has(status.name))rowStyles.set(status.name,appearance(status,true));
+      const rowStyle=rowStyles.get(status.name);
+      row.toggleAttribute('data-status-row-tint',Boolean(rowStyle));
+      if(rowStyle&&status.rowInk)row.dataset.rowInk=status.rowInk;
       else row.removeAttribute('data-row-ink');
-      if(rowColor)row.style.setProperty('--status-row-bg',rowColor);
-      else row.style.removeProperty('--status-row-bg');
+      if(rowStyle){
+        row.style.setProperty('--status-row-bg',rowStyle.bg);
+        row.style.setProperty('--trash-ink',rowStyle.trash);
+        row.style.setProperty('--trash-hover-ink',rowStyle.hover);
+        row.style.setProperty('--trash-button-ink',rowStyle.button);
+        row.style.setProperty('--trash-hover-button-ink',rowStyle.hoverButton);
+      }else{
+        for(const prop of ['--status-row-bg','--trash-ink','--trash-hover-ink','--trash-button-ink','--trash-hover-button-ink'])row.style.removeProperty(prop);
+      }
       row.querySelectorAll('.tcell[data-field]').forEach(cell=>{
         const field=cell.dataset.field,td=cell.closest('td'),style=tintFor(field,valueOf(item,field)),spec=appearance(style);
         if(fields.includes(field))pickerMode(cell,field,item,position);
