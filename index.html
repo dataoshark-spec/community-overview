@@ -897,7 +897,9 @@ async function openCommunityTarget(value){
   .choice-rename{flex:none;font-family:inherit;font-size:.73rem;font-weight:600;color:var(--accent-deep);border:1px solid var(--line);border-radius:7px;background:var(--card);padding:4px 6px;cursor:pointer;}
   .choice-custom{flex:none;display:grid;gap:7px;margin:0 -6px;padding:9px 15px;border-top:1px solid var(--line);}
   #modalBg .choice-custom input,#choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
-  .choice-custom .btn-primary{width:100%;justify-content:center;}
+  .choice-footer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .choice-footer-actions>button{min-width:0;justify-content:center;}
+  @media(pointer:coarse){.choice-footer-actions>button{min-height:44px;}}
   .choice-feedback{font-size:.82rem;color:var(--danger);margin:0;}
   .choice-feedback:empty{display:none;}
   #choiceRenameDialog{position:fixed;inset:0;margin:auto;width:min(380px,calc(100vw - 28px));box-sizing:border-box;border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--card);color:var(--ink);box-shadow:0 14px 34px #16222a2e;}
@@ -4855,7 +4857,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02R";
+const APP_VERSION = "2026.12.02S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -9451,7 +9453,7 @@ function openFormChoice(button){
   });
   const list=document.createElement("div");list.className="choice-list";list.setAttribute("role","group");list.setAttribute("aria-label","選項");list.append(...options);
   const footer=document.createElement("div");footer.className="choice-custom";
-  footer.innerHTML='<input data-custom maxlength="80" aria-label="自訂選項" placeholder="自訂…" autocomplete="off"><p class="choice-feedback" role="status"></p><button type="button" data-add-choice class="btn-primary">加入</button>';
+  footer.innerHTML='<input data-custom maxlength="80" aria-label="自訂選項" placeholder="自訂…" autocomplete="off"><p class="choice-feedback" role="status"></p><div class="choice-footer-actions"><button type="button" data-close-choice class="btn-ghost">關閉</button><button type="button" data-add-choice class="btn-primary">加入</button></div>';
   choiceMenu.replaceChildren(list,footer);
   choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
@@ -9471,6 +9473,7 @@ choiceMenu.addEventListener("click",e=>{
   if(!activeChoice)return;
   const rename=e.target.closest("[data-rename]");
   if(rename){manageChoice(activeChoice,rename.dataset.rename);return;}
+  if(e.target.closest("[data-close-choice]")){closeFormChoice(true);return;}
   if(e.target.closest("[data-add-choice]")){addFormChoice();return;}
   const row=e.target.closest("[role=option]");
   if(!row || !activeChoice) return;
@@ -14865,7 +14868,7 @@ function paintPropertyState(state){
     menu.setAttribute('aria-label',labels[active.field]+'選項');
     menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除 ${esc(opt.name)} 選項">刪除</button></div>`).join('')+
-      `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><button type="button" class="fo-primary" data-add>加入</button></div><p class="fo-error" role="alert"></p>`;
+      `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;place();
@@ -14937,6 +14940,8 @@ function paintPropertyState(state){
 
   function open(cell){
     const item=tFindItem(cell);if(!item)return;
+    // A tap that opens a menu cannot be the first half of a cell-edit double tap.
+    _tCellTap.cell=null;
     if(active)close();closeCatMenu();closeLinkPop();
     const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
     refreshCatalogs();active={field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
@@ -15243,7 +15248,7 @@ function paintPropertyState(state){
   }
   menu.addEventListener('click',event=>{
     event.stopPropagation();const b=event.target.closest('button');if(!b||!active)return;
-    if(b.hasAttribute('data-close')){if(mobileFields.matches)dismissFieldLayer();else close();}
+    if(b.hasAttribute('data-close')||b.hasAttribute('data-close-options')){if(mobileFields.matches)dismissFieldLayer();else close();}
     else if(b.hasAttribute('data-order-save'))saveOptionOrder();
     else if(b.hasAttribute('data-clear'))choose('');
     else if(b.hasAttribute('data-select')){
