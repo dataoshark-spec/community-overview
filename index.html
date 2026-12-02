@@ -4896,7 +4896,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AI";
+const APP_VERSION = "2026.12.03A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15892,7 +15892,7 @@ function paintPropertyState(state){
       const next=new Map(communities),urls=(next.get(editor.community)||Array(slotCount).fill('')).slice();urls[editor.slot]=url;next.set(editor.community,urls);
       if(!save(names,next))return;
     }
-    const kind=editor.kind;close();drawGroups();toast(kind==='names'?'六格連結設定已套用':'已儲存此社區的連結');
+    const kind=editor.kind;close();drawGroups();toast(kind==='names'?'已儲存六格連結設定':'已儲存此社區的連結');
   }
   function setDraftColor(color){
     if(!editor||editor.kind==='url')return;
