@@ -2183,7 +2183,7 @@ button.cl-district-bar{cursor:pointer;}
 .caf-community-label{font-size:13px;color:var(--ink-soft);display:block;margin:0 0 7px;}
 .caf-fields{display:grid;gap:12px;margin:16px 0;}
 .caf-field{display:grid;grid-template-columns:56px minmax(0,1fr);gap:9px;align-items:center;}
-.caf-field>label{font-size:13px;color:var(--ink-soft);}
+.caf-field>.caf-field-label{font-size:13px;color:var(--ink-soft);}
 .caf-conflict-note{grid-column:2;margin:0;font-size:12px;line-height:1.5;color:var(--accent-deep);}
 .caf-note{font-size:12px;color:var(--ink-soft);line-height:1.6;margin:9px 0 14px;}
 .caf-error{color:var(--danger);font-size:13px;line-height:1.5;margin:10px 0 0;}.caf-error:empty{display:none;}
@@ -2408,11 +2408,12 @@ button.cl-district-bar{cursor:pointer;}
 #communityDefaultsBg .caf-dialog{max-width:470px;padding:18px 20px 20px;}
 #communityDefaultsBg .caf-head{margin-bottom:18px;}
 #communityDefaultsBg .caf-field{grid-template-columns:54px minmax(0,1fr);gap:10px;}
-#communityDefaultsBg .caf-field>label{font-size:13px;line-height:1.4;margin:0;color:var(--ink-soft);}
+#communityDefaultsBg .caf-field>.caf-field-label{font-size:13px;line-height:1.4;margin:0;color:var(--ink-soft);}
 #communityDefaultsBg .caf-fields{gap:12px;margin:12px 0 16px;}
 #communityDefaultsBg .caf-field-control{position:relative;min-width:0;}
 #communityDefaultsBg .caf-dialog .fo-input{width:100%;min-width:0;min-height:44px;padding:9px 12px;border-radius:10px;font:inherit;font-size:14px;}
 #communityDefaultsBg select.fo-input{appearance:none;padding-right:34px;cursor:pointer;}
+#communityDefaultsBg select:has(option[data-caf-empty]:checked){text-align:center;text-align-last:center;padding-inline:34px;}
 #communityDefaultsBg .caf-select-arrow{position:absolute;top:20px;right:13px;width:0;height:0;border:3px solid transparent;border-top-color:var(--ink-soft);pointer-events:none;}
 #communityDefaultsBg select[aria-expanded=true]+.caf-select-arrow{transform:rotate(180deg);transform-origin:50% 25%;}
 #communityDefaultsBg .caf-dialog .fo-input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:1px;}
@@ -2775,6 +2776,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 select:not([hidden]):not([multiple]){border-radius:10px;}
 #appChoiceList{position:fixed;inset:auto;z-index:2147483646;box-sizing:border-box;margin:0;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink-soft);box-shadow:0 6px 20px #17232c24;overflow:auto;overscroll-behavior:contain;text-align:start;}
 #appChoiceList [role=option]{display:block;box-sizing:border-box;min-height:34px;padding:8px 10px;border-radius:7px;font:inherit;font-size:13px;line-height:18px;cursor:pointer;overflow-wrap:anywhere;}
+#appChoiceList .choice-empty{text-align:center;}
 #appChoiceList [aria-selected=true]{background:var(--surface-2);color:var(--ink);}
 #appChoiceList .active{box-shadow:inset 0 0 0 1px var(--border-2);}
 @media(hover:hover){#appChoiceList [role=option]:hover{background:var(--surface-2);color:var(--ink);}}
@@ -2814,12 +2816,13 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   function open(s){
     close();owner=s;owner.focus({preventScroll:true});
     menu=document.createElement('div');menu.id='appChoiceList';menu.setAttribute('role','listbox');
-    menu.setAttribute('aria-label',s.getAttribute('aria-label')||s.labels?.[0]?.firstChild?.textContent?.trim()||'選項');
+    menu.setAttribute('aria-label',document.getElementById(s.getAttribute('aria-labelledby')||'')?.textContent.trim()||s.getAttribute('aria-label')||s.labels?.[0]?.firstChild?.textContent?.trim()||'選項');
     let selected=0;
     for(const o of s.options){
       if(o.hidden||o.disabled||o.parentElement?.disabled)continue;
       const row=document.createElement('div');row.id='appChoice'+o.index;row.dataset.index=o.index;
       row.setAttribute('role','option');row.setAttribute('aria-selected',String(o.selected));row.textContent=o.label;
+      if(o.value===''&&o.label.trim()==='—')row.classList.add('choice-empty');
       if(o.selected)selected=menu.childElementCount;menu.append(row);
     }
     bindTablePanelSwipe(menu,()=>!!owner&&matchMedia('(max-width:819px)').matches,close);
@@ -2838,6 +2841,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   function control(e){const s=e.target.closest?.('select:not([multiple]):not([hidden]):not(:disabled)');return s&&s.size<=1?s:null;}
   window.addEventListener('pointerdown',e=>{
     if(control(e)&&e.button===0){e.preventDefault();return;}
+    if(owner?.closest('#communityDefaultsBg')&&e.target.closest?.('.caf-field-label')){e.preventDefault();return;}
     if(menu?.contains(e.target)){if(e.pointerType==='mouse')e.preventDefault();return;}
     close();
   },true);
@@ -4851,7 +4855,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02P";
+const APP_VERSION = "2026.12.02Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -15908,7 +15912,7 @@ function paintPropertyState(state){
     return commit(plan.state,plan.changes,plan.form?(plan.isEdit?'已更新':'已新增'):message,plan.context);
   }
   function cafOptions(names,selected){
-    return names.map(name=>`<option value="${esc(name)}"${name===selected?' selected':''}>${esc(name||'—')}</option>`).join('');
+    return names.map(name=>`<option value="${esc(name)}"${name===''?' data-caf-empty':''}${name===selected?' selected':''}>${esc(name||'—')}</option>`).join('');
   }
   function fieldForm(community,values,unresolved){
     return fieldKeys.map(field=>{
@@ -15917,7 +15921,7 @@ function paintPropertyState(state){
       const pending=unresolved.includes(field);
       const value=values[field]??'', choices=[...new Set(['',...suggestions,...candidates,value])];
       const select=pending?`<option selected disabled hidden value="${esc(value)}">${esc(value||'請選擇')}</option>`:'';
-      return `<div class="caf-field"><label for="caf-${field}">${fieldLabels[field]}</label><div class="caf-field-control"><select id="caf-${field}" class="fo-input" data-caf-field="${field}">${select}${cafOptions(choices,pending?null:value)}<option value="" data-caf-custom>自訂…</option></select><span class="caf-select-arrow" aria-hidden="true"></span><input class="fo-input caf-custom-input" data-caf-custom-input="${field}" aria-label="自訂${fieldLabels[field]}" placeholder="輸入${fieldLabels[field]}" autocomplete="off" maxlength="80" hidden></div>${pending?`<div class="caf-conflict-note"><span>既有資料不同，請選擇或輸入：</span><div class="caf-candidates">${[...new Set([...candidates,''])].map(value=>`<button type="button" class="fo-secondary" data-caf-candidate="${esc(field)}" data-caf-value="${esc(value)}">${esc(value||'留白')}</button>`).join('')}</div></div>`:''}</div>`;
+      return `<div class="caf-field"><span class="caf-field-label" id="caf-label-${field}">${fieldLabels[field]}</span><div class="caf-field-control"><select id="caf-${field}" class="fo-input" aria-labelledby="caf-label-${field}" data-caf-field="${field}">${select}${cafOptions(choices,pending?null:value)}<option value="" data-caf-custom>自訂…</option></select><span class="caf-select-arrow" aria-hidden="true"></span><input class="fo-input caf-custom-input" data-caf-custom-input="${field}" aria-label="自訂${fieldLabels[field]}" placeholder="輸入${fieldLabels[field]}" autocomplete="off" maxlength="80" hidden></div>${pending?`<div class="caf-conflict-note"><span>既有資料不同，請選擇或輸入：</span><div class="caf-candidates">${[...new Set([...candidates,''])].map(value=>`<button type="button" class="fo-secondary" data-caf-candidate="${esc(field)}" data-caf-value="${esc(value)}">${esc(value||'留白')}</button>`).join('')}</div></div>`:''}</div>`;
     }).join('');
   }
   function showResolution(plan){
@@ -15936,7 +15940,7 @@ function paintPropertyState(state){
   function communities(){const names=new Set([...Object.keys(state.registry),...items.map(item=>communityOf(item.name))]);names.delete('');return [...names].sort((a,b)=>a.localeCompare(b,'zh-Hant',{numeric:true}));}
   function communityForm(name){
     const values=ensureCommunity(state,name,items),unresolved=fieldKeys.filter(field=>values[field]===null),allNames=communities();
-    return header('社區資料')+`<div class="caf-field caf-community-row"><label for="cafCommunity">社區</label><div class="caf-field-control"><select id="cafCommunity" class="fo-input" aria-label="選擇社區資料">${cafOptions(allNames,name)}</select><span class="caf-select-arrow" aria-hidden="true"></span></div></div><div class="caf-fields">${fieldForm(name,values,unresolved)}</div><div class="caf-sync-scope"><span>同步範圍</span><span>同社區 <strong>${members(items,name).length}</strong> 筆物件</span></div><p class="caf-error" role="alert"></p><div class="caf-actions"><button type="button" class="fo-secondary" data-caf-close>取消</button><button type="button" class="fo-primary" data-caf-save>儲存並同步</button></div>`;
+    return header('社區資料')+`<div class="caf-field caf-community-row"><span class="caf-field-label" id="cafCommunityLabel">社區</span><div class="caf-field-control"><select id="cafCommunity" class="fo-input" aria-labelledby="cafCommunityLabel">${cafOptions(allNames,name)}</select><span class="caf-select-arrow" aria-hidden="true"></span></div></div><div class="caf-fields">${fieldForm(name,values,unresolved)}</div><div class="caf-sync-scope"><span>同步範圍</span><span>同社區 <strong>${members(items,name).length}</strong> 筆物件</span></div><p class="caf-error" role="alert"></p><div class="caf-actions"><button type="button" class="fo-secondary" data-caf-close>取消</button><button type="button" class="fo-primary" data-caf-save>儲存並同步</button></div>`;
   }
   function openDefaults(community){
     ensureState();flushEditing();if(window._saveBlocked)return;closeOtherOverlays('community-defaults');
@@ -16035,7 +16039,7 @@ function paintPropertyState(state){
     if(target.hasAttribute('data-caf-close'))close();
     else if(target.hasAttribute('data-caf-save')||target.hasAttribute('data-caf-resolve'))saveDefaults();
     else if(target.hasAttribute('data-caf-candidate')){
-      const field=target.dataset.cafCandidate,input=dialog.querySelector('[data-caf-field="'+field+'"]');input.value=target.dataset.cafValue;input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
+      const field=target.dataset.cafCandidate,input=dialog.querySelector('[data-caf-field="'+field+'"]');input.selectedIndex=Array.from(input.options).findIndex(option=>!option.disabled&&!option.hasAttribute('data-caf-custom')&&option.value===target.dataset.cafValue);input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
     }
   });
   dialog.addEventListener('change',event=>{
