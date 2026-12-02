@@ -2201,7 +2201,11 @@ button.cl-district-bar{cursor:pointer;}
 .cl-setting-block .cl-ink-controls,.cl-setting-block .cl-weight-controls{width:100%;box-sizing:border-box;min-height:34px;}
 .cl-setting-block .cl-ink-controls button,.cl-setting-block .cl-weight-controls button{flex:1;min-width:0;padding-inline:6px;white-space:nowrap;}
 .cl-setting-block select{width:100%;box-sizing:border-box;}
-@media(max-width:480px){.cl-shared-appearance .cl-shared-settings-controls{grid-template-columns:1fr;gap:8px;}.cl-shared-appearance .cl-setting-block{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:10px;padding:8px 9px;}}
+@media(max-width:480px){
+  .cl-shared-appearance .cl-shared-settings-controls{grid-template-columns:minmax(66px,.65fr) minmax(0,1.65fr);gap:8px;}
+  .cl-shared-appearance .cl-setting-block{padding:8px;gap:5px;}
+  .cl-shared-appearance .cl-setting-block:last-child{grid-column:1/-1;display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;}
+}
 
 /* Six equal links; the names and palette end together without a blank lower panel. */
 .cl-settings-dialog{height:auto;}
@@ -4850,7 +4854,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02M";
+const APP_VERSION = "2026.12.02N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -17414,7 +17418,9 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-preview [data-preview="body"]{min-height:42px;white-space:pre-line;max-height:6em;overflow:auto;}
 #tableWrap .thead-wrap th[data-col]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 
-#columnTypeDialog .ct-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+#columnTypeDialog .ct-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+#columnTypeDialog .ct-pair{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;align-items:center;margin:4px 0;}
+#columnTypeDialog .ct-pair .ct-line{min-width:0;gap:5px;margin:0;}
 #columnTypeDialog fieldset{min-width:0;margin:0;padding:10px 14px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:12px;}
 #columnTypeDialog legend{padding:0 5px;font-size:14px;font-weight:700;color:var(--ink);}
 #columnTypeDialog .ct-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:6px 0;color:var(--ink-soft);font-size:13px;}
@@ -17441,7 +17447,7 @@ function paintPropertyState(state){
 <div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
 <div class="ct-preview-label"></div><div class="ct-preview" aria-label="預覽"><div data-preview="head"></div><div data-preview="body"></div></div>
 <div class="ct-controls"></div><div class="ct-palette"></div><p class="cl-error" role="alert"></p>
-<div class="cl-editor-actions"><button type="button" class="fo-secondary" data-ct-reset>回復原始預設</button><button type="button" class="fo-secondary" data-ct-close>取消</button><button type="button" class="fo-primary" data-ct-save>儲存</button></div>
+<div class="cl-editor-actions"><button type="button" class="fo-secondary" data-ct-reset>恢復預設</button><button type="button" class="fo-secondary" data-ct-close>取消</button><button type="button" class="fo-primary" data-ct-save>儲存</button></div>
 </section></div>
 <script>
 (()=>{
@@ -17497,7 +17503,7 @@ function paintPropertyState(state){
   const options=sizes.map(n=>'<option value="'+n+'">'+n+' px</option>').join('');
   for(const part of parts){
     const weightButtons=weights.map(([n,label])=>'<button type="button" style="font-weight:'+n+'" data-ct-weight="'+n+'" aria-pressed="false">'+label+'</button>').join('');
-    controls.insertAdjacentHTML('beforeend','<fieldset data-part="'+part+'"><legend>'+labels[part]+'</legend><label class="ct-line">字級<select aria-label="'+labels[part]+'字級">'+options+'</select></label><div class="ct-line">字色<div class="ct-color-entry"><button type="button" title="開啟調色盤" aria-label="'+labels[part]+'字色調色盤" aria-expanded="false" data-ct-color><span class="ct-swatch"></span></button><input type="text" data-ct-hex aria-label="'+labels[part]+'字色色碼" placeholder="原字色" spellcheck="false" autocomplete="off"></div></div><div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+labels[part]+'字體粗細">'+weightButtons+'</div></div></fieldset>');
+    controls.insertAdjacentHTML('beforeend','<fieldset data-part="'+part+'"><legend>'+labels[part]+'</legend><div class="ct-pair"><label class="ct-line">字級<select aria-label="'+labels[part]+'字級">'+options+'</select></label><div class="ct-line">字色<div class="ct-color-entry"><button type="button" title="開啟調色盤" aria-label="'+labels[part]+'字色調色盤" aria-expanded="false" data-ct-color><span class="ct-swatch"></span></button><input type="text" data-ct-hex aria-label="'+labels[part]+'字色色碼" placeholder="原字色" spellcheck="false" autocomplete="off"></div></div></div><div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+labels[part]+'字體粗細">'+weightButtons+'</div></div></fieldset>');
   }
   function preview(){
     for(const part of parts){
@@ -18013,7 +18019,7 @@ function setMode(next){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
- colorReset.textContent=custom?'跟隨預設色':'還原預設色';
+ colorReset.textContent=custom?'跟隨預設色':'恢復預設';
  colorReset.onclick=event=>{event.stopPropagation();picker.setColor(custom?defaultInk:factoryInk);inherit=custom;};
  syncSwatches();
  const section=document.createElement('fieldset');section.className='mark-shapes';
@@ -18029,7 +18035,7 @@ function setMode(next){
  }
  let follow=null;
  {
-   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent=custom?'跟隨預設圖示':'還原軟體預設';
+   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent=custom?'跟隨預設圖示':'恢復預設';
    follow.onclick=()=>{draftShape=custom?'':'star';if(!custom)picker.setColor(factoryInk);browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape()};section.append(follow);
  }
  const tiles=new Map();
