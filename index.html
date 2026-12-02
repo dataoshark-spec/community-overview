@@ -1387,6 +1387,8 @@ async function openCommunityTarget(value){
   :is(.discreet-toggle,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
   :is(#discreetDialog,#statusHideDialog){position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   :is(#discreetDialog,#statusHideDialog)::backdrop{background:rgba(12,20,18,.45);}
+  .visibility-dialog header{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);padding-block:4px;margin-block:-4px 0}
+  .visibility-close{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
   :is(#discreetDialog,#statusHideDialog) h2{margin:0;font-size:1.1rem;}
   :is(#discreetDialog,#statusHideDialog) p{color:var(--ink-soft);font-size:.84rem;margin:8px 0;}
   :is(#discreetChoices,#statusHideChoices){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
@@ -3600,7 +3602,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 <!-- ===== Category dropdown menu (table view) ===== -->
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
-    <h2 id="statusHideTitle">隱藏狀態</h2>
+    <header><h2 id="statusHideTitle">隱藏狀態</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
     <p id="statusHideDesc">勾選要隱藏的物件狀態。套用後，表格和卡片都會隱藏這些物件。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
@@ -3608,8 +3610,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <button type="button" class="cal-fbtn cal-today" id="statusHideApply">套用</button>
     </div>
   </dialog>
-  <dialog id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
-    <h2 id="discreetTitle">低調模式設定</h2>
+  <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
+    <header><h2 id="discreetTitle">低調模式設定</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
     <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
     <div id="discreetChoices"></div>
     <div class="fpanel-foot">
@@ -4853,7 +4855,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02Z";
+const APP_VERSION = "2026.12.02AA";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8210,7 +8212,7 @@ const discreetDialog = document.getElementById("discreetDialog");
       else setDiscreet(!discreet.on,discreet.fields);
     });
   }
-  document.getElementById("discreetCancel").onclick = () => discreetDialog.close();
+
   document.getElementById("discreetApply").onclick = () => {
     const fields = Array.from(choices.querySelectorAll(":checked"), x => x.value);
     if (setDiscreet(discreet.on && fields.length > 0,fields)) discreetDialog.close();
@@ -8253,14 +8255,18 @@ const discreetDialog = document.getElementById("discreetDialog");
     if(!hiddenStatus.values.size){open();return;}
     apply(!hiddenStatus.on,hiddenStatus.values);
   });
-  document.getElementById("statusHideCancel").onclick=()=>statusHideDialog.close();
+
   document.getElementById("statusHideApply").onclick=()=>{
     const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
     if(apply(values.size>0,values))statusHideDialog.close();
   };
   refresh();
 })();
-for(const panel of [discreetDialog,statusHideDialog])bindTablePanelSwipe(panel,()=>panel.open&&matchMedia('(max-width:819px)').matches,()=>panel.close());
+for(const panel of [discreetDialog,statusHideDialog]){
+  const cancel = () => panel.close();
+  for (const button of panel.querySelectorAll("[data-cancel], .cal-cancel")) button.onclick = cancel;
+  bindTablePanelSwipe(panel,()=>panel.open&&matchMedia('(max-width:819px)').matches,cancel);
+}
 for(const dialog of [discreetDialog,statusHideDialog])dialog.addEventListener("close", () => {
   if (window._pendingMerge) applyPendingMergeIfAny();
 });
