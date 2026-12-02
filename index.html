@@ -2449,6 +2449,13 @@ button.cl-district-bar{cursor:pointer;}
 </style>
 <style id="community-name-slot-style">
 .cl-link-grid .cl-community-name{cursor:default;min-width:0;color:var(--cl-slot-ink,var(--text));}
+
+.cl-name-section .cl-name-row{grid-template-columns:68px minmax(0,1fr);}
+.cl-order-grip{align-self:stretch;display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:0 2px;border:0;background:transparent;color:var(--ink-soft);font:inherit;white-space:nowrap;cursor:grab;touch-action:none;user-select:none;}
+.cl-order-grip:active{cursor:grabbing;}
+.cl-order-grip:focus-visible{outline:2px solid var(--accent-deep);border-radius:5px;}
+.cl-name-row[data-drop=before]{box-shadow:0 -2px var(--accent-deep);}
+.cl-name-row[data-drop=after]{box-shadow:0 2px var(--accent-deep);}
 .cl-community-name-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cl-name-fixed .fo-input:disabled{background:var(--surface-3);color:var(--ink-soft);-webkit-text-fill-color:var(--ink-soft);opacity:1;cursor:not-allowed;}
 </style>
@@ -4080,6 +4087,11 @@ function communityFeatures(value){
    const communities=source.communities.map(entry=>{if(!obj(entry))fail('社區連結不正確');const name=text(entry.name,5000,false);if(seen.has(name))fail('社區連結名稱重複');seen.add(name);if(!Array.isArray(entry.urls)||entry.urls.length!==6)fail('社區連結需要六格網址');return {name,urls:entry.urls.map(url)};});
    const a=source.appearance;if(!obj(a)||![32,28,26,24,22].includes(a.height)||!(Number.isInteger(a.fontSize)&&a.fontSize>=12&&a.fontSize<=24)||![400,600,700].includes(a.fontWeight)||!['auto','black','white'].includes(a.ink)||(a.background!==null&&(typeof a.background!=='string'||!/^#[0-9a-f]{6}$/i.test(a.background))))fail('社區連結外觀設定不正確');
    result={names,communities,appearance:{height:a.height,background:a.background,fontSize:a.fontSize,fontWeight:a.fontWeight,ink:a.ink}};
+   if(own(source,'order')){
+    const order=source.order;
+    if(!Array.isArray(order)||order.length!==6||new Set(order).size!==6||!order.every(id=>Number.isInteger(id)&&id>=0&&id<6))fail('六格連結順序不正確');
+    if(order.some((id,i)=>id!==i))result.order=order.slice();
+   }
   }else if(section==='locations'){
    if(!obj(source)||source.version!==2||!stamp(source.resetAt))fail('社區共用資料格式不正確');result={version:2,resetAt:source.resetAt,registry:{},pending:{}};
    for(const [name,entry] of dictionary(source.registry)){
@@ -4505,7 +4517,7 @@ function historyChange(base,intent,latest,saved,group,order){
   .map(key=>({key,before:clone(featureBefore[key]??emptyHistorySection(key,latest)),after:clone(featureAfter[key]??emptyHistorySection(key,saved))}));
  // Appearance, sorting and catalog-only edits keep their existing behavior; property edits
  // retain any coupled community metadata in the SAME durable history event.
- const urlOnly=sections.length===1&&sections[0].key==='links'&&same(sections[0].before.names,sections[0].after.names)&&same(sections[0].before.appearance,sections[0].after.appearance);
+ const urlOnly=sections.length===1&&sections[0].key==='links'&&same(sections[0].before.order,sections[0].after.order)&&same(sections[0].before.names,sections[0].after.names)&&same(sections[0].before.appearance,sections[0].after.appearance);
  if(changes.length||urlOnly){
   const names=new Set();
   for(const section of sections)if(section.key==='locations'){
@@ -4861,7 +4873,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AD";
+const APP_VERSION = "2026.12.02AE";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15442,6 +15454,8 @@ function paintPropertyState(state){
     else if(strict)throw new Error('共用文字顏色不正確。');
     return result;
   }
+  const originalOrder=[0,1,2,3,4,5]; // 0 identifies the community name; 1–5 reference stored URL slots 0–4.
+  let displayOrder=originalOrder;
   let names=Array(slotCount).fill(''),communities=new Map(),appearance=defaultAppearance(),editor=null;
   function normalizeURL(raw){
     const value=String(raw||'').trim();if(!value)return '';
@@ -15454,15 +15468,17 @@ function paintPropertyState(state){
   }
   function refreshLinks(){
     const data=CommunityData.read('links',null);names=Array(slotCount).fill('');communities=new Map();appearance=defaultAppearance();
+    displayOrder=data?.order||originalOrder;
     if(data){names=data.names.slice();communities=new Map(data.communities.map(entry=>[entry.name,entry.urls.slice()]));appearance=normalizeAppearance(data.appearance);}
   }
   refreshLinks();
-  function save(nextNames=names,nextCommunities=communities,nextAppearance=appearance){
+  function save(nextNames=names,nextCommunities=communities,nextAppearance=appearance,nextOrder=displayOrder){
     try{
       if(editor&&JSON.stringify(CommunityData.read('links',null))!==editor.base){error('連結設定已更新，請保留輸入並重新開啟設定。');return false;}
       if(!Array.isArray(nextNames)||nextNames.length!==slotCount||nextNames.some(name=>typeof name!=='string'||name.length>24))throw new Error('每個名稱最多 24 個字。');
       const validated=normalizeAppearance(nextAppearance,true);
       const value={names:nextNames,communities:Array.from(nextCommunities,([name,urls])=>({name,urls})),appearance:validated};
+      if(nextOrder.some((id,i)=>id!==i))value.order=nextOrder.slice();
       if(!CommunityData.write('links',value,[],{resetAt:editor?.resetAt??(window._resetAt||0)})){error(CommunityData.lastError||'尚未儲存成功，請重試。');return false;}
       refreshLinks();return true;
     }catch(failure){error(failure.message||'尚未儲存成功，請檢查設定後再試一次。');return false;}
@@ -15524,7 +15540,7 @@ function paintPropertyState(state){
     }
     if(slot.ink!=='auto'){element.style.setProperty('--cl-slot-ink',slot.ink==='black'?'#000000':'#FFFFFF');element.dataset.clInk=slot.ink;}
   }
-  function buildBar(community,labels,urls,look,preview=false){
+  function buildBar(community,labels,urls,look,preview=false,order=displayOrder){
     const bar=document.createElement('div');bar.className='cl-link-grid';bar.style.setProperty('--cl-row-height',look.height+'px');
     const editable=!preview&&editMode&&manualTableEdit;
     bar.classList.toggle('cl-editable',editable);
@@ -15546,7 +15562,7 @@ function paintPropertyState(state){
     labels.slice(0,5).forEach((raw,slot)=>{
       const name=raw.trim(),url=urls[slot],link=document.createElement(editable&&!url?'button':'div');
       link.className='cl-link-slot'+(url?' has-link':'')+(!name?' is-blank':'');
-      const label=name||'第 '+(slot+2)+' 格';
+      const label=name||'第 '+(order.indexOf(slot+1)+1)+' 格';
       if(!preview){
         link.dataset.community=community;link.dataset.slot=String(slot);
         link.title=community+' · '+label+(url?'\n'+(localLinkPath(url)||url):'\n尚未設定網址');
@@ -15580,7 +15596,10 @@ function paintPropertyState(state){
       }
       bar.appendChild(link);
     });
-
+    if(order.some((id,i)=>id!==i)){
+      const slots=Array.from(bar.children);
+      bar.replaceChildren(...order.map(id=>slots[id]));
+    }
     return bar;
   }
   function drawGroups(){
@@ -15643,8 +15662,86 @@ function paintPropertyState(state){
   function error(message){const output=editor&&dialog.querySelector('.cl-error');if(output)output.textContent=message;else toast(message);}
   function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}</h2><button type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
   function footer(extra=''){return `<div class="cl-editor-footer"><p class="cl-error" role="alert"></p><div class="cl-editor-actions">${extra}<button type="button" class="fo-secondary" data-cl-close>取消</button><button type="button" class="fo-primary" data-cl-save>儲存</button></div></div>`;}
-  function nameInputHTML(name,index){
-    return `<label class="cl-name-row"><span>第 ${index+2} 格</span><input class="fo-input" data-name-slot="${index}" aria-label="第 ${index+2} 格名稱" maxlength="24" value="${esc(name)}" placeholder="留白顯示－" autocomplete="off"></label>`;
+  function renderNameRows(){
+    const list=dialog.querySelector('.cl-link-name-fields');
+    list.innerHTML=editor.order.map((id,index)=>{
+      const position='第 '+(index+1)+' 格',name=id===0?'社區名稱':editor.names[id-1];
+      const input=id===0?'value="社區名稱" disabled':`data-name-slot="${id-1}" maxlength="24" value="${esc(name)}" placeholder="留白顯示－" autocomplete="off"`;
+      return `<div class="cl-name-row${id===0?' cl-name-fixed':''}" data-link-id="${id}"><button type="button" class="cl-order-grip" data-order-grip aria-label="${esc(position+' '+name+'，調整位置')}" title="拖曳或用上下方向鍵調整位置"><span aria-hidden="true">⠿</span>${position}</button><input class="fo-input" aria-label="${position}名稱" ${input}></div>`;
+    }).join('');
+  }
+  function moveName(from,to){
+    if(from===to)return;
+    const [id]=editor.order.splice(from,1);
+    editor.order.splice(to,0,id);
+    renderNameRows();updatePreview();
+    dialog.querySelector('[data-link-id="'+id+'"] button').focus({preventScroll:true});
+  }
+  function bindNameOrder(){
+    const list=dialog.querySelector('.cl-link-name-fields'),scroller=list.closest('.cl-settings-body');
+    let drag=null,frame=0;
+    function finish(commit){
+      if(!drag)return;
+      const {from,to,pointer}=drag;drag=null;
+      cancelAnimationFrame(frame);
+      if(list.hasPointerCapture(pointer))list.releasePointerCapture(pointer);
+      for(const row of list.children)row.removeAttribute('data-drop');
+      if(commit&&to>=0)moveName(from,to);
+    }
+    function track(){
+      if(!drag||!list.isConnected)return;
+      const rows=Array.from(list.children),bounds=list.getBoundingClientRect(),pane=scroller.getBoundingClientRect();
+      const inside=drag.x>=bounds.left-12&&drag.x<=bounds.right+12&&drag.y>=pane.top-16&&drag.y<=pane.bottom+16;
+      if(inside){
+        if(drag.y<pane.top+26)scroller.scrollTop-=7;
+        else if(drag.y>pane.bottom-26)scroller.scrollTop+=7;
+      }
+      const to=inside?rows.findIndex(row=>drag.y<row.getBoundingClientRect().bottom):-1;
+      drag.to=inside&&to===-1?rows.length-1:to;
+      rows.forEach((row,i)=>{
+        if(i===drag.to&&i!==drag.from)row.dataset.drop=i<drag.from?'before':'after';
+        else row.removeAttribute('data-drop');
+      });
+    }
+    function tick(){track();if(drag&&list.isConnected)frame=requestAnimationFrame(tick);}
+    list.addEventListener('pointerdown',event=>{
+      const grip=event.target.closest('.cl-order-grip');
+      if(!grip||drag||!event.isPrimary||event.button!==0)return;
+      event.preventDefault();
+      const from=editor.order.indexOf(Number(grip.parentElement.dataset.linkId));
+      drag={from,to:from,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+      list.setPointerCapture(event.pointerId);
+    });
+    list.addEventListener('pointermove',event=>{
+      if(drag?.pointer!==event.pointerId)return;
+      drag.x=event.clientX;drag.y=event.clientY;
+      if(!frame)tick();
+    });
+    list.addEventListener('pointerup',event=>{
+      if(drag?.pointer!==event.pointerId)return;
+      drag.x=event.clientX;drag.y=event.clientY;track();
+      if(event.pointerType==='touch'){drag.awaitTouchEnd=true;return;}
+      finish(true);frame=0;
+    });
+    list.addEventListener('touchstart',event=>{
+      if(drag&&event.target.closest('.cl-order-grip')&&event.cancelable)event.preventDefault();
+    },{passive:false});
+    list.addEventListener('touchend',event=>{
+      if(!drag?.awaitTouchEnd)return;
+      if(event.cancelable)event.preventDefault();
+      finish(true);frame=0;
+    },{passive:false});
+    for(const type of ['pointercancel','lostpointercapture'])list.addEventListener(type,event=>{
+      if(type==='lostpointercapture'&&drag?.awaitTouchEnd)return;
+      if(drag?.pointer===event.pointerId){finish(false);frame=0;}
+    });
+    list.addEventListener('keydown',event=>{
+      const grip=event.target.closest('.cl-order-grip');
+      if(!grip||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();event.stopPropagation();
+      const from=editor.order.indexOf(Number(grip.parentElement.dataset.linkId));
+      moveName(from,Math.max(0,Math.min(5,from+(event.key==='ArrowUp'?-1:1))));
+    });
   }
   function sharedSettingsHTML(){
     const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六格共用';
@@ -15669,7 +15766,7 @@ function paintPropertyState(state){
       dialog.querySelectorAll('[data-district-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.districtMode===editor.draft.mode)));
     }else{
       host.style.setProperty('--cl-row-height',editor.draft.height+'px');
-      host.replaceChildren(buildBar('',editor.names,Array(slotCount).fill(''),editor.draft,true));
+      host.replaceChildren(buildBar('',editor.names,Array(slotCount).fill(''),editor.draft,true,editor.order));
     }
     dialog.querySelectorAll('[data-cl-ink]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.clInk===editor.draft.ink)));
     dialog.querySelectorAll('[data-cl-weight]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.clWeight)===editor.draft.fontWeight)));
@@ -15692,13 +15789,13 @@ function paintPropertyState(state){
       dialog.querySelector('.clcp-inline-head h3').textContent='自訂底色';
       updatePreview();
     }else if(kind==='names'){
-      editor.names=names.slice();editor.draft=normalizeAppearance(appearance);
-      dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">第一格固定顯示社區名稱，其餘五格設定連結。整列共用外觀。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"><label class="cl-name-row cl-name-fixed"><span>第 1 格</span><input class="fo-input" aria-label="第 1 格名稱" value="社區名稱（固定）" disabled></label>${names.slice(0,5).map(nameInputHTML).join('')}</div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
-      updatePreview();
+      editor.names=names.slice();editor.order=displayOrder.slice();editor.draft=normalizeAppearance(appearance);
+      dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">拖曳格號可調整順序，儲存後套用到所有社區，網址會跟著名稱移動。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
+      renderNameRows();bindNameOrder();updatePreview();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
       const url=communities.get(community)?.[slot]||'';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(slot+2)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
     }
     lockOverlay();backdrop.classList.add('open');namesButton.setAttribute('aria-expanded',String(kind==='names'));
     const initialFocus=dialog.querySelector(kind==='url'?'#communityLinkURL':'#communityLinkTitle');
@@ -15732,14 +15829,14 @@ function paintPropertyState(state){
     }
     if(editor.kind==='names'){
       if(!editor.colorPicker.validate())return;
-      // Keep all six stored link slots; the fixed name adds no data migration.
+      // Names and URLs keep their stored identities, independently of visual position.
       const next=editor.names.slice();dialog.querySelectorAll('[data-name-slot]').forEach(input=>{next[Number(input.dataset.nameSlot)]=input.value.trim();});
       if(next.length!==slotCount||next.some(name=>name.length>24)){error('每個名稱最多 24 個字。');return;}
       let look;
       try{
         look=normalizeAppearance({...editor.draft,height:Number(dialog.querySelector('[data-cl-height]').value),fontSize:Number(dialog.querySelector('[data-cl-size]').value)},true);
       }catch(failure){error(failure.message);return;}
-      if(!save(next,communities,look))return;
+      if(!save(next,communities,look,editor.order))return;
     }else{
       let url;try{url=normalizeURL(dialog.querySelector('#communityLinkURL').value);}catch(_){error('請填入有效網址或完整電腦檔案路徑。');return;}
       const next=new Map(communities),urls=(next.get(editor.community)||Array(slotCount).fill('')).slice();urls[editor.slot]=url;next.set(editor.community,urls);
