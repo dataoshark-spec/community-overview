@@ -3352,7 +3352,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
       <div class="set-card" id="syncCard">
         <div class="set-card-title">Google 雲端同步</div>
-        <p class="set-card-desc">連結 Google 帳號後，物件資料會自動同步至你的應用程式資料夾。不同欄位的修改會合併；同一欄位以較新的修改為準。所有裝置請使用同一新版，並定期匯出備份。</p>
         <div id="syncBoxOff" style="display:none">
           <div class="set-actions"><button class="s-btn s-btn-primary" id="gConnect">連結 Google 帳號</button></div>
         </div>
@@ -3374,7 +3373,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
           <button class="s-btn" id="importBtn">匯入備份檔</button>
           <button class="s-btn" id="cloudBtn">備份到 Google 雲端</button>
           <button class="s-btn" id="cloudImportBtn">從 Google 雲端匯入</button>
-          <button class="s-btn s-btn-danger" id="resetBtn">還原預設資料</button>
         </div>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
@@ -4594,7 +4592,7 @@ function historyMove(latest,h,request){
 function createStore(storage){
  let history=emptyHistory(0);
  const prefix=KEY+":pending:";
- let current=null,blocked=false,seedState=null,compacting=null;
+ let current=null,blocked=false,legacyState=null,compacting=null;
  const stable=v=>JSON.stringify((function order(x){if(Array.isArray(x))return x.map(order);if(x&&typeof x==="object"){const y={};for(const k of Object.keys(x).sort())y[k]=order(x[k]);return y;}return x})(v));
  const prefValue=s=>{const v=clone(s);delete v._updatedAt;return v};
  const content=s=>{const v=validateState(s);delete v.revision;v.settings=prefValue(v.settings);v.items.sort((a,b)=>String(a.id).localeCompare(String(b.id)));return stable(v)};
@@ -4653,7 +4651,7 @@ function createStore(storage){
     state=stateFromMain(merge(mainFrom(primaryState),mainFrom(previous),true));
     state.revision=Math.max(primaryState.revision,previous.revision);
    }else if(previous)state=previous;
-   if(!state && seedState)state=clone(seedState);
+   if(!state && legacyState)state=clone(legacyState);
   }
   if(!source){
    const epoch=state?.resetAt||0;
@@ -4663,7 +4661,7 @@ function createStore(storage){
   }
   return {state,primaryState,entries,bad:unresolved,eventKeys:events.map(e=>e.key)};
  }
- function load(seed){
+ function load(){
   if(current)return clone(current);
   try{
    // Legacy data is used only when neither a head nor a pending write exists.
@@ -4673,7 +4671,7 @@ function createStore(storage){
      if(previous)return commit(previous,{track:false});
     }
     const raw=storage.getItem("community_table_v3_app_data_v4");
-    seedState=validateState({items:raw!=null?JSON.parse(raw):(seed||[]).map((r,i)=>({...r,id:"seed"+i,updatedAt:1700000000000})),
+    legacyState=validateState({items:raw!=null?JSON.parse(raw):[],
      cats:JSON.parse(storage.getItem("community_table_v3_app_cats_v4")||JSON.stringify(defaults)),
      deleted:JSON.parse(storage.getItem("community_table_v3_app_deleted_v1")||"{}"),settings:{}});
    }
@@ -4861,14 +4859,8 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02W";
+const APP_VERSION = "2026.12.02X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
-// ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
-const SEED = [
-  {name:"示範社區・A棟／3F", cat:"大樓", layout:"322", addr:"台中市西屯區示範路一段 100 號", floor:"3/14", price:1288, due:"1150915", agent:"王小明", tel:"0900000001", store:"示範門市（範例資料）", url591:"", urlLeju:"", urlI:""},
-  {name:"示範店面・臨路角間", cat:"店面", layout:"開放", addr:"台中市南屯區範例大道 8 號", floor:"1/6", price:3680, due:"1150715", agent:"陳大文", tel:"0900000002", store:"示範門市（範例資料）", url591:"", urlLeju:"", urlI:""},
-];
-
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5162,7 +5154,7 @@ function loadDeviceId(){
 const deviceId = loadDeviceId();
 
 function loadItems(){
-  try { const state=PropertyCore.local().load(SEED); window._resetAt=state.resetAt; return state.items; }
+  try { const state=PropertyCore.local().load(); window._resetAt=state.resetAt; return state.items; }
   catch(e){ window._storageCorrupt=true; PropertyCore.showRecovery(e); throw e; }
 }
 let items = loadItems();
@@ -12595,11 +12587,6 @@ importFile.addEventListener("change", e => {
   }catch(err){readFailed();}
 });
 document.getElementById("importBtn").addEventListener("click", () => importFile.click());
-document.getElementById("resetBtn").addEventListener("click",()=>{
-  askConfirm("還原預設資料？","目前資料將以示範物件取代；已連結 Google 時也會同步此還原。",()=>{
-    if(applyBackup({app:"community-table-v3",items:SEED,cats,settings:collectSettings()})) toast("已還原預設資料");
-  });
-});
 
 // ---- Settings page ----
 const settingsView = document.getElementById("settings");
