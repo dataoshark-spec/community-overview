@@ -2111,16 +2111,35 @@ button.cl-district-bar{cursor:pointer;}
 }
 .cl-community-row .cl-link-open:focus-visible,.cl-community-row .cl-link-edit:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
 .cl-community-row .cl-link-edit:hover{background:rgba(127,127,127,.13);}
+/* Keep the six labels centered on the same tracks when the delete column appears. */
+.ptable:not(.ro) .cl-link-grid{
+  box-sizing:border-box;
+  padding-inline-end:clamp(0px,100% - var(--table-viewport-width,100%),var(--cl-delete-width));
+  background:var(--cl-slot-bg);
+}
+.cl-community-row .cl-slot-mark{position:absolute;inset-inline-end:5px;pointer-events:none;}
+.cl-community-row button.cl-link-slot:has(.cl-slot-mark){padding-inline:min(20px,20%);}
+.cl-community-row .cl-link-edit{position:absolute;inset-block-start:0;inset-inline-end:0;width:min(38px,30%);}
+@media(hover:hover) and (pointer:fine){
+  .cl-community-row .cl-link-filled:has(.cl-link-edit):is(:hover,:focus-within) :is(.cl-link-open,.cl-community-name-text){
+    box-sizing:border-box;padding-inline:min(38px,30%);
+  }
+}
+@media not all and (hover:hover) and (pointer:fine){
+  .cl-community-row .cl-community-name{padding-inline:0;}
+  .cl-community-row .cl-community-name-text{width:100%;text-align:center;}
+  .cl-community-row :is(.cl-link-filled .cl-link-open,.cl-community-name-text){box-sizing:border-box;padding-inline:min(38px,30%);}
+}
 /* BEGIN CENTERED COMMUNITY LINK */
 @media(hover:hover) and (pointer:fine){
   .cl-community-row .cl-link-edit{
     flex-basis:0;width:0;padding-left:0;padding-right:0;border-left-width:0;
     opacity:0;overflow:hidden;pointer-events:none;
-    transition:flex-basis 150ms ease,width 150ms ease,padding 150ms ease,border-left-width 150ms ease,opacity 150ms ease;
+    transition:opacity 150ms ease;
   }
   .cl-community-row .cl-link-filled:hover .cl-link-edit,
   .cl-community-row .cl-link-filled:has(.cl-link-open:focus-visible, .cl-link-edit:focus-visible) .cl-link-edit{
-    flex-basis:38px;width:38px;padding-left:3px;padding-right:3px;border-left-width:1px;
+    width:min(38px,30%);padding-left:3px;padding-right:3px;border-left-width:1px;
     opacity:1;pointer-events:auto;
   }
 }
@@ -2351,7 +2370,7 @@ button.cl-district-bar{cursor:pointer;}
 #tableWrap .single-property-link .tchip.single-link-empty:hover{color:var(--accent-deep);}
 #tableWrap .single-property-link .tchip.single-link-empty::after{content:none;}
 #tableWrap .single-property-link .tchip .link-text{color:inherit;}
-#tableWrap .ptable.ro .single-property-link .tchip.property-link{background:transparent!important;border:0!important;box-shadow:none;border-radius:0;color:#a4adb4;font-size:12px;font-weight:400;}
+#tableWrap .ptable.ro .single-property-link .tchip.property-link{background:transparent!important;border:1px solid transparent!important;box-shadow:none;border-radius:0;color:#a4adb4;font-size:12px;font-weight:400;}
 #tableWrap .ptable.ro .single-property-link .tchip.property-link::after{content:none;}
 [data-theme="dark"] #tableWrap .ptable.ro .single-property-link .tchip.property-link{color:#82909a;}
 #tableWrap .ptable tbody td.single-property-link:has(.tchip.on){
@@ -2956,7 +2975,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #mark-color-dialog .mark-dialog-head h3{margin:0}
 #mark-color-dialog .mark-dialog-head .fo-close{width:44px;height:44px;display:grid;place-items:center;font:500 22px/1 system-ui;background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .cl-community-row .cl-settings-entry[tabindex="-1"]:focus{outline:none;}
-.cl-community-row .cl-settings-entry .cl-community-name-text{flex:1 1 auto;align-self:center;text-align:center;min-width:0;padding-inline:4px}
+.cl-community-row .cl-settings-entry .cl-community-name-text{flex:1 1 auto;align-self:center;text-align:center;min-width:0}
 #mark-color-dialog .mark-shape-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 3px}
 #mark-color-dialog .mark-fill-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--surface-2)}
 #mark-color-dialog .mark-fill-toggle button{padding:4px 10px;border:0;background:transparent;box-shadow:none;border-radius:6px}
@@ -4873,7 +4892,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AE";
+const APP_VERSION = "2026.12.02AF";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6929,6 +6948,7 @@ function syncTableChrome(){
   if (!bw) return;
   const sbw = Math.max(0, bw.offsetWidth - bw.clientWidth);
   tableWrap.style.setProperty("--sbw", sbw + "px");
+  tableWrap.style.setProperty("--table-viewport-width",tableViewportWidth(bw)+"px");
   queueTableDueFit();
 }
 // ---- 欄寬:量測欄名最小寬、雙擊自適應、拖曳 ----
@@ -15544,6 +15564,10 @@ function paintPropertyState(state){
     const bar=document.createElement('div');bar.className='cl-link-grid';bar.style.setProperty('--cl-row-height',look.height+'px');
     const editable=!preview&&editMode&&manualTableEdit;
     bar.classList.toggle('cl-editable',editable);
+    if(!preview){
+      styleSlot(bar,look);
+      bar.style.setProperty('--cl-delete-width',DEL_W+'px');
+    }
     bar.setAttribute('role','group');bar.setAttribute('aria-label',preview?'六格連結外觀預覽':community+'的社區連結');
     const communityCell=document.createElement('div');
     communityCell.className='cl-link-slot cl-community-name';styleSlot(communityCell,look);
