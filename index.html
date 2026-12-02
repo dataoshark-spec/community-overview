@@ -423,6 +423,7 @@ async function openCommunityTarget(value){
   .s-btn-danger{color:var(--danger);}
   .s-btn-primary{background:var(--accent);border-color:var(--accent);color:#27353D;text-align:center;}
   /* Google 檔案選擇器開啟時:鎖住背景捲動、並把後方蓋成不透明白底,避免看到雜亂內容 */
+  html.picker-open.keep-scrollbar-space{scrollbar-gutter:stable;}
   html.picker-open, body.picker-open{overflow:hidden !important;}
   .picker-dialog-bg{background-color:#fff !important;opacity:1 !important;}
   @media (hover:hover){
@@ -4855,7 +4856,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02AA";
+const APP_VERSION = "2026.12.02AB";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8862,6 +8863,7 @@ function lockOverlay(returnEl){
   _overlayLock++;
   if (_overlayLock === 1){
     _scrollLockY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.documentElement.classList.toggle("keep-scrollbar-space",window.innerWidth > document.documentElement.clientWidth);
     document.documentElement.classList.add("picker-open");
     document.body.classList.add("picker-open");
     document.body.style.position = "fixed";
@@ -8886,7 +8888,7 @@ function unlockOverlay(){
   _overlayLock = Math.max(0, _overlayLock - 1);
   if (_overlayLock === 0){
     const y = _scrollLockY;
-    document.documentElement.classList.remove("picker-open");
+    document.documentElement.classList.remove("picker-open","keep-scrollbar-space");
     document.body.classList.remove("picker-open");
     document.body.style.position = "";
     document.body.style.top = "";
