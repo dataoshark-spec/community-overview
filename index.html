@@ -4778,7 +4778,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get current(){return current?clone(current):null},get blocked(){return blocked}};
+ return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -4855,7 +4855,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02Q";
+const APP_VERSION = "2026.12.02R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -6858,10 +6858,11 @@ function observeTableLinks(){
 }
 if(!tableLinkObserver)window.addEventListener("resize",queueTableLinkFit);
 const TABLE_NUMBERS = new Set(["price","totalArea","mainPlus","mainArea","ancillaryArea","parkingCount","parkingArea","floorPrice","cost"]);
+const tableDeleteCell=`<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`;
 function trowHTML(d){
   const tTab = editMode ? ' tabindex="0"' : "";
   const delCell = editMode
-    ? `<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`
+    ? tableDeleteCell
     : "";
   const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
     + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
@@ -6879,8 +6880,40 @@ function trowHTML(d){
   }).join("");
   return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${delCell}</tr>`;
 }
-function renderTable(list, emptyText){
+function updateTableEditing(body,list){
+  const head=tableWrap.querySelector(".thead-wrap .ptable"),table=body.querySelector(".ptable");
+  if(!head||!table||!list.length)return false;
+  const rows=table.querySelectorAll("tbody tr[data-id]");
+  if(rows.length!==list.length||list.some((item,i)=>item.id!==rows[i].dataset.id))return false;
+  const mw=colSumMinWidth()+"px";
+  for(const element of [head,table]){
+    element.classList.toggle("ro",!editMode);
+    element.style.minWidth=mw;
+    const cols=element.querySelector("colgroup");
+    const del=cols.querySelector('[data-field="_del"]');
+    if(editMode&&!del)cols.insertAdjacentHTML('beforeend',`<col data-field="_del" style="width:${DEL_W}px">`);
+    else if(!editMode)del?.remove();
+  }
+  head.tHead.rows[0].innerHTML=tHeadHTML();
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],item=list[i];
+    for(const cell of row.querySelectorAll(".tcell")){
+      if(editMode)cell.tabIndex=0;
+      else cell.removeAttribute("tabindex");
+    }
+    const name=row.querySelector('.tcell[data-field="name"]');
+    if(name)name.innerHTML=editMode?esc(item.name||""):nameSegmentsHTML(item.name);
+    const link=row.querySelector(".single-property-link-inner");
+    if(link)link.innerHTML=tchip(item,COMMUNITY_PROPERTY_LINK_SLOT,editMode);
+    const del=row.querySelector(".tdel");
+    if(editMode&&!del)row.insertAdjacentHTML("beforeend",tableDeleteCell);
+    else if(!editMode)del?.remove();
+  }
+  return true;
+}
+function renderTable(list, emptyText, modeBody=null){
   hideNeedHover();
+  if(modeBody&&updateTableEditing(modeBody,list))return;
   const fields = tableFields();
   if (!fields.includes("note")) openNeedId = null;
   if (!fields.length){
@@ -7714,7 +7747,7 @@ function setEditMode(on){
   if (!editMode) exitSelectMode();       // 離開編輯模式時取消卡片多選
   closeCatMenu();closeTableMoreLinks();
   if(lpTableTarget)commitLink(false);else closeLinkPop();
-  applyFilter();                          // 重繪當前檢視並更新切換鈕狀態
+  applyFilter(modeRender);
 }
 
 // ---- 類別下拉選單 ----
@@ -8314,9 +8347,10 @@ function getFilteredItems(linkSelections = listFilters().links, scope = itemsInC
 }
 // Briefly keep the previous desktop table ready for a quick return from the cover.
 // Reuse its rows only when the data and display settings still match.
+let lastModeTableKey=null;
 let lastTableKey=null,lastCardKey=null,lastTableBody=null,lastCardNode=null;
 let returnTable=null,returnTimer=0,returnPosition=null;
-const navigationRender=Symbol("navigationRender");
+const navigationRender=Symbol("navigationRender"),modeRender=Symbol("modeRender");
 const settingsCardReturn=Symbol("settingsCardReturn");
 const viewPositions={card:0,table:{top:0,left:0}};
 const desktopTableLayout=matchMedia("(min-width:820px)");
@@ -8326,11 +8360,11 @@ function releaseReturnTable(){
   document.getElementById("app").classList.remove("returning-to-cover");
   syncTableMode();
 }
-function tableContentKey(list,emptyText){
+function tableContentKey(list,emptyText,mode=editMode){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
-  return JSON.stringify([list,emptyText,cats,PropertyCore.local().current.settings,filters,currentCat,unassignedOnly,
+  return JSON.stringify([list,emptyText,cats,PropertyCore.local().currentSettings,filters,currentCat,unassignedOnly,
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,searchEl.value,innerWidth,innerHeight,
-    editMode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
+    mode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
 function applyFilter(resumeTable=null){
   closeTableMoreLinks();
@@ -8372,12 +8406,17 @@ function applyFilter(resumeTable=null){
 
   if (viewMode === "table"){
     cardsEl.style.display = "none"; tableWrap.style.display = "";
-    const reusable=!editMode&&!openNeedId&&!tselMode&&!tableWrap.classList.contains("bulk-on")&&
+    const reusable=!openNeedId&&!tselMode&&!tableWrap.classList.contains("bulk-on")&&
       !tableWrap.querySelector('.row-drag-ready,[contenteditable="true"]');
-    const key=reusable?tableContentKey(list,emptyText):null;
+    const modeKey=reusable?tableContentKey(list,emptyText,false):null;
+    const key=editMode?null:modeKey;
     const body=tableWrap.querySelector(".tbody-wrap");
     const reuse=resumeTable===navigationRender&&key&&key===lastTableKey&&body&&body===lastTableBody;
-    if(!reuse&&!(resumeTable&&resumeTable===returnTable&&key&&resumeTable.key===key&&resumeTable.body===body))renderTable(list,emptyText);
+    if(!reuse&&!(resumeTable&&resumeTable===returnTable&&key&&resumeTable.key===key&&resumeTable.body===body)){
+      const modeOnly=resumeTable===modeRender&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
+      renderTable(list,emptyText,modeOnly);
+    }
+    lastModeTableKey=modeKey;
     lastTableBody=tableWrap.querySelector(".tbody-wrap");
     lastTableKey=key;
   } else {
@@ -10613,6 +10652,7 @@ function openNeedExp(tr, doFocus){
     const previous=items.find(x=>x.id===ex.dataset.for);if(previous)refreshNeedSummary(previous,true);
   });
   const it = items.find(x => x.id === id); if (!it) return;
+  const previewWidth=tableWrap.querySelector(".tbody-wrap")?.clientWidth||0;
   const nCols = tableColumnCount();   // 與目前模式的表頭、表身欄數一致。
   const exp = document.createElement("tr");
   exp.className = editMode ? "needexp editing" : "needexp"; exp.dataset.for = id;
@@ -10630,21 +10670,20 @@ function openNeedExp(tr, doFocus){
     : `<div class="needexp-ed needexp-view nseg-ed" data-seg="${sg}"></div>`;
   const seg = (sg) => `<div class="nseg" data-need-font-seg="${sg}">${head(sg)}${body(sg)}</div>`;
   exp.innerHTML = `<td colspan="${nCols}"><div class="needexp-wrap"><div class="nseg-grid">${needOrder(it).map(seg).join("")}</div></div></td>`;
-  tr.after(exp); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
+  if(previewWidth>40)exp.querySelector(".needexp-wrap").style.width=previewWidth+"px";
   initNeedFontControls(exp,()=>items.find(x=>x.id===id),(sg,size)=>commitNeedFontSize(id,sg,size));
   initNeedOrderControls(exp.querySelector(".nseg-grid"),()=>items.find(x=>x.id===id),order=>{commitAllSegs(exp);return commitNeedOrder(id,order)});
   if (typeof hideNeedHover === "function") hideNeedHover();   // 展開時收掉可能還開著的懸浮預覽
   // 建立當下就同步設定寬度,避免「先錯誤寬度排版、下一影格才跳正」的一影格閃動;rAF 保留作保險
-  { const bw0 = tableWrap.querySelector(".tbody-wrap");
-    if (bw0 && bw0.clientWidth > 40){ const wr0 = exp.querySelector(".needexp-wrap"); if (wr0) wr0.style.width = bw0.clientWidth + "px"; } }
   requestAnimationFrame(sizeNeedExp);
   [1,2,3].forEach(sg => {
     const ed = exp.querySelector(`.nseg-ed[data-seg="${sg}"]`);
     const v = needSeg(it, sg);
     ed.innerHTML = v ? (editMode ? needToEditHTML(v) : needToViewHTML(v)) : (editMode ? "<div><br></div>" : '<div class="tneed-ph">（無內容）</div>');
-    if (editMode) rememberTableNeedEditor(ed, v);
-  });
+    });
+  tr.after(exp); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
   if (editMode){
+    exp.querySelectorAll(".nseg-ed").forEach(ed=>rememberTableNeedEditor(ed,needSeg(it,+ed.dataset.seg)));
     exp.querySelectorAll(".nseg-t[contenteditable=true]").forEach(el => tableNeedTitles.set(el, el.textContent));
     exp.querySelectorAll("button.nseg-tbtn").forEach(hb => {
       hb.addEventListener("pointerdown", ev => {
@@ -14728,11 +14767,23 @@ function paintPropertyState(state){
       }
     }
   }
-  function paint(){
+  function pickerMode(cell,field,item,position){
+    if(editMode){cell.dataset.optionPicker='1';cell.setAttribute('aria-haspopup','dialog');cell.setAttribute('aria-label',`${labels[field]}：${valueOf(item,field)||'空白'}，第 ${position} 筆`);}
+    else{cell.removeAttribute('data-option-picker');cell.removeAttribute('aria-haspopup');cell.removeAttribute('aria-label');}
+  }
+  function paint(modeOnly=false){
     paintDistrictTabs();
-    const byId=new Map(items.map(x=>[x.id,x]));
+    const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
     tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
-      const item=byId.get(row.dataset.id);if(!item)return;
+      const record=byId.get(row.dataset.id);if(!record)return;
+      const {item,position}=record;
+      if(modeOnly===true){
+        for(const cell of row.querySelectorAll('.tcell[data-field]')){
+          const field=cell.dataset.field;
+          if(fields.includes(field))pickerMode(cell,field,item,position);
+        }
+        return;
+      }
       const status=tintFor('status',valueOf(item,'status'));
       const rowColor=status.tintScope==='row'&&status.alpha>0?appearance(status)?.bg:null;
       row.toggleAttribute('data-status-row-tint',Boolean(rowColor));
@@ -14742,8 +14793,7 @@ function paintPropertyState(state){
       else row.style.removeProperty('--status-row-bg');
       row.querySelectorAll('.tcell[data-field]').forEach(cell=>{
         const field=cell.dataset.field,td=cell.closest('td'),style=tintFor(field,valueOf(item,field)),spec=appearance(style);
-        if(fields.includes(field)&&editMode){cell.dataset.optionPicker='1';cell.setAttribute('aria-haspopup','dialog');cell.setAttribute('aria-label',`${labels[field]}：${valueOf(item,field)||'空白'}，第 ${items.indexOf(item)+1} 筆`);}
-        else{cell.removeAttribute('data-option-picker');cell.removeAttribute('aria-haspopup');cell.removeAttribute('aria-label');}
+        if(fields.includes(field))pickerMode(cell,field,item,position);
         td.toggleAttribute('data-field-tint',!!spec);
         if(spec){td.style.setProperty('--field-tint-bg',spec.bg);td.style.setProperty('--field-tint-ink',spec.ink);}
         else{td.style.removeProperty('--field-tint-bg');td.style.removeProperty('--field-tint-ink');}
@@ -14751,7 +14801,7 @@ function paintPropertyState(state){
     });
   }
   const originalRenderTable=renderTable;
-  renderTable=function(...args){originalRenderTable(...args);paint();};
+  renderTable=function(...args){originalRenderTable(...args);paint(!!args[2]&&tableWrap.querySelector(".tbody-wrap")===args[2]);};
   new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const originalBusy=window.isTableBusy;
   window.isTableBusy=function(){return !!active||originalBusy();};
@@ -14798,8 +14848,8 @@ function paintPropertyState(state){
       tint.style.top=Math.max(top+gap,Math.min(y,bottom-gap-height))+'px';
     }
   }
-  function close(){const cell=cellForActive();active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
-  function cancelTint(){const field=draft;draft=null;tint.classList.remove('show');paint();
+  function close(){const cell=cellForActive(),restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function cancelTint(){if(!draft)return;const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
   function dismissFieldLayer(){
@@ -16579,6 +16629,7 @@ function paintPropertyState(state){
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
   function clearScrollbar(target){
     if(!target)return;
+    if(!target.classList.contains('cl-community-scrollbar')&&!target.style.getPropertyValue('--cl-community-scrollbar-top'))return;
     target.classList.remove('cl-community-scrollbar');
     target.style.removeProperty('--cl-community-scrollbar-size');
     target.style.removeProperty('--cl-community-scrollbar-top');
@@ -16604,9 +16655,8 @@ function paintPropertyState(state){
     if(entry.cell.style.getPropertyValue('--cl-sticky-top')!==value)entry.cell.style.setProperty('--cl-sticky-top',value);
   }
   let pinnedTop=null;
-  function update(){
+  function update(scroll=body?.scrollTop,viewportHeight=body?.clientHeight){
     if(!body||!body.isConnected)return;
-    const scroll=body.scrollTop;
     pinnedTop=scroll;
     if(wheelStop&&Math.abs(scroll-wheelStop.top)>1)wheelStop=null;
     // Both levels use the measured positions of their original rows.
@@ -16615,14 +16665,16 @@ function paintPropertyState(state){
     const district=districts[districtIndex]||null,followingDistrict=districts[districtIndex+1];
     const districtHeight=district?.height||0;
     const districtTop=followingDistrict?Math.min(0,followingDistrict.top-scroll-districtHeight):0;
-    if(district!==activeDistrict){unpin(activeDistrict);activeDistrict=district;district?.cell.classList.add('cl-district-pinned');}
+    if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);district?.cell.classList.add('cl-district-pinned');}
+    activeDistrict=district;
     if(district)setOffset(district,districtTop);
     const levelTop=districtHeight+districtTop;
     let index=-1;
     for(let i=0;i<groups.length&&groups[i].top<=scroll+levelTop+.5;i++)index=i;
     const entry=groups[index];
     const next=entry?.row.dataset.community&&(!district||entry.top>district.top)?entry:null;
-    if(next!==active){unpin(active);active=next;active?.cell.classList.add('cl-community-pinned');}
+    if(next?.cell!==active?.cell){unpin(active);next?.cell.classList.add('cl-community-pinned');}
+    active=next;
     let bottom=levelTop;
     if(active){
       // The next group can push this bar only after the final property is fully covered.
@@ -16631,27 +16683,36 @@ function paintPropertyState(state){
       setOffset(active,offset);
       bottom=Math.max(bottom,offset+active.height);
     }
-    const top=Math.max(0,Math.min(bottom,body.clientHeight-12))+'px';
+    if(!body.classList.contains('cl-community-scrollbar'))return;
+    const top=Math.max(0,Math.min(bottom,viewportHeight-12))+'px';
     if(body.style.getPropertyValue('--cl-community-scrollbar-top')!==top)body.style.setProperty('--cl-community-scrollbar-top',top);
   }
   function measure(){
     scheduled=false;
     const nextBody=wrap.querySelector('.tbody-wrap'),nextTable=nextBody?.querySelector('.ptable');
     if(nextBody!==body||nextTable!==table){
-      unpin(active);clearScrollbar(body);active=null;wheelStop=null;resize?.disconnect();body=nextBody;table=nextTable;
+      unpin(active);unpin(activeDistrict);clearScrollbar(body);active=activeDistrict=null;wheelStop=null;resize?.disconnect();body=nextBody;table=nextTable;
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
-    unpin(active);unpin(activeDistrict);active=null;activeDistrict=null;groups=[];districts=[];
+    groups=[];districts=[];
     if(!body||!table)return;
-    body.style.setProperty('--district-viewport',body.clientWidth+'px');
-    const origin=body.getBoundingClientRect().top+body.clientTop;
-    groups=Array.from(table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row'),row=>{
-      const cell=row.firstElementChild,rect=row.getBoundingClientRect();
-      return {row,cell,top:rect.top-origin+body.scrollTop,height:rect.height};
-    });
-    districts=groups.filter(entry=>entry.row.classList.contains('cl-plan-row'));
+    const scroll=body.scrollTop, viewportHeight=body.clientHeight;
+    const groupRows=table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row');
+    if(groupRows.length){
+      const origin=body.getBoundingClientRect().top+body.clientTop;
+      const viewportWidth=body.clientWidth+'px';
+      groups=Array.from(groupRows,row=>{
+        const cell=row.firstElementChild,rect=row.getBoundingClientRect();
+        return {row,cell,top:rect.top-origin+scroll,height:rect.height};
+      });
+      districts=groups.filter(entry=>entry.row.classList.contains('cl-plan-row'));
+      for(const entry of districts){
+        const bar=entry.cell.querySelector('.cl-district-bar');
+        if(bar&&bar.style.getPropertyValue('--district-viewport')!==viewportWidth)bar.style.setProperty('--district-viewport',viewportWidth);
+      }
+    }
     configureScrollbar();
-    update();
+    update(scroll,viewportHeight);
   }
   // Measure before the existing scrollbar-gutter painter's animation frame.
   function schedule(){if(!scheduled){scheduled=true;queueMicrotask(measure);}}
