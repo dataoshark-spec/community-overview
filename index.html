@@ -2830,6 +2830,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       row.setAttribute('role','option');row.setAttribute('aria-selected',String(o.selected));row.textContent=o.label;
       if(o.selected)selected=menu.childElementCount;menu.append(row);
     }
+    bindTablePanelSwipe(menu,()=>!!owner&&matchMedia('(max-width:819px)').matches,close);
     menu.addEventListener('mousedown',e=>e.preventDefault());
     // A modal dialog makes controls outside its top layer inert.
     (s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
@@ -3163,9 +3164,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     dialog.querySelector('[data-mini-apply]').onclick=apply;
     dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
     for(const type of ['input','change','click','keydown','touchstart'])dialog.addEventListener(type,e=>e.stopPropagation());
-    if(owner?.id==='fieldTintPanel'){
-      bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,close);
-    }
+    bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,close);
     dialog.showModal();trigger.setAttribute('aria-expanded','true');
     dialog.querySelector('.mini-close').focus({preventScroll:true});
   }
@@ -4854,7 +4853,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02N";
+const APP_VERSION = "2026.12.02O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -8271,6 +8270,7 @@ const discreetDialog = document.getElementById("discreetDialog");
   };
   refresh();
 })();
+for(const panel of [discreetDialog,statusHideDialog])bindTablePanelSwipe(panel,()=>panel.open&&matchMedia('(max-width:819px)').matches,()=>panel.close());
 for(const dialog of [discreetDialog,statusHideDialog])dialog.addEventListener("close", () => {
   if (window._pendingMerge) applyPendingMergeIfAny();
 });
@@ -9364,6 +9364,7 @@ function manageChoice(button,oldName){
   });
   dialog.querySelector(".btn-ghost").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{dialog.remove();if(modalBg.classList.contains("open"))button.focus({preventScroll:true});},{once:true});
+bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
   closeFormChoice();document.body.append(dialog);validate();dialog.showModal();input.focus();input.select();
 }
 function addFormChoice(){
@@ -12940,6 +12941,7 @@ linkDeleteUI.choices.addEventListener("click",e=>{
   const slot=linkSlotById(Number(choice.dataset.deleteSlot));if(!slot||window._saveBlocked)return;
   showLinkDeleteImpact(linkDeleteImpact(slot));
 });
+bindTablePanelSwipe(linkDeleteUI.dialog,()=>linkDeleteUI.dialog.open&&matchMedia('(max-width:819px)').matches,closeLinkDeleteConfirmation);
 linkDeleteUI.cancel.addEventListener("click",closeLinkDeleteConfirmation);
 linkDeleteUI.dialog.addEventListener("cancel",e=>{e.preventDefault();closeLinkDeleteConfirmation();});
 linkDeleteUI.dialog.addEventListener("keydown",e=>{if(e.key==="Escape")e.stopPropagation();});
@@ -13560,7 +13562,7 @@ function bindTablePanelSwipe(panel,isOpen,cancel){
     start=null;
     if(!isOpen())return;
     event.stopPropagation();
-    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.fo-order-grip'))return;
+    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.fo-order-grip,.bar-track,[data-shape],.ix-stage'))return;
     const t=event.touches[0];
     start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp};
   },{passive:true});
@@ -13621,7 +13623,7 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
   }
 
   document.addEventListener("touchstart", function(e){
-    if (e.touches.length !== 1 || customOrderOpen() || discreetDialog.open || statusHideDialog.open || e.target.closest(".discreet-toggle,#statusHideBtn")){ track = false; return; }
+    if (e.touches.length !== 1 || customOrderOpen() || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open") || e.target.closest(".discreet-toggle,#statusHideBtn")){ track = false; return; }
     const t = e.touches[0];
     sx = t.clientX; sy = t.clientY; st = Date.now(); track = true;
     detailWasOpen = detailBg.classList.contains("open");
@@ -13640,7 +13642,7 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
   document.addEventListener("touchend", function(e){
     if (!track){ return; }
     track = false;
-    if (skip) return;
+    if (skip || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open")) return;
     if (e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
@@ -15724,7 +15726,7 @@ function paintPropertyState(state){
     if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}
     else if(event.key==='Enter'&&!event.isComposing&&!event.target.closest('.clcp-inline')&&event.target.matches('input')){event.preventDefault();event.stopImmediatePropagation();commit();}
   },true);
-  bindTablePanelSwipe(backdrop,()=>editor?.kind==='names',close);
+  bindTablePanelSwipe(backdrop,()=>!!editor,close);
   backdrop.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function renameFeatures(features,from,to){
     if(!from||!to||from===to||!features.links)return;
@@ -16082,7 +16084,7 @@ function paintPropertyState(state){
   document.addEventListener('focusin',event=>{if(cafPickerState&&!cafPickerState.wrap.contains(event.target))cafClosePicker();});
   window.addEventListener('resize',cafPositionPicker,{passive:true});
 
-  bindTablePanelSwipe(backdrop,()=>overlay?.kind==='defaults',close);
+  bindTablePanelSwipe(backdrop,()=>!!overlay,()=>{if(cafPickerState)cafClosePicker();else close();});
   button.addEventListener('click',()=>openDefaults());
   backdrop.addEventListener('click',event=>{
     const target=event.target.closest('button');if(!target||!overlay)return;
@@ -17458,7 +17460,7 @@ function paintPropertyState(state){
   const weights=[[300,'細'],[500,'中'],[900,'粗']];
   const legacyWeights={400:300,600:500,700:900};
   const sizes=Array.from({length:15},(_,i)=>i+10);
-  let current=null,picker=null,picking=null;
+  let current=null,picker=null,picking=null,colorAtOpen;
   const clean=value=>{
     const result={};
     for(const part of parts){
@@ -17602,6 +17604,12 @@ function paintPropertyState(state){
       saved.set(field,next);paint();close();toast('已儲存欄位文字設定');
     }catch{error.textContent='尚未儲存，請確認瀏覽器可儲存設定後再試。';}
   }
+  bindTablePanelSwipe(panel,()=>!!current&&!desktop.matches,()=>{
+    if(!picker){close();return;}
+    const part=picking;
+    current.draft[part].color=colorAtOpen;
+    closePicker();syncHex(part);preview();
+  });
   panel.addEventListener('change',e=>{if(!current||!e.target.matches('.ct-line select'))return;
     const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value);current.draft[part].size=size===parseFloat(current.base[part].size)?undefined:size;preview();});
   panel.addEventListener('click',e=>{
@@ -17619,7 +17627,7 @@ function paintPropertyState(state){
       const part=b.closest('fieldset').dataset.part,again=part===picking;
       if(picker&&!picker.validate())return;
       closePicker();if(again)return;
-      picking=part;b.setAttribute('aria-expanded','true');
+      picking=part;colorAtOpen=current.draft[part].color;b.setAttribute('aria-expanded','true');
       picker=CommunityLinkColorPicker.mount(panel.querySelector('.ct-palette'),{textLabel:labels[part]+'字色',color:current.draft[part].color,onPreview(color){current.draft[part].color=color||undefined;syncHex(part);preview();}});
     }
   });
@@ -17937,6 +17945,7 @@ const colorDialog=document.createElement('dialog');
 colorDialog.id='mark-color-dialog';
 colorDialog.setAttribute('aria-labelledby','mark-color-title');
 colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="default">日常預設</button><button type="button" data-mode="custom">獨立自訂</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
+bindTablePanelSwipe(colorDialog,()=>colorDialog.open&&matchMedia('(max-width:819px)').matches,()=>colorDialog.close('cancel'));
 document.body.append(colorDialog);
 const modesUI=[...colorDialog.querySelectorAll('[data-mode]')], host=colorDialog.querySelector('.mark-palette'),apply=colorDialog.querySelector('[data-apply]');
 
@@ -18260,6 +18269,7 @@ gutter.addEventListener('click',e=>{
   dialog.close();
  }
  apply.onclick=()=>{try{save()}catch(e){error.textContent=e.message;error.hidden=false}};
+bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
  const footer=dialog.querySelector('footer');
  let tap=null;
@@ -18521,6 +18531,7 @@ const exportBtn=document.createElement('button');
 exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy-image]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
 dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label>圖片標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄位字色</option><option value="black">全部黑字色</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常</option><option value="compact">緊湊</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
+bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
