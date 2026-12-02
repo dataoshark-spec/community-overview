@@ -1188,6 +1188,7 @@ async function openCommunityTarget(value){
   .view-btn:active{transform:scale(.94);}
   /* 正常/編輯切換:一顆鉛筆鈕,編輯中反白 */
   .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;}
+  #app.table-mode #modeBtn{transition:transform .1s;}
   .mode-btn svg{width:18px;height:18px;}
   .mode-btn.on{background:var(--ink);border-color:var(--ink);color:#fff;}
   [data-theme="dark"] .mode-btn.on{background:var(--accent);border-color:var(--accent);color:var(--paper);}
@@ -1284,12 +1285,13 @@ async function openCommunityTarget(value){
   .ptable tbody td{padding:0;border-bottom:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
     white-space:nowrap;vertical-align:middle;}
   .ptable tbody td:last-child{border-right:none;}
-  .ptable:not(.ro) tbody tr[data-id] td:nth-last-child(2){border-right:none;}   /* 最後一個可見欄與刪除操作區相接。 */
+  .ptable tbody tr[data-id] td:nth-last-child(2){border-right:none;}   /* 最後一個可見欄與刪除操作區相接。 */
+  .ptable.ro td.tdel{display:none;}
   .ptable td.tdel{border-left:none;}   /* 刪除欄去左框(仿客戶總覽)*/
   .ptable:not(.ro) thead th:nth-last-child(2){border-right:none;}   /* 編輯模式的最後資料欄與刪除欄相接。 */
   .tcell{padding:4px 6px 5px;height:31px;line-height:22px;outline:none;cursor:text;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .ptable:not(.ro) .tcell[data-field]{transition:background .04s ease;}
+  @media (hover:hover){.ptable:not(.ro) .tcell[data-field]:hover{transition:background .04s ease;}}
   .ptable:not(.ro) .tcell[data-field]:focus{transition:none;}
   .tcell[data-field="due"]{font-size:.66rem;}
   .tcell[data-field="addr"],.tcell[data-field="layout"],.tcell[data-field="floor"],.tcell[data-field="agent"],.tcell[data-field="store"],.tcell[data-field="tel"]{font-size:.72rem;}
@@ -1381,7 +1383,7 @@ async function openCommunityTarget(value){
   .needexp-wrap .nseg-btns{flex-wrap:wrap;max-width:100%;}
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
-  .exp-focus-on .tbody-wrap table:has(tr.exp-open) > tbody > tr[data-id]:not(.exp-open) > td{opacity:.32;transition:opacity .2s;}
+  .exp-focus-on .tbody-wrap table.note-open > tbody > tr[data-id]:not(.exp-open) > td{opacity:.32;transition:opacity .2s;}
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
   :is(.discreet-toggle,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
   :is(#discreetDialog,#statusHideDialog){position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
@@ -1611,7 +1613,7 @@ async function openCommunityTarget(value){
   .tdi{width:15px;height:15px;flex:none;}
 
   /* ===== table: 正常(唯讀)模式外觀 ===== */
-  .ptable.ro .tcell{cursor:pointer;}
+  @media (hover:hover){.ptable.ro .tcell{cursor:pointer;}}
   .ptable.ro .tchip.on{cursor:pointer;}
   .ptable.ro .tchip:not(.on){opacity:.45;cursor:default;}
   .ptable.ro .tchip:not(.on):hover::after{content:none;}
@@ -1879,7 +1881,7 @@ async function openCommunityTarget(value){
 .ptable td[data-field-tint] > .tcell:hover,
 .ptable td[data-field-tint] > .tcell:focus { background:transparent; color:var(--field-tint-ink); }
 .ptable td[data-field-tint] .cv { color:inherit; }
-.ptable:not(.ro) .tcell[data-option-picker] { cursor:pointer; }
+@media (hover:hover){.ptable:not(.ro) .tcell[data-option-field] { cursor:pointer; }}
 #fieldOptionMenu,#fieldTintPanel { position:fixed; display:none; z-index:12500; width:272px; max-width:calc(100vw - 20px); max-height:calc(100dvh - 20px); overflow:auto; box-sizing:border-box; padding:8px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 32px #0002; font-family:inherit; font-size:14px; }
 #fieldOptionMenu.show,#fieldTintPanel.show {display:block;}
 #fieldTintPanel {z-index:12510;width:296px;padding:14px;}
@@ -3102,8 +3104,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 @media(max-width:819px){
   #fieldOptionMenu .fo-line{min-height:48px;}
   #modalBg .choice-option-row .choice-rename{min-height:44px;}
-  body:has(#fieldOptionMenu.show) .fo-mobile-backdrop{display:block;position:fixed;inset:0;z-index:12499;background:rgba(22,35,44,.44);touch-action:none;}
-  body:has(#fieldTintPanel.show) #fieldOptionMenu{visibility:hidden;}
+  .fo-mobile-backdrop:has(+ #fieldOptionMenu.show){display:block;position:fixed;inset:0;z-index:12499;background:rgba(22,35,44,.44);touch-action:none;}
+  #fieldOptionMenu:has(+ #fieldTintPanel.show){visibility:hidden;}
   #fieldOptionMenu.show,#fieldTintPanel.show{
     width:min(400px,calc(100vw - 24px));min-width:0;box-sizing:border-box;
     transform:translate(-50%,-50%);padding:0 12px 12px;border-radius:16px;
@@ -4857,7 +4859,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.02S";
+const APP_VERSION = "2026.12.02T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
@@ -6863,9 +6865,7 @@ const TABLE_NUMBERS = new Set(["price","totalArea","mainPlus","mainArea","ancill
 const tableDeleteCell=`<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`;
 function trowHTML(d){
   const tTab = editMode ? ' tabindex="0"' : "";
-  const delCell = editMode
-    ? tableDeleteCell
-    : "";
+
   const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
     + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
   const cells = tableFields().map(field => {
@@ -6875,19 +6875,23 @@ function trowHTML(d){
       return `<td class="tneedcell"><div class="tcell tneed" data-need="1"${tTab} title="${esc(needSummaryText(d))}">${marker}</div></td>`;
     }
     const value = PropertyCore.areaValue(d,field);
-    const content = field === "name" && !editMode ? nameSegmentsHTML(value) : areaTableHTML(field,value);
+    const content = field === "name" ? nameSegmentsHTML(value) : areaTableHTML(field,value);
     const cls = field === "name" ? " tname" : TABLE_NUMBERS.has(field) ? " tnum" : "";
     const cell = `<div class="tcell${cls}" contenteditable="false"${tTab} data-field="${field}" title="${esc(value)}">${content}</div>`;
     return `<td>${cell}</td>`;
   }).join("");
-  return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${delCell}</tr>`;
+  return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${tableDeleteCell}</tr>`;
 }
 function updateTableEditing(body,list){
   const head=tableWrap.querySelector(".thead-wrap .ptable"),table=body.querySelector(".ptable");
   if(!head||!table||!list.length)return false;
   const rows=table.querySelectorAll("tbody tr[data-id]");
   if(rows.length!==list.length||list.some((item,i)=>item.id!==rows[i].dataset.id))return false;
-  const mw=colSumMinWidth()+"px";
+  const previousWidth=parseFloat(head.style.minWidth);
+  const previousEdit=!head.classList.contains("ro");
+  const mw=Number.isFinite(previousWidth)
+    ? (previousWidth+(Number(editMode)-Number(previousEdit))*DEL_W)+"px"
+    : colSumMinWidth()+"px";
   for(const element of [head,table]){
     element.classList.toggle("ro",!editMode);
     element.style.minWidth=mw;
@@ -6896,20 +6900,18 @@ function updateTableEditing(body,list){
     if(editMode&&!del)cols.insertAdjacentHTML('beforeend',`<col data-field="_del" style="width:${DEL_W}px">`);
     else if(!editMode)del?.remove();
   }
-  head.tHead.rows[0].innerHTML=tHeadHTML();
-  for(let i=0;i<rows.length;i++){
-    const row=rows[i],item=list[i];
-    for(const cell of row.querySelectorAll(".tcell")){
-      if(editMode)cell.tabIndex=0;
-      else cell.removeAttribute("tabindex");
-    }
-    const name=row.querySelector('.tcell[data-field="name"]');
-    if(name)name.innerHTML=editMode?esc(item.name||""):nameSegmentsHTML(item.name);
-    const link=row.querySelector(".single-property-link-inner");
-    if(link)link.innerHTML=tchip(item,COMMUNITY_PROPERTY_LINK_SLOT,editMode);
-    const del=row.querySelector(".tdel");
-    if(editMode&&!del)row.insertAdjacentHTML("beforeend",tableDeleteCell);
-    else if(!editMode)del?.remove();
+  const headerRow=head.tHead.rows[0];
+  if(editMode)headerRow.append(document.createElement("th"));
+  else headerRow.querySelector("th:last-child:not([data-col])")?.remove();
+  for(const cell of table.querySelectorAll(".tcell")){
+    if(editMode)cell.tabIndex=0;
+    else cell.removeAttribute("tabindex");
+  }
+  for(const link of table.querySelectorAll(".single-property-link-inner > .tchip")){
+    const hasLink=link.classList.contains("on");
+    link.classList.toggle("single-link-empty",editMode&&!hasLink);
+    if(editMode||hasLink){link.setAttribute("role",editMode?"button":"link");link.tabIndex=0;}
+    else{link.removeAttribute("role");link.removeAttribute("tabindex");}
   }
   return true;
 }
@@ -7307,7 +7309,7 @@ function tCellEdit(cell, x, y, opts){
   const active = document.activeElement;
   if (active && active !== cell && tCellIsEditing(active)) tCellExitEdit(active, {flash: false, defer: true});
   if(PropertyCore.areaTrio.includes(cell.dataset.field))cell._areaTarget=PropertyCore.dependentArea(tFindItem(cell),cell.dataset.field);
-  if(cell.querySelector(".area-extra"))cell.textContent=cell.textContent;
+  if(cell.querySelector(".area-extra,.cv"))cell.textContent=cell.textContent;
   cell.setAttribute("contenteditable", "true");
   cell.focus({ preventScroll: true });
   if (x != null && y != null){
@@ -7687,7 +7689,7 @@ tableWrap.addEventListener("click", e=>{
   }
   // 刪除列
   const delBtn = e.target.closest("[data-act='del']");
-  if (delBtn){
+  if (delBtn&&editMode){
     const it = tFindItem(delBtn); if (!it) return;
     const tr = delBtn.closest("tr");
     askConfirm(`刪除「${tableFields().includes("name") && it.name || "這筆"}」？`, "刪除後可用「還原」找回最近刪除的物件。", ()=>{
@@ -8362,16 +8364,17 @@ function releaseReturnTable(){
   document.getElementById("app").classList.remove("returning-to-cover");
   syncTableMode();
 }
-function tableContentKey(list,emptyText,mode=editMode){
+function tableContentKey(list,emptyText,mode=editMode,viewport=[innerWidth,innerHeight]){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
   return JSON.stringify([list,emptyText,cats,PropertyCore.local().currentSettings,filters,currentCat,unassignedOnly,
-    activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,searchEl.value,innerWidth,innerHeight,
+    activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,searchEl.value,...viewport,
     mode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
 function applyFilter(resumeTable=null){
   closeTableMoreLinks();
   // 先提交連結，再算結果；避免分類/搜尋切換用到提交前的篩選清單。
   if (lpTableTarget || (lpNeed && tableWrap.contains(lpNeed.ed))) commitLink(false);
+  const currentViewport=[innerWidth,innerHeight];
   syncToggleUI();
   updateListSearchHelp();
   refreshVisibleSort();
@@ -8410,7 +8413,7 @@ function applyFilter(resumeTable=null){
     cardsEl.style.display = "none"; tableWrap.style.display = "";
     const reusable=!openNeedId&&!tselMode&&!tableWrap.classList.contains("bulk-on")&&
       !tableWrap.querySelector('.row-drag-ready,[contenteditable="true"]');
-    const modeKey=reusable?tableContentKey(list,emptyText,false):null;
+    const modeKey=reusable?tableContentKey(list,emptyText,false,currentViewport):null;
     const key=editMode?null:modeKey;
     const body=tableWrap.querySelector(".tbody-wrap");
     const reuse=resumeTable===navigationRender&&key&&key===lastTableKey&&body&&body===lastTableBody;
@@ -10089,7 +10092,7 @@ function toggleTselRow(tr){
   updateSelbar();
 }
 // 瀏覽器可能把列線上的接觸派給附近的按鈕；只接受實際在同一顆按鈕內起落的觸控。
-const tableActionSelector = '.tcell [data-copy], .tcell, .need-link, .need-link-chip, button[data-act="del"]';
+const tableActionSelector = '.ptable.ro .tcell [data-copy], .tcell, .need-link, .need-link-chip, button[data-act="del"]';
 let tableActionTouch = null;
 function tableActionAt(target){
   return target.closest(tselMode ? "tr[data-id]" : tableActionSelector);
@@ -10684,7 +10687,7 @@ function openNeedExp(tr, doFocus){
     const v = needSeg(it, sg);
     ed.innerHTML = v ? (editMode ? needToEditHTML(v) : needToViewHTML(v)) : (editMode ? "<div><br></div>" : '<div class="tneed-ph">（無內容）</div>');
     });
-  tr.after(exp); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
+  tr.after(exp); tr.closest("table").classList.add("note-open"); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
   if (editMode){
     exp.querySelectorAll(".nseg-ed").forEach(ed=>rememberTableNeedEditor(ed,needSeg(it,+ed.dataset.seg)));
     exp.querySelectorAll(".nseg-t[contenteditable=true]").forEach(el => tableNeedTitles.set(el, el.textContent));
@@ -11272,7 +11275,7 @@ function closeNeedExp(){
   commitAllSegs(ex);
   ex.remove();
   const it=items.find(x=>x.id===ex.dataset.for);if(it)refreshNeedSummary(it,true);
-  if (tr) tr.classList.remove("exp-open", "exp-editing");
+  if (tr){tr.classList.remove("exp-open", "exp-editing");tr.closest("table").classList.remove("note-open");}
   openNeedId = null;
   if (window.refreshLed) window.refreshLed();
 }
@@ -11282,7 +11285,7 @@ function toggleNeedExp(tr){
   const nx = tr.nextElementSibling;
   if (nx && nx.classList.contains("needexp") && nx.dataset.for === id){
     commitAllSegs(nx);
-    nx.remove(); tr.classList.remove("exp-open", "exp-editing"); openNeedId = null;
+    nx.remove(); tr.closest("table").classList.remove("note-open"); tr.classList.remove("exp-open", "exp-editing"); openNeedId = null;
     const it=items.find(x=>x.id===id);if(it)refreshNeedSummary(it,true);
     if (window.refreshLed) window.refreshLed();
     return;
@@ -14771,22 +14774,24 @@ function paintPropertyState(state){
     }
   }
   function pickerMode(cell,field,item,position){
-    if(editMode){cell.dataset.optionPicker='1';cell.setAttribute('aria-haspopup','dialog');cell.setAttribute('aria-label',`${labels[field]}：${valueOf(item,field)||'空白'}，第 ${position} 筆`);}
-    else{cell.removeAttribute('data-option-picker');cell.removeAttribute('aria-haspopup');cell.removeAttribute('aria-label');}
+    cell.dataset.optionField='1';
+    cell.setAttribute('aria-label',`${labels[field]}：${valueOf(item,field)||'空白'}，第 ${position} 筆`);
+    if(editMode)cell.setAttribute('aria-haspopup','dialog');
+    else cell.removeAttribute('aria-haspopup');
   }
   function paint(modeOnly=false){
     paintDistrictTabs();
+    if(modeOnly===true){
+      for(const cell of tableWrap.querySelectorAll('[data-option-field]')){
+        if(editMode)cell.setAttribute('aria-haspopup','dialog');
+        else cell.removeAttribute('aria-haspopup');
+      }
+      return;
+    }
     const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
     tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
       const record=byId.get(row.dataset.id);if(!record)return;
       const {item,position}=record;
-      if(modeOnly===true){
-        for(const cell of row.querySelectorAll('.tcell[data-field]')){
-          const field=cell.dataset.field;
-          if(fields.includes(field))pickerMode(cell,field,item,position);
-        }
-        return;
-      }
       const status=tintFor('status',valueOf(item,'status'));
       const rowColor=status.tintScope==='row'&&status.alpha>0?appearance(status)?.bg:null;
       row.toggleAttribute('data-status-row-tint',Boolean(rowColor));
@@ -15610,7 +15615,30 @@ function paintPropertyState(state){
     syncTableChrome();
   }
   const previousRender=renderTable;
-  renderTable=function(...args){const before=tableWrap.querySelector('.tbody-wrap'),top=before?.scrollTop||0;previousRender(...args);drawGroups();const after=tableWrap.querySelector('.tbody-wrap');if(after)after.scrollTop=top;};
+  renderTable=function(...args){
+    const before=tableWrap.querySelector('.tbody-wrap');
+    const fast=args[2]&&before===args[2];
+    const previousTop=fast?null:before?.scrollTop||0;
+    previousRender(...args);
+    const after=tableWrap.querySelector('.tbody-wrap');
+    if(fast&&after===before){
+      // The records, sorting, group names and row heights were already checked.
+      // Keep the pinned rows attached while replacing only their group controls.
+      const columns=tableColumnCount();
+      for(const row of after.querySelectorAll('.cl-plan-row,.cl-community-row')){
+        const cell=row.cells[0];
+        cell.colSpan=columns;
+        if(row.classList.contains('cl-plan-row'))cell.replaceChildren(districtControl(row.dataset.district));
+        else if(row.dataset.community){
+          const name=row.dataset.community;
+          cell.replaceChildren(buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance));
+        }
+      }
+    }else{
+      drawGroups();
+      if(after&&previousTop!==null)after.scrollTop=previousTop;
+    }
+  };
   const previousFilter=applyFilter;
   applyFilter=function(...args){const result=previousFilter(...args);namesButton.hidden=true;return result;};
   tDataRowSibling=function(row,direction){let next=direction>0?row.nextElementSibling:row.previousElementSibling;while(next&&!next.dataset.id)next=direction>0?next.nextElementSibling:next.previousElementSibling;return next||null;};
