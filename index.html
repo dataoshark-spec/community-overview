@@ -3098,15 +3098,15 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 .manager-kinds {display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2);}
 .manager-kinds button {flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--ink-soft);font:inherit;font-weight:600;cursor:pointer;}
 .manager-kinds [aria-pressed=true] {color:var(--ink);background:var(--card);box-shadow:0 1px 4px #18293520;}
-#catList {display:flex;flex-direction:column;gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
-.manager-row {position:relative;flex:none;background:var(--card);border:1px solid var(--line);border-radius:11px;}
-.manager-summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:6px 10px;min-height:44px;}
-.manager-summary strong {font-size:.96rem;color:var(--ink);overflow-wrap:anywhere;}
+#catList {display:grid;grid-template-columns:max-content minmax(0,max-content) minmax(max-content,1fr);align-content:start;--manager-column-gap:7px;gap:7px var(--manager-column-gap);min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+.manager-row {display:grid;grid-column:1/-1;grid-template-columns:subgrid;position:relative;background:var(--card);border:1px solid var(--line);border-radius:11px;}
+.manager-summary {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:44px;}
+.manager-empty{grid-column:1/-1;}
 .manager-count {color:var(--ink-soft);font-size:.8rem;font-variant-numeric:tabular-nums;}
 .manager-summary button:where(:not(.manager-color,.cat-ink)) {font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink-soft);border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 10px;}
 .manager-empty,#managerError {margin:0;color:var(--ink-soft);font-size:.88rem;}
 #managerError {color:var(--danger);}
-@media(max-width:420px){#catBg {padding:12px;}#catBg .modal {max-height:calc(100dvh - 24px);}#catBg .modal-body {padding:12px;} .manager-summary {gap:6px;}}
+@media(max-width:420px){#catBg {padding:12px;}#catBg .modal {max-height:calc(100dvh - 24px);}#catBg .modal-body {padding:12px;}}
 @media(prefers-reduced-motion:reduce){#catList.is-dragging .manager-row {transition:none;}}
 
 #catBg .modal{display:flex;flex-direction:column;}
@@ -3155,12 +3155,12 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 .manager-guide{flex:1;min-width:0;font-size:12px;color:var(--ink-soft);line-height:1.5;}
 .manager-guide strong{margin-right:3px;}
 #catBg button{touch-action:manipulation;}
-#catBg .manager-summary{grid-template-columns:22px minmax(0,1fr) 4em 62px auto auto;padding:5px 8px;gap:7px;}
+#catBg .manager-summary{padding:5px 8px;}
+.manager-actions{display:grid;justify-content:end;align-items:center;grid-template-columns:4em 62px auto auto;column-gap:var(--manager-column-gap);}
 .manager-row{background:var(--surface-1);}
-.manager-summary strong{min-width:0;}
 .manager-summary button{white-space:nowrap;}
 #catBg .manager-grip{touch-action:none;cursor:grab;border:0;background:transparent;width:22px;padding:0;align-self:stretch;font-size:18px;}
-#catBg .manager-color{justify-self:start;max-width:min(100%,96px);min-width:0;transition:none;}
+#catBg .manager-color{justify-self:stretch;justify-content:center;min-width:0;transition:none;}
 #catBg .manager-color span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .manager-count{text-align:right;white-space:nowrap;}
   .cat-ink.cselect-btn{flex:0 0 62px;height:34px;padding:0 7px;gap:4px;border-radius:8px;font-size:.78rem;color:var(--ink-soft);}
@@ -3182,7 +3182,9 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
   #catBg .modal-body{padding:16px 9px 9px;}
   #catManagerTitle{font-size:1rem;}
   #catBg .manager-kinds button{padding:0 6px;min-height:38px;}
-  #catBg .manager-summary{grid-template-columns:16px minmax(0,1fr) var(--manager-count-width) 52px auto 30px;gap:4px;padding:5px;}
+  #catList{--manager-column-gap:4px;}
+  #catBg .manager-summary{padding:5px;}
+  .manager-actions{grid-template-columns:var(--manager-count-width) 52px auto 30px;}
   #catBg .manager-summary button:not(.manager-color){padding-inline:4px;}
     #catBg .manager-color{padding-inline:clamp(4px,calc(20vw - 55px),14px);}
   #catBg .manager-grip{width:16px;}
@@ -3191,7 +3193,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 @media(max-width:360px){
   #catBg{padding-inline:8px;}
   #catBg .modal-body{padding-inline:7px;}
-  #catBg .manager-summary{column-gap:2px;padding-inline:3px;}
+  #catList{--manager-column-gap:2px;}
+  #catBg .manager-summary{padding-inline:3px;}
   #catBg .manager-color{padding-inline:3px;}
 }
 .mini-color-control,#fieldTintPanel .mini-color-control,.cl-district-ink-picker .mini-color-control {
@@ -4969,7 +4972,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03T";
+const APP_VERSION = "2026.12.03U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13283,10 +13286,10 @@ function renderCatList(){
     return `<div class="manager-row" data-name="${text}"><div class="manager-summary">
       <button type="button" class="manager-grip" data-drag aria-label="調整 ${text} 的順序" title="拖曳排序，或按 Alt 與方向鍵">⠿</button>
       <button type="button" class="tab active manager-color" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${PropertyCore.local().current.resetAt}" aria-label="${text}欄位底色" aria-haspopup="dialog" value="${esc(color)}" title="${text}"><span>${text}</span></button>
-      <span class="manager-count">${count} 筆</span>
+      <div class="manager-actions"><span class="manager-count">${count} 筆</span>
       <button type="button" class="cselect-btn cat-ink" data-ink="${opt.tabInk||'auto'}" aria-label="「${text}」篩選按鈕字色" aria-haspopup="listbox" aria-controls="catInkMenu" aria-expanded="false"><span class="cselect-txt">${CAT_INK_LABELS[opt.tabInk||'auto']}</span><span class="cselect-chev" aria-hidden="true"></span></button>
       <button type="button" data-manage-edit aria-haspopup="dialog" aria-label="重新命名 ${text}">重新命名</button>
-      <button type="button" class="manager-trash" data-manage-delete aria-haspopup="dialog" aria-label="刪除 ${text}">${ICON_TRASH}</button></div></div>`;
+      <button type="button" class="manager-trash" data-manage-delete aria-haspopup="dialog" aria-label="刪除 ${text}">${ICON_TRASH}</button></div></div></div>`;
   }).join('')||'<p class="manager-empty">尚無'+label+'</p>';
   for(const row of catListEl.querySelectorAll('.manager-row'))CommunityFields.paintFilterButton(row.querySelector('.manager-color'),colors.get(row.dataset.name));
 }
