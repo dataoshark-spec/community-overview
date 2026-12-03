@@ -4915,7 +4915,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03B";
+const APP_VERSION = "2026.12.03C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6626,7 +6626,7 @@ function setViewMode(vm,resume=null){
 }
 
 // ---- table rendering ----
-const T_COLS = ["重劃區","區域","格局","狀態","案名","門牌","樓層","網站","售價","底價","成本","總坪","主附","主建","附屬","車類","車數","車坪","承辦","電話","公司","註"];
+const T_COLS = ["重劃區","區域","格局","狀態","案名","門牌","樓層","網址","售價","底價","成本","總坪","主附","主建","附屬","車類","車數","車坪","承辦","電話","公司","註"];
 // ---- 表格欄寬調整(拖曳 + 雙擊自適應 + 記憶/同步)。表格填滿容器，最後可見欄承接剩餘寬度。 ----
 const T_FIELDS = ["planUnit","area","layout","status","name","addr","floor","links","price","floorPrice","cost","totalArea","mainPlus","mainArea","ancillaryArea","parkingType","parkingCount","parkingArea","agent","tel","store","note"];
 const HIDDEN_STATUS_KEY = "community_table_v3_hidden_status_v1";
