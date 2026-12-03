@@ -2360,6 +2360,25 @@ button.cl-district-bar{cursor:pointer;}
 #fieldTintPanel .fo-type-options button[aria-pressed="true"]{z-index:1;border-color:var(--accent-deep);box-shadow:none;}
 @media(pointer:coarse){#fieldTintPanel .fo-type-options button{min-height:46px;}}
 </style>
+<style id="empty-cell-hover-style">
+@media (hover:hover) and (pointer:fine){
+  #tableWrap .tbody-wrap tr[data-id]:not(.row-drag-ready) > td[data-hover-heading]:hover:has(
+    > .tcell[contenteditable="false"]:is(:empty,[title=""]:has(> br:only-child)),
+    > .tneed .tneed-ph,
+    > .single-property-link-inner .property-link[data-url=""][data-none="false"]
+  ){
+    position:relative;
+    &::before{
+      content:attr(data-hover-heading) / "";
+      position:absolute;inset:0;z-index:1;display:grid;place-items:center;
+      pointer-events:none;user-select:none;overflow:hidden;white-space:nowrap;
+      font:400 11px/1.1 system-ui,sans-serif;
+      color:var(--status-row-ink,var(--ink-soft));opacity:.85;
+    }
+    & .tneed-ph, & .link-text{opacity:0;}
+  }
+}
+</style>
 <style id="single-property-link-style">
 #tableWrap .ptable tbody td.single-property-link{padding:0 5px;vertical-align:middle;}
 #tableWrap .single-property-link-inner{display:flex;align-items:center;justify-content:center;height:calc(var(--object-row-height,32px) - 1px);min-width:0;}
@@ -4896,7 +4915,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03A";
+const APP_VERSION = "2026.12.03B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6668,10 +6687,11 @@ function colGroupHTML(){
 }
 // 彈性欄與刪除欄不放調整把手，其餘欄保留原本操作。
 const FILTERABLE = {totalArea:1,mainPlus:1,mainArea:1,ancillaryArea:1,parkingType:1,parkingCount:1,parkingArea:1,planUnit:1,area:1,layout:1,status:1,floor:1,price:1,agent:1,store:1};
+function tableHeaderLabel(field){return field==="planUnit"?"重劃":communityFieldLabel(field);}
 function tHeadHTML(){
   const fields = tableFields(), flex = tableFlexField(fields);
   return fields.map(f => {
-    const h = f === "planUnit" ? "重劃" : T_COLS[T_FIELDS.indexOf(f)];
+    const h = tableHeaderLabel(f);
     const rz = (f && f !== flex) ? `<span class="col-resize" data-field="${f}"></span>` : "";
     const order=tableRangeOrder();
     const direction=order?.field===f?order.direction:null;
@@ -6856,16 +6876,17 @@ function trowHTML(d){
   const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
     + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
   const cells = tableFields().map(field => {
-    if(field==="links")return `<td class="tlinks single-property-link"><div class="single-property-link-inner">${tchip(d,COMMUNITY_PROPERTY_LINK_SLOT,editMode)}</div></td>`;
+    const heading = esc(tableHeaderLabel(field));
+    if(field==="links")return `<td data-hover-heading="${heading}" class="tlinks single-property-link"><div class="single-property-link-inner">${tchip(d,COMMUNITY_PROPERTY_LINK_SLOT,editMode)}</div></td>`;
     if (field === "note"){
       const marker = needSummaryHTML(d);
-      return `<td class="tneedcell"><div class="tcell tneed" data-need="1"${tTab} title="${esc(needSummaryText(d))}">${marker}</div></td>`;
+      return `<td data-hover-heading="${heading}" class="tneedcell"><div class="tcell tneed" data-need="1"${tTab} title="${esc(needSummaryText(d))}">${marker}</div></td>`;
     }
     const value = PropertyCore.areaValue(d,field);
     const content = field === "name" ? nameSegmentsHTML(value) : areaTableHTML(field,value);
     const cls = field === "name" ? " tname" : TABLE_NUMBERS.has(field) ? " tnum" : "";
     const cell = `<div class="tcell${cls}" contenteditable="false"${tTab} data-field="${field}" title="${esc(value)}">${content}</div>`;
-    return `<td>${cell}</td>`;
+    return `<td data-hover-heading="${heading}">${cell}</td>`;
   }).join("");
   return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${tableDeleteCell}</tr>`;
 }
