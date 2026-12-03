@@ -3124,7 +3124,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #catBg .modal-head,#catBg .modal-foot {flex:none;padding:14px 18px;}
 #catBg .cat-add {margin:0;}
 .manager-heading {display:flex;align-items:center;gap:4px;}
-#managerHelpButton {width:40px;min-height:40px;}
+#managerHelpButton {width:40px;min-height:40px;background:transparent;-webkit-tap-highlight-color:transparent;}
+#catCloseX {margin-inline-start:auto;flex:none;}
 #managerHelp {margin:0;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:.87rem;line-height:1.55;}
 #managerHelp p {margin:0;}
 #managerHelp p+p {margin-top:5px;}
@@ -3596,9 +3597,11 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body">
-        <div id="managerHelp" hidden><p><strong>社區</strong>　拖曳會調整首頁社區清單及「社區名稱」選單的順序。從這裡新增社區時，案名會帶入識別色的淡底。要改色或清除底色，請點「社區名稱」選單中該社區右側的色點。</p>
-          <p><strong>重劃區</strong>　拖曳會調整列表上方的重劃區分頁、筆數列及「重劃區」選單的順序。</p>
-          <p>卡片與表格裡的物件排列，由物件列表的排序功能控制。</p></div>
+        <div id="managerHelp" hidden>
+          <p id="managerHelpCommunity"><strong>這裡拖動的是社區名稱。</strong><br>把社區往上拖，回到首頁會更早看到它。「社區名稱」選單也會跟著排。</p>
+          <p id="managerHelpDistrict" hidden><strong>這裡拖動的是重劃區名稱。</strong><br>例如把「14期」拖到「11期」前面，上方分頁、筆數列和重劃區選單也會先看到「14期」。</p>
+          <p><strong>想改表格裡物件的先後？</strong><br>到「全部物件」選「詳細」。整個重劃區要一起移，按「調整順序」。只移同社區的一筆，按「拖曳模式」。</p>
+        </div>
         <div class="manager-kinds" role="group" aria-label="管理項目"><button type="button" data-kind="name" aria-pressed="true">社區</button><button type="button" data-kind="planUnit" aria-pressed="false">重劃區</button></div>
         <div class="cat-add">
           <input id="catNew" type="text" placeholder="新增社區名稱" aria-label="新增社區名稱" maxlength="80">
@@ -4933,7 +4936,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03F";
+const APP_VERSION = "2026.12.03G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13294,6 +13297,8 @@ function managerValid(name,except){
 }
 function renderCatList(){
   const label=managerLabel(),entries=managerEntries();
+  document.getElementById('managerHelpCommunity').hidden=managerField!=='name';
+  document.getElementById('managerHelpDistrict').hidden=managerField!=='planUnit';
   catBg.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===managerField)));
   document.getElementById('districtTabSettings').hidden=managerField!=='planUnit'||!!managerEditing||!districtTabsVisible();
   catNewEl.placeholder='新增'+label+'名稱';catNewEl.setAttribute('aria-label',catNewEl.placeholder);
@@ -13320,7 +13325,10 @@ function addManagerEntry(){
   }
 }
 catListEl.addEventListener('change',event=>{
-  if(event.target.matches('[data-manage-color]'))event.target.dataset.applied='true';
+  const picker=event.target;
+  if(!picker.matches('[data-manage-color]'))return;
+  picker.dataset.applied='true';
+  picker.closest('.manager-row').querySelector('.manager-color').style.background=picker.value;
 });
 function saveManagerEntry(row){
   const base=managerBase,old=managerEditing,field=managerField,name=row.querySelector('[data-manage-name]').value.trim();
@@ -14825,6 +14833,22 @@ function paintPropertyState(state){
   function valueOf(item,field){return field==='name'?String(item.name||'').split(/[／/]/,1)[0].trim():String(item[field]||'').trim();}
   function suffixOf(name){const text=String(name||''),at=text.search(/[／/]/);return at<0?'':text.slice(at);}
   function setValue(item,field,value){item[field]=field==='name'?value+suffixOf(item.name):value;item.updatedAt=Date.now();}
+  // Older managed communities have an identity color but no saved name-cell appearance.
+  let tintGroupsSource=null;
+  const tintGroups=new Map();
+  function communityTint(entry){
+    if(entry.hex || entry.alpha!=null || !entry.name)return entry;
+    if(tintGroupsSource!==cats){
+      tintGroups.clear();
+      for(const group of communityGroups()){
+        const label=communityLabel(group.key).trim();
+        if(label)tintGroups.set(label,group);
+      }
+      tintGroupsSource=cats;
+    }
+    const color=tintGroups.get(entry.name)?.color;
+    return color?{...entry,hex:color,alpha:35}:entry;
+  }
   function options(field){
     const list=catalogs[field].map(x=>({...x})), seen=new Set(list.map(x=>x.name));
     for(const item of items){const name=valueOf(item,field);if(name&&!seen.has(name)){list.push({name});seen.add(name);}}
@@ -14833,9 +14857,12 @@ function paintPropertyState(state){
         if(name&&!seen.has(name)){list.push({name});seen.add(name);}
       }
     }
-    return list;
+    return field==='name'?list.map(communityTint):list;
   }
-  function option(field,name){return catalogs[field].find(x=>x.name===name)||{name};}
+  function option(field,name){
+    const entry=catalogs[field].find(x=>x.name===name)||{name};
+    return field==='name'?communityTint(entry):entry;
+  }
   function tintFor(field,name){if(!colored.has(field))return null;return draft&&draft.field===field&&draft.name===name?draft:option(field,name);}
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   const luminance=channels=>channels.map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4)).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
