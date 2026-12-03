@@ -2641,18 +2641,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 #app:not(.table-mode) #sortBtn{max-width:100%;gap:4px;padding-inline:8px}
 #app:not(.table-mode) #sortTxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app:not(.table-mode) .ctrl-right{flex:none;gap:5px}
-#districtTabSettings{padding:8px 10px;border-radius:9px;font-size:.8rem;}
-#districtTabSettings[hidden]{display:none;}
-#catBg[inert]{visibility:hidden;}
-#districtTabDialog .cl-dialog{display:flex;flex-direction:column;max-width:430px;overflow:hidden;}
-#districtTabRows{min-height:0;overflow:auto;overscroll-behavior:contain;}
-.district-tab-row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;}
-.district-tab-row{position:relative;min-height:44px;border-top:1px solid var(--line);}
-.district-tab-row input{justify-self:center;width:18px;height:18px;accent-color:var(--accent-deep);}
-.district-tab-row label{overflow-wrap:anywhere;cursor:pointer;}
-#districtTabRows .fo-moving{z-index:1;background:var(--surface-2);border-radius:6px;}
-#districtTabRows .fo-moving .district-tab-grip{cursor:grabbing;}
-@media(prefers-reduced-motion:reduce){#districtTabRows.is-dragging .district-tab-row:not(.fo-moving){transition:none;}}
 .column-drag-label{position:fixed;z-index:12000;pointer-events:none;max-width:160px;padding:6px 12px;border-radius:8px;background:var(--ink);color:var(--card);font-family:inherit;font-size:14px;font-weight:600;line-height:1.4;box-shadow:0 3px 14px #0003;}
 .thead-wrap th.column-before{box-shadow:inset 3px 0 var(--ink);}
 .thead-wrap th.column-after{box-shadow:inset -3px 0 var(--ink);}
@@ -3117,11 +3105,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 .manager-summary button {font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink-soft);border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 10px;}
 .manager-empty,#managerError {margin:0;color:var(--ink-soft);font-size:.88rem;}
 #managerError {color:var(--danger);}
-#districtTabDialog .cl-dialog {width:min(100%,450px);}
-.district-tab-row {grid-template-columns:44px minmax(0,1fr);gap:6px;}
-.district-tab-row {min-height:50px;}
-.district-tab-row label {font-weight:600;}
-@media(max-width:420px){#catBg {padding:12px;}#catBg .modal {max-height:calc(100dvh - 24px);}#catBg .modal-body {padding:12px;} .manager-summary {gap:6px;} .district-tab-row {grid-template-columns:44px minmax(0,1fr);gap:4px;}}
+@media(max-width:420px){#catBg {padding:12px;}#catBg .modal {max-height:calc(100dvh - 24px);}#catBg .modal-body {padding:12px;} .manager-summary {gap:6px;}}
 @media(prefers-reduced-motion:reduce){#catList.is-dragging .manager-row {transition:none;}}
 
 #catBg .modal{display:flex;flex-direction:column;}
@@ -3169,7 +3153,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #catBg #managerError{padding:4px 16px;}
 .manager-guide{flex:1;min-width:0;font-size:12px;color:var(--ink-soft);line-height:1.5;}
 .manager-guide strong{margin-right:3px;}
-#districtTabSettings{font:inherit;color:var(--ink-soft);border:0;background:transparent;padding:3px 0;text-decoration:underline;cursor:pointer;}
 #catBg button{touch-action:manipulation;}
 #catBg .manager-summary{grid-template-columns:auto auto minmax(0,1fr) auto auto auto;padding:5px 8px;gap:7px;}
 .manager-row{background:var(--surface-1);}
@@ -3608,13 +3591,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     </div>
   </div>
   <!-- ===== Manage categories dialog ===== -->
-  <div class="cl-backdrop" id="districtTabDialog">
-    <section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="districtTabTitle">
-      <div class="cl-editor-head"><h2 id="districtTabTitle">預設開啟分頁</h2><button type="button" class="fo-close" data-tabs-cancel aria-label="關閉">×</button></div>
-      <div id="districtTabRows"></div>
-      <div class="cl-editor-footer"><p class="cl-error" role="alert"></p><div class="cl-editor-actions"><button type="button" class="fo-secondary" data-tabs-reset>恢復預設</button><button type="button" class="fo-secondary" data-tabs-cancel>取消</button><button type="button" class="fo-primary" data-tabs-save>儲存</button></div></div>
-    </section>
-  </div>
   <div class="modal-bg center" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
       <div class="modal-head">
@@ -3644,7 +3620,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <div class="modal-foot">
         <div class="manager-guide"><div><strong>排序</strong> 拖曳可調整篩選按鈕的順序</div>
         <div><strong>顏色</strong> 設定表格中類別的底色顏色</div>
-        <button type="button" id="districtTabSettings" aria-haspopup="dialog" aria-controls="districtTabDialog" hidden>預設開啟分頁</button></div>
+        </div>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
     </div>
@@ -4968,7 +4944,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03P";
+const APP_VERSION = "2026.12.03Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5510,7 +5486,7 @@ function loadDistrictTabs(){return PropertyCore.local().current.settings.communi
 const TAB_KIND_KEY='community_table_v3_filter_tab_kind';
 let tabKind='planUnit',communityTab='';
 try{if(localStorage.getItem(TAB_KIND_KEY)==='name')tabKind='name';}catch(e){}
-let districtTabs=loadDistrictTabs(),activeDistrict='',tabSignature=null,tabDraft=null;
+let districtTabs=loadDistrictTabs(),activeDistrict='',tabSignature=null;
 function filterTabsVisible(){return !discreet.on||!discreet.fields.includes(tabKind);}
 const districtOf=row=>String(row.planUnit||'').trim();
 function orderedDistrictTabs(){
@@ -7184,7 +7160,7 @@ function isNeedExpEditing(){
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function(){
-  if(customOrderOpen()||tabDraft)return true;
+  if(customOrderOpen())return true;
   if (bulkCommunityOpen() || document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
@@ -9138,7 +9114,6 @@ function tabTrapTarget(){
   const rename=document.querySelector("#choiceRenameDialog[open],.manager-dialog[open]");if(rename)return rename;
   const colorDialog=document.querySelector("#miniColorDialog[open]");if(colorDialog)return colorDialog;
   const columnText=document.querySelector('#columnTypeDialog.open .cl-dialog');if(columnText)return columnText;
-  if(tabDraft)return document.querySelector("#districtTabDialog .cl-dialog");
   if(customOrderOpen())return document.querySelector("#customOrderBg .modal");
   if (bulkCommunityOpen()) return document.getElementById("bulkCommunityDialog");
   if (statusHideDialog.open) return statusHideDialog;
@@ -9190,7 +9165,7 @@ confirmBg.addEventListener("click", e => { if (e.target === confirmBg && _confir
 /* TAB 切換「正常 / 編輯」模式:只在列表頁(卡片或表格)且沒有任何浮層/對話框時作用;
    其餘情況(封面、設定頁、表單、日曆、選單…)與 Shift+TAB 一律維持原本的欄位切換 */
 function tabModeToggleAllowed(){
-  if(tabDraft||document.activeElement?.closest('#tabs,#districtTabSettings'))return false;
+  if(document.activeElement?.closest('#tabs'))return false;
   if (bulkCommunityOpen() || (!currentCat && (selectMode || tselMode) && document.activeElement?.closest("#selbar"))) return false;
   if (discreetDialog.open || statusHideDialog.open) return false;
   /* search-help:start */ if (!document.getElementById("searchHelpPop").hidden || document.activeElement === document.getElementById("searchHelpBtn")) return false; /* search-help:end */
@@ -12930,48 +12905,6 @@ function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
   window.addEventListener('blur',cancel);
   return ()=>finish(false);
 }
-(()=>{
-  const trigger=document.getElementById('districtTabSettings'),panel=document.getElementById('districtTabDialog');
-  const rows=document.getElementById('districtTabRows'),message=panel.querySelector('.cl-error');
-  function render(){
-    rows.innerHTML=tabDraft.order.map((name,i)=>{
-      const label=esc(name||'全部');
-      return `<div class="district-tab-row"><input type="radio" name="districtTabDefault" id="district-tab-choice-${i}" value="${i}" aria-label="預設開啟${label}" ${tabDraft.initial===name?'checked':''}><label for="district-tab-choice-${i}">${label}</label></div>`;
-    }).join('');
-  }
-  function close(){
-    if(!tabDraft)return;
-    tabDraft=null;panel.classList.remove('open');trigger.setAttribute('aria-expanded','false');catBg.inert=false;trigger.focus({preventScroll:true});
-  }
-  trigger.addEventListener('click',()=>{
-    flushEditing();if(window._saveBlocked||tabDraft||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
-    districtTabs=loadDistrictTabs();
-    const order=orderedDistrictTabs();
-    tabDraft={order,resetAt:window._resetAt||0,initial:order.includes(districtTabs.initial)?districtTabs.initial:'',base:JSON.stringify(districtTabs),entries:JSON.stringify(order),features:CommunityData.snapshot()};
-    message.textContent='';render();catBg.inert=true;panel.classList.add('open');trigger.setAttribute('aria-expanded','true');
-    rows.querySelector(':checked')?.focus({preventScroll:true});
-  });
-  rows.addEventListener('change',event=>{if(tabDraft&&event.target.type==='radio')tabDraft.initial=tabDraft.order[Number(event.target.value)];});
-  panel.addEventListener('click',event=>{
-    if(!tabDraft)return;
-    const button=event.target.closest('button');
-    if(event.target===panel||button?.hasAttribute('data-tabs-cancel')){close();return;}
-    if(!button)return;
-    if(button.hasAttribute('data-tabs-reset')){tabDraft.initial='';render();return;}
-    if(!button.hasAttribute('data-tabs-save'))return;
-    if(JSON.stringify(loadDistrictTabs())!==tabDraft.base||JSON.stringify(orderedDistrictTabs())!==tabDraft.entries){message.textContent='分頁設定已在其他視窗變更，請關閉後重新開啟。';return;}
-    const next={...districtTabs,initial:tabDraft.initial};
-    if(!CommunityData.transaction(features=>{
-      features.districtTabs=next;
-    },[],{resetAt:tabDraft.resetAt,baseFeatures:tabDraft.features})){message.textContent=CommunityData.lastError||'尚未儲存';return;}
-    districtTabs=next;close();renderCatList();applyFilter();toast('已儲存重劃區分頁設定');
-  });
-  window.addEventListener('keydown',event=>{
-    if(tabDraft&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}
-  },true);
-  bindTablePanelSwipe(panel,()=>!!tabDraft,close);
-})();
-
 // ===== 外觀主題 (淺色 / 深色) =====
 function loadTheme(){ if (storageOK){ try { const t = localStorage.getItem("community_table_v3_app_theme_v1"); if (t === "dark") return "dark"; } catch(e){} } return "light"; }
 function saveTheme(){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_theme_v1", theme); } catch(e){} } }
@@ -13311,7 +13244,6 @@ function managerNameError(name,except){
 function renderCatList(){
   const label=managerLabel(),entries=managerEntries();
   catBg.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===managerField)));
-  document.getElementById('districtTabSettings').hidden=managerField!=='planUnit'||!districtTabsVisible();
   catNewEl.placeholder='新增'+label+'名稱';catNewEl.setAttribute('aria-label',catNewEl.placeholder);
   const colors=new Map(CommunityFields.getOptions(managerField).map(opt=>[opt.name,opt]));
   catListEl.innerHTML=entries.map(({name,count})=>{
