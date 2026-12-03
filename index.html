@@ -1866,13 +1866,19 @@ async function openCommunityTarget(value){
   .custom-order-row.dragging{background:var(--surface-2);box-shadow:inset 3px 0 var(--ink-soft);}
   .custom-order-grip{flex:none;width:28px;height:40px;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--ink-soft);font-size:22px;touch-action:none;cursor:grab;user-select:none;}
   .custom-order-grip:active{cursor:grabbing;}
-  .custom-order-position{min-width:14px;text-align:center;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+  .custom-order-position{font:700 .91rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;}
   .custom-order-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
   .custom-order-copy b{font-size:.875rem;line-height:1.4;overflow-wrap:anywhere;}
   .custom-order-row.group .custom-order-copy b{font-size:1rem;display:inline-block;touch-action:none;user-select:none;}
-  #customOrderBack{margin-bottom:6px;}
+  #customOrderBack{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);font:500 20px/1 system-ui;cursor:pointer;}
+  #customOrderTitle{min-width:0;color:var(--ink);}
+  .custom-order-subtitle{font-weight:400;color:var(--ink-soft);white-space:nowrap;}
+  #customOrderBg :is(#customOrderBack,.custom-order-enter,.custom-order-grip):focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
   #customOrderBack[hidden]{display:none;}
-  .custom-order-enter{min-height:40px;flex:none;padding:0 10px;}
+  .custom-order-enter{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;min-height:40px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--accent-deep);font:inherit;font-size:.82rem;line-height:1.4;font-weight:600;cursor:pointer;}
+  .custom-order-enter::after{content:"";width:6px;height:6px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);}
+  @media(hover:hover){#customOrderBack:hover,.custom-order-enter:hover{background:var(--surface-3);color:var(--ink);}}
+  @media(pointer:coarse){.custom-order-enter,#customOrderBack{min-height:44px;min-width:44px;}}
   .custom-order-copy small{font-size:.75rem;line-height:1.4;color:var(--ink-soft);overflow-wrap:anywhere;}
   .custom-order-moves{display:flex;gap:3px;flex:none;}
   .custom-order-moves button{width:30px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;color:var(--ink-soft);background:var(--card);font:inherit;cursor:pointer;}
@@ -1883,7 +1889,7 @@ async function openCommunityTarget(value){
   .custom-order-footer button{min-width:76px;min-height:42px;padding:8px 15px;border-radius:12px;}
   .custom-order-empty{font-size:.9rem;color:var(--ink-soft);padding:20px 0;}
   .custom-order-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
-  @media(max-width:480px){#customOrderBg{padding:10px;}#customOrderBg .modal{max-height:calc(100dvh - 20px);}#customOrderBg .modal-head,.custom-order-footer{padding-left:12px;padding-right:12px;}.custom-order-top,#customOrderPanel{padding-left:12px;padding-right:12px;}.custom-order-row{gap:5px;}.custom-order-position{display:none;}.custom-order-copy b{font-size:.8rem;}}
+  @media(max-width:480px){#customOrderBg{padding:10px;}#customOrderBg .modal{max-height:calc(100dvh - 20px);}#customOrderBg .modal-head,.custom-order-footer{padding-left:12px;padding-right:12px;}.custom-order-top,#customOrderPanel{padding-left:12px;padding-right:12px;}.custom-order-row{gap:5px;}.custom-order-copy b{font-size:.8rem;}}
   @media(pointer:coarse){.custom-order-grip,.custom-order-moves button{width:44px;height:44px;}#customOrderBtn,.custom-order-types button{min-height:44px;}}
 
 /* Only the three requested table cells receive a fill. Original grid geometry stays intact. */
@@ -2335,12 +2341,14 @@ button.cl-district-bar{cursor:pointer;}
 /* Clear drag source and destination, scoped to the existing ordering dialog. */
 #customOrderBg.community-order-drag .custom-order-row{position:relative;cursor:grab;}
 #customOrderBg.community-order-drag .custom-order-row:hover{background:var(--surface-2);}
-#customOrderBg.community-order-drag .custom-order-grip{width:40px;min-width:40px;height:44px;min-height:44px;border-radius:9px;background:var(--surface-2);}
+#customOrderBg.community-order-drag .custom-order-grip{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:52px;height:40px;padding:0 7px;border:1px solid var(--accent-tint-bd);border-radius:8px;background:var(--accent-tint);color:var(--accent-deep);}
+#customOrderBg .custom-order-grip::before{content:"";flex:none;width:7px;height:12px;background:radial-gradient(circle,currentColor 1px,transparent 1.25px) 0 0/3.5px 4px;opacity:.65;}
+#customOrderBg .custom-order-row{column-gap:10px;}
 #customOrderBg.community-order-drag .custom-order-moves button{cursor:pointer;}
 #customOrderBg.community-order-dragging,#customOrderBg.community-order-dragging *{cursor:grabbing!important;user-select:none!important;}
 #customOrderBg.community-order-dragging .custom-order-row:not(.community-order-moving){transition:transform .14s ease;}
 #customOrderBg .custom-order-row.community-order-moving{z-index:2;background:var(--surface-2);border-radius:8px;}
-@media(pointer:coarse){#customOrderBg.community-order-drag .custom-order-row{cursor:default;}#customOrderBg.community-order-drag .custom-order-grip{width:44px;min-width:44px;}}
+@media(pointer:coarse){#customOrderBg.community-order-drag .custom-order-row{cursor:default;}#customOrderBg.community-order-drag .custom-order-grip{min-height:44px;}}
 @media(prefers-reduced-motion:reduce){#customOrderBg.community-order-dragging .custom-order-row:not(.community-order-moving){transition:none;}}
 
 #customOrderBtn>span[aria-hidden="true"]{display:none;}
@@ -3688,9 +3696,9 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 <div class="modal-bg" id="customOrderBg">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="customOrderTitle" aria-describedby="customOrderScope customOrderHelp">
-    <div class="modal-head"><h2 id="customOrderTitle">調整自訂順序</h2><button type="button" class="x" data-custom-cancel aria-label="關閉並取消調整">✕</button></div>
+    <div class="modal-head"><button type="button" id="customOrderBack" aria-label="返回重劃區" title="返回重劃區" hidden><span aria-hidden="true">←</span></button><h2 id="customOrderTitle">調整自訂順序</h2><button type="button" class="x" data-custom-cancel aria-label="關閉並取消調整">✕</button></div>
     <div class="custom-order-top">
-      <button type="button" class="tab" id="customOrderBack" hidden>‹ 返回重劃區</button><div id="customOrderScope"></div>
+      <div id="customOrderScope"></div>
       <div class="custom-order-types" role="tablist" aria-label="排序對象">
         <button type="button" id="customTypeProperty" data-custom-kind="property" role="tab" aria-controls="customOrderPanel" aria-selected="true">物件</button>
         <button type="button" id="customTypePlan" data-custom-kind="planUnit" role="tab" aria-controls="customOrderPanel" aria-selected="false">重劃區</button>
@@ -4896,7 +4904,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03J";
+const APP_VERSION = "2026.12.03K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8815,7 +8823,7 @@ function renderCustomOrder(focusKey,step){
   const top=customOrderUI.panel.scrollTop;
   customOrderUI.list.innerHTML=order.length?order.map((key,index)=>{
     const info=customRowText(key);
-    return `<li class="custom-order-row${d.kind!=="property"?" group":""}" data-order-key="${esc(key)}"><button type="button" class="custom-order-grip" data-order-grip aria-label="拖曳 ${esc(info.name)} 調整順序">⠿</button><span class="custom-order-position">${index+1}</span><span class="custom-order-copy"><b>${esc(info.name)}</b><small>${esc(info.detail)}</small></span>${d.profileMode==='group_plan_unit'?(d.kind==='planUnit'&&d.fields.has('name')?`<button type="button" class="tab custom-order-enter" data-enter-district aria-label="調整${esc(info.name)}的社區排列">社區 ›</button>`:''):`<span class="custom-order-moves"><button type="button" data-order-step="-1" aria-label="上移 ${esc(info.name)}" ${index===0?"disabled":""}>↑</button><button type="button" data-order-step="1" aria-label="下移 ${esc(info.name)}" ${index===order.length-1?"disabled":""}>↓</button></span>`}</li>`;
+    return `<li class="custom-order-row${d.kind!=="property"?" group":""}" data-order-key="${esc(key)}"><button type="button" class="custom-order-grip" data-order-grip aria-label="拖曳 ${esc(info.name)} 調整順序"><span class="custom-order-position">${String(index+1).padStart(2,"0")}</span></button><span class="custom-order-copy"><b>${esc(info.name)}</b><small>${esc(info.detail)}</small></span>${d.profileMode==='group_plan_unit'?(d.kind==='planUnit'&&d.fields.has('name')?`<button type="button" class="custom-order-enter" data-enter-district aria-label="調整${esc(info.name)}的社區排列">社區清單</button>`:''):`<span class="custom-order-moves"><button type="button" data-order-step="-1" aria-label="上移 ${esc(info.name)}" ${index===0?"disabled":""}>↑</button><button type="button" data-order-step="1" aria-label="下移 ${esc(info.name)}" ${index===order.length-1?"disabled":""}>↓</button></span>`}</li>`;
   }).join(""):'<li class="custom-order-empty">目前清單沒有可排序的物件。</li>';
   customOrderUI.panel.scrollTop=top;
   if(focusKey!==undefined){
@@ -8922,7 +8930,7 @@ function positionCustomDrag(){
   if(customDrag.row.nextElementSibling!==next)customOrderUI.list.insertBefore(customDrag.row,next||null);
   const order=[...customOrderUI.list.children].map(row=>row.dataset.orderKey);
   customOrderDraft.orders[customOrderDraft.kind]=replaceCustomOrderSlots(customOrderDraft.orders[customOrderDraft.kind],order);
-  [...customOrderUI.list.children].forEach((row,index)=>{row.querySelector(".custom-order-position").textContent=index+1;row.querySelector('[data-order-step="-1"]').disabled=index===0;row.querySelector('[data-order-step="1"]').disabled=index===order.length-1;});
+  [...customOrderUI.list.children].forEach((row,index)=>{row.querySelector(".custom-order-position").textContent=String(index+1).padStart(2,"0");row.querySelector('[data-order-step="-1"]').disabled=index===0;row.querySelector('[data-order-step="1"]').disabled=index===order.length-1;});
 }
 function scrollCustomDrag(){
   if(!customDrag)return;
@@ -16510,9 +16518,13 @@ function paintPropertyState(state){
     originalRender(...args);
     if(!draft.profileMode)return;
     const inside=draft.activeDistrict!==null;
-    const title=inside?(draft.activeDistrict||'未填重劃區')+'的社區排列':'調整'+labels[draft.profileMode];
-    document.getElementById('customOrderTitle').textContent=title;
-    document.getElementById('customOrderHelp').textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區」可調整區內排列。';
+    const title=document.getElementById('customOrderTitle');
+    title.textContent=inside?(draft.activeDistrict||'未填重劃區'):'調整'+labels[draft.profileMode];
+    if(inside){
+      const subtitle=document.createElement('span');subtitle.className='custom-order-subtitle';
+      subtitle.textContent='社區排列';title.append(' ',subtitle);
+    }
+    document.getElementById('customOrderHelp').textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
     document.getElementById('customOrderScope').textContent=inside?draft.orders.community.length+' 個社區':'目前清單 '+draft.visible.property.size+' 筆';
     document.getElementById('customOrderBack').hidden=!inside;
     document.getElementById('customOrderApplyNote').textContent='';
@@ -16772,7 +16784,7 @@ function paintPropertyState(state){
     drag.rows.forEach((row,i)=>{
       const shift=drag.from<i&&i<=target?-1:target<=i&&i<drag.from?1:0;
       if(row!==drag.row)row.style.transform=shift?'translateY('+(shift*drag.height)+'px)':'';
-      row.querySelector('.custom-order-position').textContent=String((i===drag.from?target:i+shift)+1);
+      row.querySelector('.custom-order-position').textContent=String((i===drag.from?target:i+shift)+1).padStart(2,"0");
     });
   }
   function frame(){
