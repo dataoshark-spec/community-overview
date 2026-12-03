@@ -582,6 +582,10 @@ async function openCommunityTarget(value){
   #sortMenu .sort-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}
   #sortMenu .sort-group .nm{font-size:1.125rem;line-height:1.4;font-weight:700;}
   #sortMenu .sort-help{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
+  .sortsel [data-default-sort] #sortTxt{font-size:.85rem;line-height:1.4;font-weight:600;color:var(--ink-soft);}
+  #sortMenu [data-key="default"]{min-height:40px;padding:9px 11px;}
+  #sortMenu [data-key="default"] .nm{font-size:.95rem;line-height:1.4;font-weight:600;color:var(--ink-soft);}
+  #sortMenu [data-key="default"] .chk{color:var(--ink-soft);}
   .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1;font-weight:700;}
   .sortsel #sortTxt .sort-label-suffix, #sortMenu .sort-label-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 
@@ -2678,7 +2682,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:440px){
  #app #sortBtn .sort-ic,#app #sortBtn .sort-label-suffix{display:none}
  #app #sortBtn[data-default-sort] #sortTxt{font-size:0}
- #app #sortBtn[data-default-sort] #sortTxt::after{content:'預設';font-size:14px}
+ #app #sortBtn[data-default-sort] #sortTxt::after{content:'預設';font-size:.85rem}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -4892,7 +4896,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03I";
+const APP_VERSION = "2026.12.03J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5534,7 +5538,7 @@ function customOrderOpen(){return !!document.getElementById("customOrderBg")?.cl
 
 let simpleGroupView=false;
 const SORTS = [
-  {key:"default",    label:"－預設順序－", description:"依社區名稱排列，同社區內保留原始順序"},
+  {key:"default",    label:"－預設順序－", hint:"依社區名稱排列，同社區內保留原始順序"},
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
   {key:"price_desc", label:"售價額 高→低"},
@@ -8733,7 +8737,7 @@ function updateSortLabel(){
   // Rendering also runs before the sort control constants are initialized.
   const label=document.getElementById("sortTxt");
   const option=SORTS.find(s=>s.key===visibleSortOption())||SORTS[0];
-  label.classList.toggle("sort-keyword",!!option.description);
+  label.classList.toggle("sort-keyword",!!option.suffix);
   label.textContent=option.label;
   document.getElementById("customOrderBtn").hidden=option.key!=="custom";
   if(option.key==="custom"){
@@ -8755,7 +8759,7 @@ function renderSortOptions(){
   sortMenu.dataset.selected=selected;
   sortMenu.dataset.rangeOrder=rangeOrderKey();
   sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.filter(sortAllowedHere).map(s => `
-    <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option">
+    <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option"${s.hint ? ` title="${esc(s.hint)}" aria-description="${esc(s.hint)}"` : ""}>
       <span class="sort-copy"><span class="nm">${s.label}${s.suffix ? `<span class="sort-label-suffix">${s.suffix}</span>` : ""}</span>${s.description ? `<span class="sort-help">${s.description}</span>` : ""}</span>
       <span class="chk">✓</span>
     </button>`).join("");
@@ -17648,7 +17652,7 @@ function paintPropertyState(state){
     group:()=>document.activeElement?.matches('[contenteditable=true]')?session+'-'+focusGroup:null
   };
   const originalSortLabel=updateSortLabel;
-  updateSortLabel=function(...args){const result=originalSortLabel(...args);$('sortBtn').toggleAttribute('data-default-sort',visibleSort()==='default');return result;};
+  updateSortLabel=function(...args){const result=originalSortLabel(...args);$('sortBtn').toggleAttribute('data-default-sort',visibleSort()==='default'&&!tableRangeOrder());return result;};
   updateSortLabel();controls();
   applyFilter();
 })();
