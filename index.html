@@ -597,7 +597,7 @@ async function openCommunityTarget(value){
     white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;
     transition:background .15s ease,color .15s ease,border-color .15s ease;}
   .tab:hover{border-color:var(--border-2);}
-  #tabs .tab[data-tinted].active,#catBg .manager-color[data-tinted]{background:var(--district-tab-bg);color:var(--district-tab-ink);border-color:transparent;}
+  #tabs .tab[data-tinted].active,#catBg .manager-color[data-tinted]{background:var(--district-tab-bg);color:var(--district-tab-ink);border-color:var(--district-tab-border,transparent);}
   #tabs .tab.active[data-tab-ink],#catBg .manager-color[data-tab-ink]{color:var(--district-tab-ink);}
   #tabs .tab[data-tinted].active:focus-visible{outline:2px solid var(--ink-soft);outline-offset:-3px;}
   .tab.active{background:var(--ink);color:#fff;border-color:var(--ink);}
@@ -4969,7 +4969,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03S";
+const APP_VERSION = "2026.12.03T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15070,6 +15070,7 @@ function paintPropertyState(state){
     const ink=entry?.tabInk==='white'?'#ffffff':entry?.tabInk==='black'?'#000000':color?.ink;
     button.toggleAttribute('data-tinted',!!color);
     button.style.setProperty('--district-tab-bg',color?.bg||'');
+    button.style.setProperty('--district-tab-border',color?.bg==='rgb(255,255,255)'?'#8A939C':'');
     button.style.setProperty('--district-tab-ink',ink||'');
     button.toggleAttribute('data-tab-ink',!!entry?.tabInk);
   }
