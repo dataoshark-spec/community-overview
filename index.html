@@ -4892,7 +4892,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03H";
+const APP_VERSION = "2026.12.03I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5534,7 +5534,7 @@ function customOrderOpen(){return !!document.getElementById("customOrderBg")?.cl
 
 let simpleGroupView=false;
 const SORTS = [
-  {key:"default",    label:"－預設順序－"},
+  {key:"default",    label:"－預設順序－", description:"依社區名稱排列，同社區內保留原始順序"},
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
   {key:"price_desc", label:"售價額 高→低"},
@@ -5733,6 +5733,16 @@ function tableUnitOrder(rows,ids,byDistrict){
   }
   return result;
 }
+function defaultCommunityOrder(list){
+  const groups=new Map();
+  for(const item of list){
+    const name=namedCommunity(item);
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push(item);
+  }
+  const names=[...groups.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:windowsNameCompare(a,b));
+  return names.flatMap(name=>groups.get(name));
+}
 function sortCommunityGroups(list,byPlanUnit){
   const compare=(a,b)=>a===b ? 0 : !a ? 1 : !b ? -1 : windowsNameCompare(a,b);
   return list.map((item,index)=>({
@@ -5762,8 +5772,10 @@ function sortList(list){
     if(x!==y) return dir*(x-y);
     return dir*byName(a,b); // 同日依完整生成檔名；升降冪完整反向。
   };
+  const mode=visibleSort();
+  if(mode==="default")return defaultCommunityOrder(list);
   const arr = list.slice();
-  switch (visibleSort()){
+  switch (mode){
     case "custom": return sortCustomOrder(arr);
     case "group_plan_unit": return sortCommunityGroups(arr,true);
     case "group_community": return sortCommunityGroups(arr,false);
@@ -8728,7 +8740,7 @@ function updateSortLabel(){
     label.textContent=customOrder.kind==="planUnit"?"重劃區":customOrder.kind==="community"?"社區":"物件";
     const prefix=document.createElement("span");prefix.className="sort-label-prefix";prefix.textContent="自訂";
     label.prepend(prefix);
-  }else if(option.description){
+  }else if(option.suffix){
     const suffix=document.createElement("span");
     suffix.className="sort-label-suffix";suffix.textContent=option.suffix||"排列";
     label.appendChild(suffix);
