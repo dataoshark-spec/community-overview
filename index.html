@@ -981,7 +981,7 @@ async function openCommunityTarget(value){
     border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}
   .cat-add input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(78,98,109,.12);}
   .cat-add .btn-primary{flex:none;padding:11px 18px;}
-  .cat-list{display:flex;flex-direction:column;gap:9px;margin-top:16px;}
+  .cat-list{display:flex;flex-direction:column;gap:9px;}
   .cat-item{display:flex;align-items:center;gap:10px;background:var(--surface-1);border:1px solid var(--line);
     border-radius:11px;padding:8px 10px;transition:transform .16s ease;}
   .cat-item .cat-drag{flex:none;width:24px;height:34px;display:grid;place-items:center;color:var(--text-faint);
@@ -3149,7 +3149,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 .manager-input{position:relative;display:flex;min-width:0;flex:1;}
 #catBg #catNew{width:100%;min-width:0;padding-right:38px;}
 #catNew:not(:placeholder-shown)+.search-clear{display:inline-flex;}
-#catBg .modal-body{display:flex;flex-direction:column;overflow:hidden;padding:12px 16px;}
+#catBg .modal-body{display:flex;flex-direction:column;overflow:hidden;padding:16px 16px 12px;}
 #catBg #managerError{padding:4px 16px;}
 .manager-guide{flex:1;min-width:0;font-size:12px;color:var(--ink-soft);line-height:1.5;}
 .manager-guide strong{margin-right:3px;}
@@ -3166,7 +3166,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 @media(max-width:420px){
   #catBg .modal-head,#catBg .modal-foot{padding:10px;}
   #catBg .cat-add{padding:10px 9px 0;}
-  #catBg .modal-body{padding:9px;}
+  #catBg .modal-body{padding:16px 9px 9px;}
   #catManagerTitle{font-size:1rem;}
   #catBg .manager-kinds button{padding:0 6px;min-height:38px;}
   #catBg .manager-summary{gap:4px;padding:4px;}
@@ -4944,7 +4944,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03Q";
+const APP_VERSION = "2026.12.03R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
