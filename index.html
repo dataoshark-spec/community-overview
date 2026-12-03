@@ -582,10 +582,6 @@ async function openCommunityTarget(value){
   #sortMenu .sort-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}
   #sortMenu .sort-group .nm{font-size:1.125rem;line-height:1.4;font-weight:700;}
   #sortMenu .sort-help{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
-  .sortsel [data-default-sort] #sortTxt{font-size:.85rem;line-height:1.4;font-weight:600;color:var(--ink-soft);}
-  #sortMenu [data-key="default"]{min-height:40px;padding:9px 11px;}
-  #sortMenu [data-key="default"] .nm{font-size:.95rem;line-height:1.4;font-weight:600;color:var(--ink-soft);}
-  #sortMenu [data-key="default"] .chk{color:var(--ink-soft);}
   .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1;font-weight:700;}
   .sortsel #sortTxt .sort-label-suffix, #sortMenu .sort-label-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 
@@ -2696,8 +2692,6 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 }
 @media(max-width:440px){
  #app #sortBtn .sort-ic,#app #sortBtn .sort-label-suffix{display:none}
- #app #sortBtn[data-default-sort] #sortTxt{font-size:0}
- #app #sortBtn[data-default-sort] #sortTxt::after{content:'預設';font-size:.85rem}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -3357,7 +3351,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="cselect sortsel" id="sortSel">
           <button type="button" class="cselect-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false">
             <span class="sort-ic">⇅</span>
-            <span class="cselect-txt" id="sortTxt">－預設順序－</span>
+            <span class="cselect-txt" id="sortTxt">詳細</span>
             <span class="cselect-chev">▾</span>
           </button>
           <div class="cselect-menu" id="sortMenu" role="listbox"></div>
@@ -4484,7 +4478,7 @@ function emptyHistorySection(key,state){
  if(key==='districtBars')return defaultDistrictBars();
  if(key==='catalogs')return Object.fromEntries(['planUnit','area','layout','status','parkingType','parkingCount','name'].map(f=>[f,[]]));
  if(key==='locations')return {version:2,resetAt:state.resetAt,registry:{},pending:{}};
- if(key==='orders')return {version:1,resetAt:state.resetAt,mode:'default',orders:{property:[],planUnit:[],community:[]}};
+ if(key==='orders')return {version:1,resetAt:state.resetAt,mode:'group_plan_unit',orders:{property:[],planUnit:[],community:[]}};
  return {names:['','','','','',''],communities:[],appearance:{height:32,background:null,fontSize:13,fontWeight:700,ink:'auto'}};
 }
 // Device-only history is stored in local packets and their compacted head.
@@ -4911,7 +4905,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03M";
+const APP_VERSION = "2026.12.03N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5553,7 +5547,6 @@ function customOrderOpen(){return !!document.getElementById("customOrderBg")?.cl
 
 let simpleGroupView=false;
 const SORTS = [
-  {key:"default",    label:"－預設順序－", hint:"依社區名稱排列，同社區內保留原始順序"},
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
   {key:"price_desc", label:"售價額 高→低"},
@@ -5566,13 +5559,13 @@ function sortGrouping(key){ return key==="group_plan_unit" ? "planUnit" : key===
 function sortWithGrouping(sort,grouping){
   if(grouping==="planUnit")return "group_plan_unit";
   if(grouping==="community")return "group_community";
-  return SORTS.some(s=>s.key===sort && s.key!=="custom" && sortGrouping(s.key)==="none") ? sort : "default";
+  return SORTS.some(s=>s.key===sort && s.key!=="custom" && sortGrouping(s.key)==="none") ? sort : "group_plan_unit";
 }
 function legacySort(){ return currentSort!=="custom" && sortGrouping(currentSort)==="none" ? currentSort : "default"; }
 function loadSort(){
   if(customOrder.enabled)return "custom";
   if(storageOK){try{return sortWithGrouping(localStorage.getItem("community_table_v3_app_sort_v1"),localStorage.getItem("community_table_v3_app_grouping_v1"));}catch(e){}}
-  return "default";
+  return "group_plan_unit";
 }
 function saveSort(){
   saveCustomOrderCache();
@@ -5752,16 +5745,6 @@ function tableUnitOrder(rows,ids,byDistrict){
   }
   return result;
 }
-function defaultCommunityOrder(list){
-  const groups=new Map();
-  for(const item of list){
-    const name=namedCommunity(item);
-    if(!groups.has(name))groups.set(name,[]);
-    groups.get(name).push(item);
-  }
-  const names=[...groups.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:windowsNameCompare(a,b));
-  return names.flatMap(name=>groups.get(name));
-}
 function sortCommunityGroups(list,byPlanUnit){
   const compare=(a,b)=>a===b ? 0 : !a ? 1 : !b ? -1 : windowsNameCompare(a,b);
   return list.map((item,index)=>({
@@ -5792,7 +5775,6 @@ function sortList(list){
     return dir*byName(a,b); // 同日依完整生成檔名；升降冪完整反向。
   };
   const mode=visibleSort();
-  if(mode==="default")return defaultCommunityOrder(list);
   const arr = list.slice();
   switch (mode){
     case "custom": return sortCustomOrder(arr);
@@ -8738,7 +8720,7 @@ function sortAllowedHere(option){
   return viewMode!=="table" || !option.key.startsWith("due_");
 }
 function visibleSort(){
-  return SORTS.some(s=>s.key===currentSort && sortAllowedHere(s)) ? currentSort : "default";
+  return SORTS.some(s=>s.key===currentSort && sortAllowedHere(s)) ? currentSort : "group_plan_unit";
 }
 function visibleSortOption(){
   const key=visibleSort();
@@ -8774,14 +8756,14 @@ function renderSortOptions(){
   sortMenu.dataset.selected=selected;
   sortMenu.dataset.rangeOrder=rangeOrderKey();
   sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.filter(sortAllowedHere).map(s => `
-    <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option"${s.hint ? ` title="${esc(s.hint)}" aria-description="${esc(s.hint)}"` : ""}>
+    <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option">
       <span class="sort-copy"><span class="nm">${s.label}${s.suffix ? `<span class="sort-label-suffix">${s.suffix}</span>` : ""}</span>${s.description ? `<span class="sort-help">${s.description}</span>` : ""}</span>
       <span class="chk">✓</span>
     </button>`).join("");
   sortMenu.querySelectorAll(".cselect-opt").forEach(o => o.classList.toggle("sel", !tableRangeOrder() && o.dataset.key === visibleSortOption()));
 }
 function setSort(key){
-  currentSort = SORTS.some(s => s.key === key && sortAllowedHere(s)) ? key : "default";
+  currentSort = SORTS.some(s => s.key === key && sortAllowedHere(s)) ? key : "group_plan_unit";
   customOrder.enabled=currentSort==="custom";
   updateSortLabel();
   sortMenu.querySelectorAll(".cselect-opt").forEach(o => o.classList.toggle("sel", o.dataset.key === visibleSortOption()));
@@ -15566,7 +15548,7 @@ function paintPropertyState(state){
     }catch(failure){error(failure.message||'尚未儲存成功，請檢查設定後再試一次。');return false;}
   }
   const communityOf=item=>customOrderKeys(item).community;
-  function groupedTable(){return !simpleGroupView&&viewMode==='table'&&(currentSort==='group_community'||currentSort==='group_plan_unit');}
+  function groupedTable(){return !simpleGroupView&&viewMode==='table'&&['group_community','group_plan_unit'].includes(visibleSort());}
   function visible(){return groupedTable()&&tableFields().includes('name');}
   const defaultDistrictColor=()=>({mode:'follow',background:null});
   const districtBase=()=>PropertyCore.emptyDistrictBars();
@@ -16366,9 +16348,9 @@ function paintPropertyState(state){
 })(typeof window==='object'?window:globalThis,function(){
   'use strict';
   const kinds={group_plan_unit:'planUnit',group_community:'community',custom:'property'};
-  const modes=['default','group_plan_unit','group_community','custom','price_desc','price_asc','due_asc','due_desc'];
+  const modes=['group_plan_unit','group_community','custom','price_desc','price_asc','due_asc','due_desc'];
   const copy=value=>JSON.parse(JSON.stringify(value));
-  const validMode=mode=>modes.includes(mode)?mode:'default';
+  const validMode=mode=>modes.includes(mode)?mode:'group_plan_unit';
   function legacy(settings,epoch,initialMode){
     const old=settings.customOrder||{enabled:false,kind:'property',orders:{}};
     let mode=settings.communityGrouping==='planUnit'?'group_plan_unit':settings.communityGrouping==='community'?'group_community':validMode(settings.sort??initialMode);
@@ -16380,7 +16362,7 @@ function paintPropertyState(state){
     if(saved.version!==1||!saved.orders)throw new Error('排序設定無法讀取。');
     const oldMode=validMode(saved.mode);
     const result={version:1,resetAt:epoch,mode:oldMode==='custom'||oldMode==='group_community'?'group_plan_unit':oldMode,orders:{}};
-    if(saved.hideGroupBars===true||oldMode==='custom')result.hideGroupBars=true;
+    if((modes.includes(saved.mode)&&saved.hideGroupBars===true)||oldMode==='custom')result.hideGroupBars=true;
     for(const kind of Object.values(kinds)){
       if(!Array.isArray(saved.orders[kind])||saved.orders[kind].some(key=>typeof key!=='string'))throw new Error('排序清單格式不正確。');
       result.orders[kind]=[...new Set(saved.orders[kind])];
@@ -16427,7 +16409,7 @@ function paintPropertyState(state){
   const clone=value=>JSON.parse(JSON.stringify(value));
   const resetAt=()=>window._resetAt||0;
   const firstMode=currentSort,firstEpoch=resetAt();
-  const legacyProfile=(epoch=resetAt())=>model.legacy(PropertyCore.local().current.settings,epoch,epoch===firstEpoch?firstMode:'default');
+  const legacyProfile=(epoch=resetAt())=>model.legacy(PropertyCore.local().current.settings,epoch,epoch===firstEpoch?firstMode:'group_plan_unit');
   let profiles=legacyProfile();
   function readProfiles(epoch=resetAt()){
     return model.read(window.CommunityData.read('orders',null),epoch,legacyProfile(epoch));
@@ -16499,7 +16481,7 @@ function paintPropertyState(state){
   applySettings=function(...args){const result=originalApplySettings(...args);refreshProfiles();renderSortOptions();return result;};
   setSort=function(key){
     if(customOrderOpen())return false;
-    const choice=SORTS.some(entry=>entry.key===key&&sortAllowedHere(entry))?key:'default';
+    const choice=SORTS.some(entry=>entry.key===key&&sortAllowedHere(entry))?key:'group_plan_unit';
     const mode=choice==='group_plan_simple'?'group_plan_unit':choice;
     flushEditing();if(window._saveBlocked)return false;
     const epoch=resetAt();
@@ -17670,8 +17652,6 @@ function paintPropertyState(state){
     refresh:controls,
     group:()=>document.activeElement?.matches('[contenteditable=true]')?session+'-'+focusGroup:null
   };
-  const originalSortLabel=updateSortLabel;
-  updateSortLabel=function(...args){const result=originalSortLabel(...args);$('sortBtn').toggleAttribute('data-default-sort',visibleSort()==='default'&&!tableRangeOrder());return result;};
   updateSortLabel();controls();
   applyFilter();
 })();
