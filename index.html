@@ -1879,7 +1879,7 @@ async function openCommunityTarget(value){
   .custom-order-enter::after{content:"";width:6px;height:6px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);}
   @media(hover:hover){#customOrderBack:hover{background:var(--surface-3);color:var(--ink);}}
   @media(hover:hover) and (pointer:fine){
-    .custom-order-enter:hover{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;}
+    .custom-order-enter:hover{color:var(--ink);text-decoration:none;}
     .custom-order-enter:hover::after{transform:translateX(2px) rotate(45deg);}
   }
   @media(pointer:coarse){.custom-order-enter,#customOrderBack{min-height:44px;min-width:44px;}}
@@ -4911,7 +4911,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03L";
+const APP_VERSION = "2026.12.03M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8811,7 +8811,7 @@ function customRowText(key){
     return {name,detail};
   }
   const counts=d.counts[d.kind].get(key),name=key||(d.kind==="planUnit"?"未填重劃區":"未填社區名稱");
-  return {name,detail:counts.all===counts.visible?`${counts.all} 筆物件一起移動`:`全組 ${counts.all} 筆 · 目前顯示 ${counts.visible} 筆`};
+  return {name,detail:counts.all===counts.visible?`${counts.all}筆 物件一起移動`:`全組 ${counts.all} 筆 · 目前顯示 ${counts.visible} 筆`};
 }
 function customAnnounce(text){document.getElementById("customOrderStatus").textContent=text;}
 function renderCustomOrder(focusKey,step){
@@ -16526,10 +16526,11 @@ function paintPropertyState(state){
     if(!draft.profileMode)return;
     const inside=draft.activeDistrict!==null;
     const title=document.getElementById('customOrderTitle');
-    title.textContent=inside?(draft.activeDistrict||'未填重劃區'):'調整'+labels[draft.profileMode];
-    if(inside){
+    const districtList=draft.profileMode==='group_plan_unit';
+    title.textContent=inside?(draft.activeDistrict||'未填重劃區'):districtList?'重劃區':'調整'+labels[draft.profileMode];
+    if(inside||districtList){
       const subtitle=document.createElement('span');subtitle.className='custom-order-subtitle';
-      subtitle.textContent='社區排列';title.append(' ',subtitle);
+      subtitle.textContent=inside?'社區排列':'排列調整';title.append(' ',subtitle);
     }
     document.getElementById('customOrderHelp').textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
     document.getElementById('customOrderScope').textContent=inside?draft.orders.community.length+' 個社區':'目前清單 '+draft.visible.property.size+' 筆';
