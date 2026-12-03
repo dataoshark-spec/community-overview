@@ -4971,7 +4971,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04A";
+const APP_VERSION = "2026.12.04B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13279,12 +13279,13 @@ function renderCatList(){
   catBg.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===managerField)));
   catNewEl.placeholder='新增'+label+'名稱';catNewEl.setAttribute('aria-label',catNewEl.placeholder);
   const colors=new Map(CommunityFields.getOptions(managerField).map(opt=>[opt.name,opt]));
+  const resetAt=PropertyCore.local().current.resetAt;
   catListEl.innerHTML=entries.map(({name,count})=>{
     const text=esc(name);
     const opt=colors.get(name)||{},color=opt.alpha>0&&opt.hex?opt.hex:'#ffffff';
     return `<div class="manager-row" data-name="${text}"><div class="manager-summary">
       <button type="button" class="manager-grip" data-drag aria-label="調整 ${text} 的順序" title="拖曳排序，或按 Alt 與方向鍵">⠿</button>
-      <button type="button" class="tab active manager-color" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${PropertyCore.local().current.resetAt}" aria-label="${text}欄位底色" aria-haspopup="dialog" value="${esc(color)}" title="${text}"><span>${text}</span></button>
+      <button type="button" class="tab active manager-color" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${resetAt}" aria-label="${text}欄位底色" aria-haspopup="dialog" value="${esc(color)}" title="${text}"><span>${text}</span></button>
       <div class="manager-actions"><span class="manager-count">${count} 筆</span>
       <button type="button" class="cselect-btn cat-ink" data-ink="${opt.tabInk||'auto'}" aria-label="「${text}」篩選按鈕字色" aria-haspopup="listbox" aria-controls="catInkMenu" aria-expanded="false"><span class="cselect-txt">${CAT_INK_LABELS[opt.tabInk||'auto']}</span><span class="cselect-chev" aria-hidden="true"></span></button>
       <button type="button" data-manage-edit aria-haspopup="dialog" aria-label="重新命名 ${text}">重新命名</button>
@@ -14435,7 +14436,32 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   // Display observer only: no writes, requests, timers or changes to sync state.
   let completedCheckContent=null,completedCheckEmail=null;
   let remoteChangePending=false;
+  let verifiedStorage=null, checkQueued=false;
+  // Include both generations of the main file and every pending journal that readLatest merges.
+  function syncStorageSnapshot(){
+    const entries=new Map();
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(key && PropertyCore.stateWriteKey(key)) entries.set(key,localStorage.getItem(key));
+    }
+    return entries;
+  }
+  function sameSyncSnapshot(a,b){
+    if(!a || a.size!==b.size)return false;
+    for(const [key,raw] of a)if(!b.has(key)||b.get(key)!==raw)return false;
+    return true;
+  }
+  function verifiedLocalContent(){
+    const before=syncStorageSnapshot();
+    if(verifiedStorage && verifiedStorage.content===completedCheckContent && sameSyncSnapshot(verifiedStorage.entries,before))return true;
+    verifiedStorage=null;
+    const saved=PropertyCore.createStore(localStorage).readLatest();
+    if(canonical(PropertyCore.mainFrom(saved))!==completedCheckContent || !sameSyncSnapshot(before,syncStorageSnapshot()))return false;
+    verifiedStorage={content:completedCheckContent,entries:before};
+    return true;
+  }
   function noteRemoteChange(){
+    verifiedStorage=null;
     remoteChangePending=true;
     completedCheckContent=null;
     completedCheckEmail=null;
@@ -14450,18 +14476,21 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     catch(_){completedCheckContent=null;completedCheckEmail=null;clearSyncCheck();}
   }
   function updateSyncCheck(cls){
-    if(cls==="warn"||cls==="offline"){completedCheckContent=null;completedCheckEmail=null;}
+    if(cls==="warn"||cls==="offline"){verifiedStorage=null;completedCheckContent=null;completedCheckEmail=null;}
     let complete=false;
     try{
       if(completedCheckContent!==null&&completedCheckEmail===syncEmail&&syncConnected&&navigator.onLine&&!inFlight&&!dirty&&!needReauth&&syncFailCount===0&&!window._saveBlocked&&!window._pendingMerge&&lastVersion&&!remoteChangePending&&!window.isTableBusy({includeCategoryManager:false})&&!document.querySelector?.('.tcell[aria-invalid="true"]')){
-        // An isolated reader cannot change the active store's error or edit state.
-        const saved=PropertyCore.createStore(localStorage).readLatest();
-        complete=canonical(PropertyCore.mainFrom(saved))===completedCheckContent;
+        complete=verifiedLocalContent();
       }
     }catch(_){complete=false;}
     for(const id of ["listLed","coverLed","gDot"]){try{const el=document.getElementById(id);el?.classList.toggle("sync-complete",complete&&el.classList.contains("ok"));}catch(_){}}
   }
-  function queueSyncCheck(){if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>updateSyncCheck());else Promise.resolve().then(updateSyncCheck);}
+  function queueSyncCheck(){
+    if(checkQueued)return;
+    checkQueued=true;
+    const run=()=>{checkQueued=false;updateSyncCheck();};
+    if(typeof requestAnimationFrame==="function")requestAnimationFrame(run);else Promise.resolve().then(run);
+  }
   for(const type of ["input","compositionstart","compositionend"]){document.addEventListener(type,e=>{
     if(e.target?.closest?.("#tableWrap, #modalBg"))clearSyncCheck();
   },true);}
@@ -15683,7 +15712,8 @@ function paintPropertyState(state){
   window.visualViewport?.addEventListener('resize',placeOpen);
   window.visualViewport?.addEventListener('scroll',placeOpen);
   menu.addEventListener('focusin',e=>{if(e.target.matches('[data-add-input]'))placeOpen();});
-  tableWrap.addEventListener('scroll',()=>{if(active)close();},true);
+  // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
+  tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
   CommunityData.subscribe(()=>{refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},appearance,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
