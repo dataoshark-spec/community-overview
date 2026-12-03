@@ -3105,13 +3105,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #catBg .modal-body {min-height:0;padding:16px 18px;gap:12px;}
 #catBg .modal-head,#catBg .modal-foot {flex:none;padding:14px 18px;}
 #catBg .cat-add {margin:0;}
-.manager-heading {display:flex;align-items:center;gap:4px;}
-#managerHelpButton {width:40px;min-height:40px;background:transparent;-webkit-tap-highlight-color:transparent;}
 #catCloseX {margin-inline-start:auto;flex:none;}
-#managerHelp {margin:0;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:.87rem;line-height:1.55;}
-#managerHelp p {margin:0;}
-#managerHelp p+p {margin-top:5px;}
-@media(pointer:coarse){#managerHelpButton {width:44px;min-height:44px;}}
 .manager-kinds {display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2);}
 .manager-kinds button {flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--ink-soft);font:inherit;font-weight:600;cursor:pointer;}
 .manager-kinds [aria-pressed=true] {color:var(--ink);background:var(--card);box-shadow:0 1px 4px #18293520;}
@@ -3135,7 +3129,48 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 @media(max-width:420px){#catBg {padding:12px;}#catBg .modal {max-height:calc(100dvh - 24px);}#catBg .modal-body {padding:12px;} .manager-summary {gap:6px;} .district-tab-row {grid-template-columns:44px minmax(0,1fr);gap:4px;}}
 @media(prefers-reduced-motion:reduce){#catList.is-dragging .manager-row {transition:none;}}
 
-/* Names and counts stay aligned while the row editor is open. */
+#catBg .modal{display:flex;flex-direction:column;}
+#catBg .modal-head{gap:8px;flex-wrap:wrap;}
+#catManagerTitle{margin:0;white-space:nowrap;}
+#catManagerTitle span{font-size:.85em;font-weight:500;color:var(--ink-soft);}
+#catBg .manager-kinds{margin-left:auto;gap:2px;padding:3px;}
+#catBg .manager-kinds button{flex:none;min-height:34px;padding:0 10px;font-size:.86rem;}
+.manager-display{margin-inline-start:auto;display:grid;justify-items:center;gap:2px;}
+#managerDisplayLabel,#managerScopeLabel{font-size:.78rem;color:var(--ink-soft);}
+.manager-scope{flex:none;display:flex;align-items:center;gap:10px;padding:12px 16px 0;}
+#catBg #managerFieldKind{flex:1;margin:0;}
+#catBg #managerFieldKind button{flex:1;}
+#catCloseX{margin-left:0;}
+#catBg .cat-add{display:flex;flex:none;gap:8px;padding:14px 16px 0;}
+.manager-input{position:relative;display:flex;min-width:0;flex:1;}
+#catBg #catNew{width:100%;min-width:0;padding-right:38px;}
+#catNew:not(:placeholder-shown)+.search-clear{display:inline-flex;}
+#catBg .modal-body{display:flex;flex-direction:column;overflow:hidden;padding:12px 16px;}
+#catBg #managerError{padding:4px 16px;}
+.manager-guide{flex:1;min-width:0;font-size:12px;color:var(--ink-soft);line-height:1.5;}
+.manager-guide strong{margin-right:3px;}
+#districtTabSettings{font:inherit;color:var(--ink-soft);border:0;background:transparent;padding:3px 0;text-decoration:underline;cursor:pointer;}
+#catBg button{touch-action:manipulation;}
+#catBg .manager-summary{grid-template-columns:auto auto minmax(0,1fr) auto auto auto;padding:5px 8px;gap:7px;}
+.manager-row{background:var(--surface-1);}
+.manager-summary strong{min-width:0;}
+.manager-summary button{white-space:nowrap;}
+#catBg .manager-grip{touch-action:none;cursor:grab;border:0;background:transparent;width:22px;padding:0;align-self:stretch;font-size:18px;}
+#catBg .manager-color{width:32px;height:32px;padding:3px;}
+#catBg .manager-trash{width:32px;height:32px;display:grid;place-items:center;padding:0;}
+.manager-trash svg{width:15px;height:15px;}
+#catList .fo-moving{z-index:1;box-shadow:0 2px 6px #17293428;}
+@media(max-width:420px){
+  #catBg .modal-head,#catBg .modal-foot{padding:10px;}
+  #catBg .cat-add{padding:10px 9px 0;}
+  #catBg .modal-body{padding:9px;}
+  #catManagerTitle{font-size:1rem;}
+  #catBg .manager-kinds button{padding:0 6px;min-height:38px;}
+  #catBg .manager-summary{gap:4px;padding:4px;}
+  #catBg .manager-summary button{padding-inline:4px;}
+  #catBg .manager-grip{width:20px;}
+  #catBg .manager-color,#catBg .manager-trash{height:38px;}
+}
 .mini-color-control,#fieldTintPanel .mini-color-control,.cl-district-ink-picker .mini-color-control {
   display:inline-grid;place-items:stretch;box-sizing:border-box;width:42px;max-width:100%;height:34px;padding:4px;cursor:pointer;
   border:1px solid var(--line);border-radius:11px;background:var(--card);box-shadow:0 1px 2px #1729340e;
@@ -3563,25 +3598,32 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
   <div class="modal-bg center" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
       <div class="modal-head">
-        <div class="manager-heading"><h2 id="catManagerTitle">社區／重劃區管理</h2>
-          <button type="button" class="search-help-btn" id="managerHelpButton" aria-label="管理說明" title="管理說明" aria-expanded="false" aria-controls="managerHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".65" fill="currentColor"/></svg></button></div>
+        <h2 id="catManagerTitle">社區／重劃區 <span>管理</span></h2>
+        <div class="manager-display">
+          <span id="managerDisplayLabel">篩選列顯示</span>
+          <div id="managerTabKind" class="manager-kinds" role="group" aria-labelledby="managerDisplayLabel">
+            <button type="button" data-tab-kind="planUnit" aria-pressed="true">重劃區</button>
+            <button type="button" data-tab-kind="name" aria-pressed="false">社區</button>
+          </div>
+        </div>
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
-      <div class="modal-body">
-        <div id="managerHelp" hidden>
-          <p>物件的排列順序可在「全部物件」的「調整順序」設定。</p>
+      <div class="manager-scope">
+        <span id="managerScopeLabel">管理項目</span>
+        <div id="managerFieldKind" class="manager-kinds" role="group" aria-labelledby="managerScopeLabel">
+          <button type="button" data-kind="name" aria-pressed="true">社區</button>
+          <button type="button" data-kind="planUnit" aria-pressed="false">重劃區</button>
         </div>
-        <div class="manager-kinds" role="group" aria-label="管理項目"><button type="button" data-kind="name" aria-pressed="true">社區</button><button type="button" data-kind="planUnit" aria-pressed="false">重劃區</button></div>
-        <div class="cat-add">
-          <input id="catNew" type="text" placeholder="新增社區名稱" aria-label="新增社區名稱" maxlength="80">
-          <button class="btn-primary" id="catAdd">新增</button>
-        </div>
-        <p id="managerError" role="alert" hidden></p>
-        <div class="cat-list" id="catList"></div>
       </div>
+      <div class="cat-add">
+        <div class="manager-input"><input id="catNew" type="text" placeholder="新增重劃區名稱" aria-label="新增重劃區名稱" maxlength="80"><button type="button" class="search-clear" id="catNewClear" aria-label="清除名稱">✕</button></div>
+        <button class="btn-primary" id="catAdd">新增</button>
+      </div>
+      <p id="managerError" role="alert" hidden></p>
+      <div class="modal-body"><div class="cat-list" id="catList"></div></div>
       <div class="modal-foot">
-        <button type="button" id="districtTabSettings" class="tab" aria-haspopup="dialog" aria-controls="districtTabDialog" hidden>預設開啟分頁</button>
-        <span class="spacer"></span>
+        <div class="manager-guide"><div><strong>排序</strong> 拖曳可調整篩選按鈕的順序</div>
+        <button type="button" id="districtTabSettings" aria-haspopup="dialog" aria-controls="districtTabDialog" hidden>預設開啟分頁</button></div>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
     </div>
@@ -4905,7 +4947,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03N";
+const APP_VERSION = "2026.12.03O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5444,7 +5486,11 @@ renderCover();
 
 // ---- State + rendering ----
 function loadDistrictTabs(){return PropertyCore.local().current.settings.communityFeatures?.values.districtTabs||{order:[],initial:''};}
+const TAB_KIND_KEY='community_table_v3_filter_tab_kind';
+let tabKind='planUnit',communityTab='';
+try{if(localStorage.getItem(TAB_KIND_KEY)==='name')tabKind='name';}catch(e){}
 let districtTabs=loadDistrictTabs(),activeDistrict='',tabSignature=null,tabDraft=null;
+function filterTabsVisible(){return !discreet.on||!discreet.fields.includes(tabKind);}
 const districtOf=row=>String(row.planUnit||'').trim();
 function orderedDistrictTabs(){
   const names=managerEntries('planUnit').map(entry=>entry.name);
@@ -5454,19 +5500,20 @@ function orderedDistrictTabs(){
 }
 function districtTabsVisible(){return !discreet.on||!discreet.fields.includes('planUnit');}
 function renderDistrictTabs(){
-  const visible=districtTabsVisible(),names=visible?orderedDistrictTabs():[''];
-  if(!names.includes(activeDistrict))activeDistrict='';
-  const host=allListTab.parentNode,signature=JSON.stringify(names);
+  const names=!filterTabsVisible()?['']:tabKind==='name'?['',...managerEntries('name').map(e=>e.name)]:orderedDistrictTabs();
+  if(tabKind!=='name'||!names.includes(communityTab))communityTab='';
+  if(tabKind!=='planUnit'||!names.includes(activeDistrict))activeDistrict='';
+  const host=allListTab.parentNode,signature=JSON.stringify([tabKind,names]);
   const layoutChanged=signature!==tabSignature;
   if(layoutChanged){
     tabSignature=signature;
     host.replaceChildren(...names.map(name=>{
       if(!name)return allListTab;
-      const button=document.createElement('button');button.type='button';button.className='tab';button.dataset.district=name;button.textContent=name;return button;
+      const button=document.createElement('button');button.type='button';button.className='tab';button.dataset[tabKind==='name'?'communityTab':'district']=name;button.textContent=name;return button;
     }));
   }
   for(const button of host.children){
-    const on=!currentCat&&!unassignedOnly&&(button.dataset.district||'')===activeDistrict;
+    const on=!currentCat&&!unassignedOnly&&(button.dataset.communityTab||button.dataset.district||'')===(communityTab||activeDistrict);
     if(on&&(layoutChanged||!button.classList.contains('active'))){
       requestAnimationFrame(()=>{
         if(!button.isConnected||!button.classList.contains('active')||!host.clientWidth)return;
@@ -5993,7 +6040,7 @@ const NAV_KEY = "community_table_v3_app_lastview_v1";
 function saveNav(screen, cat){
   if (!storageOK) return;
   const nav = {screen, cat:cat || "", communityByName:true};
-  if(screen==="list"&&!cat&&!unassignedOnly)nav.district=activeDistrict;
+  if(screen==="list"&&!cat&&!unassignedOnly){nav.district=activeDistrict;nav.communityTab=communityTab;}
   if (screen === "list" && !nav.cat && isUnassignedCommunityFilterActive()) nav.unassignedOnly = true;
   if (nav.unassignedOnly && shortcutFilters) nav.fromUnassignedShortcut = true;
   try { localStorage.setItem(NAV_KEY, JSON.stringify(nav)); } catch(e){}
@@ -7842,7 +7889,7 @@ catmenu.addEventListener("click", e=>{
 function addTableRow(){
   if (!editMode){ editMode = true; saveEditMode(); }
   if (searchEl.value){ searchEl.value = ""; }   // 清除搜尋:否則新增的空白列會被搜尋過濾掉、看不到也無法輸入
-  const community = activeCommunity();
+  const community = activeCommunity()||communityTab;
   const cat = managedCommunityKey(community);
   if (cat){
     try{
@@ -8369,6 +8416,7 @@ function unassignedCommunityItems(){
 function itemsInCommunityScope(){
   if (currentCat) return items.filter(row => namedCommunity(row) === currentCat && isOnSale(row));
   if(unassignedOnly)return unassignedCommunityItems();
+  if(communityTab&&filterTabsVisible())return items.filter(row=>namedCommunity(row)===communityTab);
   return activeDistrict&&districtTabsVisible()?items.filter(row=>districtOf(row)===activeDistrict):items.slice();
 }
 function getFilteredItems(linkSelections = listFilters().links, scope = itemsInCommunityScope(), skipField){
@@ -8504,7 +8552,7 @@ function updateLH(){
 }
 window.addEventListener("resize", function(){ requestAnimationFrame(updateLH); });
 let returnToUnassignedShortcut = false;
-function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut, district=districtTabs.initial, fromCoverTable=false} = {}){
+function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut, district=districtTabs.initial, communityTab:restoreCommunityTab="", fromCoverTable=false} = {}){
   viewPositions.card=0;viewPositions.table={top:0,left:0};
   returnToUnassignedShortcut = false;
   listCounter.firstPage();
@@ -8514,7 +8562,8 @@ function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut
   currentCat = activeCommunity(cat);
   shortcutFilters = !cat && fromUnassignedShortcut === true ? createListFilters() : null;
   unassignedOnly = !cat && (restoreUnassigned === true || !!shortcutFilters);
-  activeDistrict=!cat&&!unassignedOnly&&districtTabsVisible()&&orderedDistrictTabs().includes(district)?district:"";
+  communityTab=!cat&&!unassignedOnly&&tabKind==='name'&&filterTabsVisible()&&managerEntries('name').some(e=>e.name===restoreCommunityTab)?restoreCommunityTab:'';
+  activeDistrict=tabKind==='planUnit'&&!cat&&!unassignedOnly&&districtTabsVisible()&&orderedDistrictTabs().includes(district)?district:"";
   saveNav("list", currentCat);   // 記住:目前在列表(含分類)
   searchEl.value = "";
   const resume=fromCoverTable&&desktopTableLayout.matches?returnTable:null;
@@ -8595,6 +8644,7 @@ document.getElementById("coverSearch").addEventListener("click", function(){ vie
 allListTab.parentNode.addEventListener("click",event=>{
   const button=event.target.closest('.tab');if(!button)return;
   flushEditing();if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
+  communityTab=button.dataset.communityTab||'';
   activeDistrict=button.dataset.district||'';
   listCounter.firstPage();exitSelectMode();
   unassignedOnly = false;
@@ -9568,7 +9618,7 @@ function openForm(id){
   document.getElementById("modalTitle").textContent = d ? "編輯物件" : "新增物件";
   document.getElementById("modalDelete").style.display = d ? "inline-flex" : "none";
   fillFormInputs(d);
-  const scopeName=d?"":activeCommunity();
+  const scopeName=d?"":(activeCommunity()||communityTab);
   if(scopeName)F.name.value=scopeName;
   if(!id&&activeDistrict)F.planUnit.value=activeDistrict;
   formCategoryKey = d ? (d.cat || "") : managedCommunityKey(scopeName);
@@ -13242,21 +13292,26 @@ function renderCatList(){
   catBg.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===managerField)));
   document.getElementById('districtTabSettings').hidden=managerField!=='planUnit'||!!managerEditing||!districtTabsVisible();
   catNewEl.placeholder='新增'+label+'名稱';catNewEl.setAttribute('aria-label',catNewEl.placeholder);
+  const colors=new Map(CommunityFields.getOptions(managerField).map(opt=>[opt.name,opt]));
   catListEl.innerHTML=entries.map(({name,count})=>{
     const text=esc(name),expanded=name===managerEditing;
+    const opt=colors.get(name)||{},color=opt.alpha>0&&opt.hex?opt.hex:'#ffffff';
     return `<div class="manager-row" data-name="${text}"><div class="manager-summary">
+      <button type="button" class="manager-grip" data-drag aria-label="調整 ${text} 的順序" title="拖曳排序，或按 Alt 與方向鍵">⠿</button>
+      <button type="button" class="manager-color mini-color-control" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${PropertyCore.local().current.resetAt}" aria-label="${text}欄位底色" aria-haspopup="dialog" value="${esc(color)}" style="--mini-ink:${esc(color)}"></button>
       <strong>${text}</strong><span class="manager-count">${count} 筆</span>
-      <button type="button" data-manage-edit aria-expanded="${expanded}" aria-label="編輯 ${text}">編輯</button></div>${expanded?`<div class="manager-edit">
+      <button type="button" data-manage-edit aria-expanded="${expanded}" aria-label="重新命名 ${text}">重新命名</button>
+      <button type="button" class="manager-trash" data-manage-delete aria-label="刪除 ${text}">${ICON_TRASH}</button></div>${expanded?`<div class="manager-edit">
         <input type="text" data-manage-name maxlength="80" aria-label="名稱" value="${text}">
-        <div class="manager-actions"><button type="button" data-manage-delete>刪除</button><button type="button" data-manage-cancel>取消</button><button type="button" data-manage-save>儲存</button></div></div>`:''}</div>`;
+        <div class="manager-actions"><button type="button" data-manage-cancel>取消</button><button type="button" data-manage-save>儲存</button></div></div>`:''}</div>`;
   }).join('')||'<p class="manager-empty">尚無'+label+'</p>';
 }
 function addManagerEntry(){
   const name=catNewEl.value.trim();if(!managerValid(name))return;
   const base=managerSnapshot();
-  const color=managerField==='name'?nextColor():null;
+  const color=managerField==='name'?'#ffffff':null;
   const newCats=color?[...base.cats,{key:makeCommunityKey(),label:name,color,community:true}]:null;
-  const option=color?{name,hex:color,alpha:35}:{name};
+  const option={name,hex:'#ffffff',alpha:0};
   if(newCats&&newCats.length>200){managerError('社區清單已達容量上限。');return;}
   if(managerCommit(base,features=>managerCatalog(features)[managerField].push(option),[],newCats)){
     catNewEl.value='';toast('已新增'+managerLabel());
@@ -13284,10 +13339,12 @@ function saveManagerEntry(row){
   },changes,cat?nextCats:null,()=>{
     if(field==='planUnit'&&activeDistrict===old)activeDistrict=name;
     if(field==='name'&&currentCat===old)currentCat=name;
+    if(field==='name'&&communityTab===old)communityTab=name;
+    if(listView.classList.contains('active'))saveNav('list',currentCat);
   }))toast('已儲存'+managerLabel());
 }
-function deleteManagerEntry(){
-  const name=managerEditing,field=managerField,base=managerBase;
+function deleteManagerEntry(name){
+  const field=managerField,base=managerSnapshot();
   try{
     const proposal=CommunityFields.deleteGroupPlan(base.items,base.features,field,name,base.resetAt,base.settings);
     const cat=field==='name'&&communityGroups(base.cats).find(g=>communityLabel(g.key,base.cats)===name);
@@ -13299,7 +13356,17 @@ function deleteManagerEntry(){
     });
   }catch(error){managerError(error.message);}
 }
-catBg.querySelector('.manager-kinds').addEventListener('click',e=>{
+function renderTabKindChoice(){
+  catBg.querySelectorAll('[data-tab-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tabKind===tabKind)));
+}
+document.getElementById('managerTabKind').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-tab-kind]');if(!btn||btn.dataset.tabKind===tabKind)return;
+  tabKind=btn.dataset.tabKind;communityTab='';activeDistrict='';
+  try{localStorage.setItem(TAB_KIND_KEY,tabKind);}catch(e){}
+  if(listView.classList.contains('active'))saveNav('list',currentCat);
+  renderTabKindChoice();applyFilter();
+});
+document.getElementById('managerFieldKind').addEventListener('click',e=>{
   const btn=e.target.closest('[data-kind]');if(!btn||btn.dataset.kind===managerField)return;
   managerField=btn.dataset.kind;managerEditing='';managerBase=null;catNewEl.value='';managerError('');renderCatList();catListEl.scrollTop=0;
 });
@@ -13309,7 +13376,7 @@ catListEl.addEventListener('click',e=>{
     managerEditing=managerEditing===row.dataset.name?'':row.dataset.name;managerBase=managerEditing?managerSnapshot():null;
     managerError('');renderCatList();catListEl.querySelector('[data-manage-name]')?.focus();
   }else if(e.target.closest('[data-manage-save]'))saveManagerEntry(row);
-  else if(e.target.closest('[data-manage-delete]'))deleteManagerEntry();
+  else if(e.target.closest('[data-manage-delete]'))deleteManagerEntry(row.dataset.name);
 });
 catListEl.addEventListener('keydown',event=>{
   const row=event.target.closest('.manager-row');if(!row)return;
@@ -13319,19 +13386,57 @@ catListEl.addEventListener('keydown',event=>{
 document.getElementById('catAdd').addEventListener('click',addManagerEntry);
 catNewEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addManagerEntry();}});
 
-const managerHelpButton=document.getElementById('managerHelpButton');
-const managerHelp=document.getElementById('managerHelp');
-function setManagerHelp(open){
-  managerHelp.hidden=!open;
-  managerHelpButton.setAttribute('aria-expanded',String(open));
+document.getElementById('catNewClear').onclick=()=>{catNewEl.value='';catNewEl.focus({preventScroll:true});};
+function moveManagerEntry(base,field,from,to){
+  if(from===to)return;
+  const names=managerEntries(field).map(e=>e.name);
+  names.splice(to,0,names.splice(from,1)[0]);
+  managerCommit(base,features=>{
+    const catalogs=managerCatalog(features),entries=new Map(catalogs[field].map(e=>[e.name,e]));
+    catalogs[field]=names.map(name=>entries.get(name)||{name});
+  });
 }
-managerHelpButton.addEventListener('click',()=>setManagerHelp(managerHelp.hidden));
+catListEl.addEventListener('touchstart',e=>{
+  if(e.target.closest('[data-drag]')&&e.touches.length===1)e.preventDefault();
+},{passive:false});
+catListEl.addEventListener('pointerdown',e=>{
+  const grip=e.target.closest('[data-drag]');if(!grip||e.button!==0||!e.isPrimary)return;
+  const field=managerField,base=managerSnapshot();
+  dragOrderRow(e,grip,grip.closest('.manager-row'),()=>catBg.classList.contains('open')&&managerField===field,
+    (from,to)=>{
+      // Keep the original handle attached until the browser dispatches touchend.
+      const commit=()=>{if(catBg.classList.contains('open')&&managerField===field)moveManagerEntry(base,field,from,to);};
+      if(e.pointerType==='touch')setTimeout(commit,0);else commit();
+    });
+});
+catListEl.addEventListener('keydown',e=>{
+  const grip=e.target.closest('[data-drag]');if(!grip||!e.altKey||!['ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();
+  const rows=Array.from(catListEl.children),from=rows.indexOf(grip.closest('.manager-row'));
+  const to=Math.min(rows.length-1,Math.max(0,from+(e.key==='ArrowUp'?-1:1)));
+  moveManagerEntry(managerSnapshot(),managerField,from,to);catListEl.children[to]?.querySelector('[data-drag]')?.focus();
+});
+catListEl.addEventListener('change',e=>{
+  const button=e.target.closest('[data-color]');if(!button)return;
+  const name=button.closest('.manager-row').dataset.name,field=managerField;
+  const opt=CommunityFields.getOptions(field).find(o=>o.name===name)||{};
+  const color=opt.alpha>0&&opt.hex?opt.hex:'#ffffff';
+  if(String(PropertyCore.local().current.resetAt)!==button.dataset.reset||
+      !managerEntries(field).some(e=>e.name===name)||color!==button.dataset.original||(opt.alpha??0)!==Number(button.dataset.alpha)){
+    renderCatList();managerError('欄位底色已更新，請重新選色。');return;
+  }
+  const ok=managerCommit(managerSnapshot(),features=>{
+    const list=managerCatalog(features)[field];let entry=list.find(x=>x.name===name);
+    if(!entry){entry={name};list.push(entry);}
+    entry.hex=button.value;entry.alpha=opt.alpha>0?opt.alpha:100;
+  });
+  if(!ok)renderCatList();
+});
 function openCatManager(e){
   if (catBg.classList.contains("open")) return;
   window.applyPropertyRefresh?.(true);
   const trigger=e?.currentTarget || document.activeElement;
-  setManagerHelp(false);
-  managerField="name"; managerEditing=""; managerError("");renderCatList();catNewEl.value="";
+  managerEditing=""; managerBase=null; managerError("");renderTabKindChoice();renderCatList();catNewEl.value="";
   catBg.classList.add("open"); lockOverlay(trigger);
   document.getElementById("catCloseX").focus({preventScroll:true});
 }
@@ -14805,9 +14910,10 @@ function paintPropertyState(state){
     return forRow?Object.assign(result,trashColors(spec,mixed,theme)):result;
   }
   function paintDistrictTabs(){
-    const entries=new Map(catalogs.planUnit.map(option=>[option.name,option]));
-    for(const tab of document.querySelectorAll('#tabs [data-district]')){
-      const entry=entries.get(tab.dataset.district),color=entry?.alpha>0?appearance(entry):null;
+    const entries=new Map(catalogs[tabKind].map(entry=>[entry.name,entry]));
+    for(const tab of document.querySelectorAll('#tabs [data-district],#tabs [data-community-tab]')){
+      const name=tab.dataset.district||tab.dataset.communityTab,stored=entries.get(name)||{name};
+      const entry=tabKind==='name'?communityTint(stored):stored,color=entry?.alpha>0?appearance(entry):null;
       tab.toggleAttribute('data-tinted',!!color);
       if(color){
         tab.style.setProperty('--district-tab-bg',color.bg);
