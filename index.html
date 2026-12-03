@@ -4971,7 +4971,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03V";
+const APP_VERSION = "2026.12.04A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7186,7 +7186,7 @@ function isNeedExpEditing(){
 // 編輯中(格子聚焦、連結框或類別選單開啟)時,暫停同步重繪,避免游標被打斷、畫面跳動。
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
-window.isTableBusy = function(){
+window.isTableBusy = function({includeCategoryManager=true}={}){
   if(customOrderOpen())return true;
   if (bulkCommunityOpen() || document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
@@ -7200,7 +7200,7 @@ window.isTableBusy = function(){
   const cb = document.getElementById("calBg"); if (cb && cb.classList.contains("open")) return true;   // 日曆開啟中:延後同步,避免底下表格被重繪
   const fb = document.getElementById("fltBg"); if (fb && fb.classList.contains("open")) return true;   // 欄位篩選開啟中:同上
   if (linkFilterBg.classList.contains("open")) return true;
-  const cbg = document.getElementById("catBg"); if (cbg && cbg.classList.contains("open")) return true;
+  const cbg = document.getElementById("catBg"); if (includeCategoryManager && cbg && cbg.classList.contains("open")) return true;
   const cf = document.getElementById("confirmBg"); if (cf && cf.classList.contains("open")) return true;
   return false;
 };
@@ -14124,7 +14124,7 @@ let syncConnected = false, syncEmail = null;
   function clearDriveFiles(){
     snapshotSession.abort();
     snapshotSession = new AbortController();
-    fileId = null; lastVersion = null; freshMainFile = false;
+    fileId = null; lastVersion = null; freshMainFile = false; remoteChangePending=false;
     legacyCache = null; lastLegacyStamp = null; lastBranchStamp = null;
   }
   function legacyStamp(head){
@@ -14434,10 +14434,18 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   // completion-check-only:start
   // Display observer only: no writes, requests, timers or changes to sync state.
   let completedCheckContent=null,completedCheckEmail=null;
+  let remoteChangePending=false;
+  function noteRemoteChange(){
+    remoteChangePending=true;
+    completedCheckContent=null;
+    completedCheckEmail=null;
+    setStatus("雲端有更新，等待同步","pending");
+  }
   function clearSyncCheck(){
     for(const id of ["listLed","coverLed","gDot"]){try{document.getElementById(id)?.classList.remove("sync-complete");}catch(_){}}
   }
   function confirmSyncCheck(main){
+    remoteChangePending=false;
     try{completedCheckContent=canonical(main);completedCheckEmail=syncEmail;}
     catch(_){completedCheckContent=null;completedCheckEmail=null;clearSyncCheck();}
   }
@@ -14445,7 +14453,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if(cls==="warn"||cls==="offline"){completedCheckContent=null;completedCheckEmail=null;}
     let complete=false;
     try{
-      if(completedCheckContent!==null&&completedCheckEmail===syncEmail&&syncConnected&&navigator.onLine&&!inFlight&&!dirty&&!needReauth&&syncFailCount===0&&!window._saveBlocked&&!window._pendingMerge&&lastVersion&&!(window.isTableBusy&&window.isTableBusy())&&!document.querySelector?.('.tcell[aria-invalid="true"]')){
+      if(completedCheckContent!==null&&completedCheckEmail===syncEmail&&syncConnected&&navigator.onLine&&!inFlight&&!dirty&&!needReauth&&syncFailCount===0&&!window._saveBlocked&&!window._pendingMerge&&lastVersion&&!remoteChangePending&&!window.isTableBusy({includeCategoryManager:false})&&!document.querySelector?.('.tcell[aria-invalid="true"]')){
         // An isolated reader cannot change the active store's error or edit state.
         const saved=PropertyCore.createStore(localStorage).readLatest();
         complete=canonical(PropertyCore.mainFrom(saved))===completedCheckContent;
@@ -14477,10 +14485,9 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function refreshLed(){
     let cls;
     if (inFlight) cls = "busy";
-    else if (window.isTableBusy && window.isTableBusy()) cls = "pending";   // 編輯中、變更尚未落地
     else if (syncConnected && !navigator.onLine) cls = "offline";           // 已連結但目前沒網路:離線(灰),畫面是上次同步的資料
     else if (!syncConnected || window._saveBlocked || needReauth || syncFailCount > 0) cls = "warn";
-    else if (dirty || window._pendingMerge || (syncConnected && !lastVersion)) cls = "pending";
+    else if (dirty || window._pendingMerge || remoteChangePending || window.isTableBusy({includeCategoryManager:false}) || (syncConnected && !lastVersion)) cls = "pending";
     else if (syncConnected) cls = "ok";
     else cls = "warn";
     setLed(cls);
@@ -14599,7 +14606,21 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         const versionBefore=await readVersion();
         const remote = await download(); assertRun();
         if(versionBefore!==await readVersion()) continue;
-        if(window.isTableBusy && window.isTableBusy()) throw new Error("editing_busy");
+        if(window.isTableBusy()){
+          // The manager may open while a verified, unchanged file is being read.
+          // Finish this read without saving, repainting or applying a merge.
+          if(catBg.classList.contains("open") && !window.isTableBusy({includeCategoryManager:false}) &&
+             !wasDirty && !dirty && !window._pendingMerge && !window._saveBlocked && !freshMainFile &&
+             completedCheckContent!==null && completedCheckEmail===syncEmail &&
+             branchStamp(heads)===lastBranchStamp && legacyStamp(legacyHead)===lastLegacyStamp &&
+             remote && !remote.__syncCorrupt && canonical(remote)===completedCheckContent){
+            const saved=PropertyCore.createStore(localStorage).readLatest();
+            if(canonical(PropertyCore.mainFrom(saved))===completedCheckContent){
+              lastVersion=versionBefore; syncComplete=true; confirmSyncCheck(remote); break;
+            }
+          }
+          throw new Error("editing_busy");
+        }
         if (remote && remote.__syncCorrupt){
           dirty = wasDirty || dirty;
           setStatus("雲端資料損壞，請從快照還原", "warn");
@@ -14675,9 +14696,12 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       try {
         if (!fileId){ await syncNow(); return; }
         const heads=await listMainFiles(assertPoll); assertPoll();
+        const mainChanged = !heads.length || heads[0].id !== fileId ||
+          String(heads[0].version) !== String(lastVersion) || branchStamp(heads) !== lastBranchStamp;
+        if (mainChanged) noteRemoteChange();
         const legacyHead = await findFile(LEGACY_MAIN_NAME); assertPoll();
-        if (!heads.length || heads[0].id !== fileId || String(heads[0].version) !== String(lastVersion) ||
-            branchStamp(heads) !== lastBranchStamp || legacyStamp(legacyHead) !== lastLegacyStamp || pollRecoveryPending) await syncNow();
+        if (!mainChanged && legacyStamp(legacyHead) !== lastLegacyStamp) noteRemoteChange();
+        if (remoteChangePending || pollRecoveryPending) await syncNow();
       } catch(e){
         if(!isCurrentPoll()) return;
         if (isSyncAuthError(e)) markNeedReauth();
@@ -15129,7 +15153,7 @@ function paintPropertyState(state){
   renderTable=function(...args){originalRenderTable(...args);paint(!!args[2]&&tableWrap.querySelector(".tbody-wrap")===args[2]);};
   new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const originalBusy=window.isTableBusy;
-  window.isTableBusy=function(){return !!active||originalBusy();};
+  window.isTableBusy=function(options){return !!active||originalBusy(options);};
   const originalTabAllowed=tabModeToggleAllowed,originalTabTarget=tabTrapTarget;
   tabModeToggleAllowed=function(){return !active&&originalTabAllowed();};
   tabTrapTarget=function(){return active?(draft?tint:menu):originalTabTarget();};
@@ -15988,7 +16012,7 @@ function paintPropertyState(state){
   const previousAction=tableActionAt;
   tableActionAt=function(target){return !tselMode&&target.closest('[data-cl-link-action],[data-cl-district]')||previousAction(target);};
   const previousBusy=window.isTableBusy;
-  window.isTableBusy=function(){return !!editor||previousBusy();};
+  window.isTableBusy=function(options){return !!editor||previousBusy(options);};
   const previousTabAllowed=tabModeToggleAllowed,previousTabTarget=tabTrapTarget;
   tabModeToggleAllowed=function(){return !editor&&previousTabAllowed();};
   tabTrapTarget=function(){return editor?dialog:previousTabTarget();};
@@ -16592,7 +16616,7 @@ function paintPropertyState(state){
     }
   });
   document.addEventListener('keydown',event=>{if(overlay&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}},true);
-  const previousBusy=window.isTableBusy;window.isTableBusy=function(){return !!overlay||previousBusy();};
+  const previousBusy=window.isTableBusy;window.isTableBusy=function(options){return !!overlay||previousBusy(options);};
   const previousTabAllowed=tabModeToggleAllowed;tabModeToggleAllowed=function(){return !overlay&&previousTabAllowed();};
   const previousTabTarget=tabTrapTarget;tabTrapTarget=function(){return overlay?dialog:previousTabTarget();};
   CommunityData.subscribe(()=>{
@@ -17455,7 +17479,7 @@ function paintPropertyState(state){
  const originalRender=renderTable;
  renderTable=function(...args){if(suppressRender)return;if(current?.kind==='option'&&!CommunityFields.getActive()){current=null;indicator();}if(current&&!finishing)return;return originalRender(...args);};
  const originalBusy=window.isTableBusy;
- window.isTableBusy=function(){return !!current||originalBusy();};
+ window.isTableBusy=function(options){return !!current||originalBusy(options);};
  const originalMode=setEditMode;
  setEditMode=function(...args){if(!finish({redraw:false}))return false;return originalMode(...args);};
  const originalFlush=flushEditing;
@@ -18301,7 +18325,7 @@ function paintPropertyState(state){
   document.getElementById('rowHeightControl').after(button);
   let activeMode=null,cancelDrag=null;
   const wasBusy=window.isTableBusy;
-  window.isTableBusy=()=>!!cancelDrag||wasBusy();
+  window.isTableBusy=options=>!!cancelDrag||wasBusy(options);
   function mode(){
     const sort=visibleSort();
     return viewMode==='table'&&!tableRangeOrder()&&listView.classList.contains('active')&&!tselMode&&tableFields().includes('name')
