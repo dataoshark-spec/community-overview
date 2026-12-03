@@ -3123,6 +3123,12 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #catBg .modal-body {min-height:0;padding:16px 18px;gap:12px;}
 #catBg .modal-head,#catBg .modal-foot {flex:none;padding:14px 18px;}
 #catBg .cat-add {margin:0;}
+.manager-heading {display:flex;align-items:center;gap:4px;}
+#managerHelpButton {width:40px;min-height:40px;}
+#managerHelp {margin:0;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:.87rem;line-height:1.55;}
+#managerHelp p {margin:0;}
+#managerHelp p+p {margin-top:5px;}
+@media(pointer:coarse){#managerHelpButton {width:44px;min-height:44px;}}
 .manager-kinds {display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2);}
 .manager-kinds button {flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--ink-soft);font:inherit;font-weight:600;cursor:pointer;}
 .manager-kinds [aria-pressed=true] {color:var(--ink);background:var(--card);box-shadow:0 1px 4px #18293520;}
@@ -3585,10 +3591,14 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
   <div class="modal-bg center" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="catManagerTitle">社區／重劃區管理</h2>
+        <div class="manager-heading"><h2 id="catManagerTitle">社區／重劃區管理</h2>
+          <button type="button" class="search-help-btn" id="managerHelpButton" aria-label="顏色與排序說明" title="顏色與排序說明" aria-expanded="false" aria-controls="managerHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".65" fill="currentColor"/></svg></button></div>
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body">
+        <div id="managerHelp" hidden><p><strong>社區</strong>　拖曳會調整首頁社區清單及「社區名稱」選單的順序。從這裡新增社區時，案名會帶入識別色的淡底。要改色或清除底色，請點「社區名稱」選單中該社區右側的色點。</p>
+          <p><strong>重劃區</strong>　拖曳會調整列表上方的重劃區分頁、筆數列及「重劃區」選單的順序。</p>
+          <p>卡片與表格裡的物件排列，由物件列表的排序功能控制。</p></div>
         <div class="manager-kinds" role="group" aria-label="管理項目"><button type="button" data-kind="name" aria-pressed="true">社區</button><button type="button" data-kind="planUnit" aria-pressed="false">重劃區</button></div>
         <div class="cat-add">
           <input id="catNew" type="text" placeholder="新增社區名稱" aria-label="新增社區名稱" maxlength="80">
@@ -4923,7 +4933,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03E";
+const APP_VERSION = "2026.12.03F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13300,16 +13310,24 @@ function renderCatList(){
 }
 function addManagerEntry(){
   const name=catNewEl.value.trim();if(!managerValid(name))return;
-  const base=managerSnapshot(),newCats=managerField==='name'?[...base.cats,{key:makeCommunityKey(),label:name,color:nextColor(),community:true}]:null;
+  const base=managerSnapshot();
+  const color=managerField==='name'?nextColor():null;
+  const newCats=color?[...base.cats,{key:makeCommunityKey(),label:name,color,community:true}]:null;
+  const option=color?{name,hex:color,alpha:35}:{name};
   if(newCats&&newCats.length>200){managerError('社區清單已達容量上限。');return;}
-  if(managerCommit(base,features=>managerCatalog(features)[managerField].push({name}),[],newCats)){
+  if(managerCommit(base,features=>managerCatalog(features)[managerField].push(option),[],newCats)){
     catNewEl.value='';toast('已新增'+managerLabel());
   }
 }
+catListEl.addEventListener('change',event=>{
+  if(event.target.matches('[data-manage-color]'))event.target.dataset.applied='true';
+});
 function saveManagerEntry(row){
   const base=managerBase,old=managerEditing,field=managerField,name=row.querySelector('[data-manage-name]').value.trim();
   if(!base||!managerValid(name,old))return;
-  const picker=row.querySelector('[data-manage-color]'),color=picker.value.toUpperCase(),changedColor=color!==picker.dataset.original.toUpperCase();
+  const picker=row.querySelector('[data-manage-color]'),color=picker.value.toUpperCase(),existingTint=base.features.catalogs?.[field]?.find(entry=>entry.name===old);
+  const changedColor=color!==picker.dataset.original.toUpperCase() ||
+    (picker.dataset.applied==='true' && !(existingTint?.hex && existingTint.alpha>0));
   if(name===old&&!changedColor){managerEditing='';renderCatList();return;}
   const nextCats=PropertyCore.clone(base.cats);
   const cat=field==='name'&&communityGroups(nextCats).find(group=>communityLabel(group.key,nextCats)===old);
@@ -13386,10 +13404,18 @@ catListEl.addEventListener('keydown',event=>{
 document.getElementById('catAdd').addEventListener('click',addManagerEntry);
 catNewEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addManagerEntry();}});
 
+const managerHelpButton=document.getElementById('managerHelpButton');
+const managerHelp=document.getElementById('managerHelp');
+function setManagerHelp(open){
+  managerHelp.hidden=!open;
+  managerHelpButton.setAttribute('aria-expanded',String(open));
+}
+managerHelpButton.addEventListener('click',()=>setManagerHelp(managerHelp.hidden));
 function openCatManager(e){
   if (catBg.classList.contains("open")) return;
   window.applyPropertyRefresh?.(true);
   const trigger=e?.currentTarget || document.activeElement;
+  setManagerHelp(false);
   managerField="name"; managerEditing=""; managerError("");renderCatList();catNewEl.value="";
   catBg.classList.add("open"); lockOverlay(trigger);
   document.getElementById("catCloseX").focus({preventScroll:true});
