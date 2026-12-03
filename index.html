@@ -4915,7 +4915,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.03C";
+const APP_VERSION = "2026.12.03D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18369,6 +18369,10 @@ function layout(){
 // Scrolling moves the track together with the table on the compositor. Refresh
 // row positions only when content, view, sizing, or the stored marks change.
 const observe=new MutationObserver(changes=>{
+ // Reattach the existing marks before the replacement table is painted.
+ if(changes.some(m=>m.type==='childList'&&m.target===table)&&table.querySelector('.tbody-wrap .ptable')!==grid){
+   cancelAnimationFrame(frame);layout();return;
+ }
  if(changes.some(m=>m.target===table||m.target.matches?.('tbody')||m.target===listView||m.target===document.getElementById('communityRowDrag')))schedule();
 });
 observe.observe(table,{subtree:true,childList:true,attributes:true,attributeFilter:['data-row-height','class']});
