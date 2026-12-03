@@ -1302,7 +1302,7 @@ async function openCommunityTarget(value){
   .ptable tbody tr:has(:focus-visible),
   .ptable tbody tr:has(.tcell:not(.tneed):focus,.tcell.tneed:focus-visible){position:relative;z-index:5;}
 
-  .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;user-select:none;-webkit-user-select:none;}
+  .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
   .tcell.saved{animation:tSaved .7s ease;}
   @keyframes tSaved{0%{background:#D6EFE6;}100%{background:transparent;}}
@@ -4971,7 +4971,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04B";
+const APP_VERSION = "2026.12.04C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
