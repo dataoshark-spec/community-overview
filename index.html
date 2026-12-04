@@ -926,6 +926,11 @@ async function openCommunityTarget(value){
   .link-none-check[hidden]{display:none;}
   .link-none-check input[type="checkbox"]{width:15px!important;height:15px!important;margin:0;padding:0;accent-color:var(--accent);flex:none;}
   .lp-none-check{margin-left:auto;padding:5px 0 5px 5px;}
+  @media (forced-colors:none){
+    #lpNone{appearance:none;box-sizing:border-box;display:grid;place-content:center;background:#fff;border:1px solid #687780;border-radius:3px;cursor:pointer;}
+    #lpNone:checked::before{content:"";width:4px;height:8px;border:solid #27353d;border-width:0 2px 2px 0;box-sizing:content-box;transform:translateY(-1px) rotate(45deg);}
+    #lpNone:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px;}
+  }
   .modal-body .link-none-check{flex-direction:row;min-height:30px;font-weight:400;}
   .lp-input:disabled,.link-f input:disabled{background:var(--surface-1);color:var(--text-faint);cursor:default;}
   .property-link.link-none{background:var(--surface-1)!important;border-color:var(--line)!important;opacity:1;}
@@ -4995,7 +5000,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05D";
+const APP_VERSION = "2026.12.05E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
