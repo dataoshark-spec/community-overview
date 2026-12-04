@@ -5094,7 +5094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05P";
+const APP_VERSION = "2026.12.05Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5607,6 +5607,8 @@ function updateCatsMore(){
 })();
 const coverUnassigned = document.getElementById("coverUnassigned");
 const allListTab = document.getElementById("allListTab");
+const filterTabStrip = document.getElementById("tabs");
+const desktopFilterPointer = matchMedia("(any-pointer:fine)");
 function renderCover(){
   const waiting = unassignedCommunityItems().length;
   coverUnassigned.hidden = waiting===0;
@@ -5650,20 +5652,24 @@ function renderDistrictTabs(){
   const names=!filterTabsVisible()?['']:tabKind==='name'?['',...managerEntries('name').map(e=>e.name)]:orderedDistrictTabs();
   if(tabKind!=='name'||!names.includes(communityTab))communityTab='';
   if(tabKind!=='planUnit'||!names.includes(activeDistrict))activeDistrict='';
-  const host=allListTab.parentNode,signature=JSON.stringify([tabKind,names]);
+  const host=filterTabStrip;
+  const pinned=viewMode==="card" && desktopFilterPointer.matches;
+  const signature=JSON.stringify([tabKind,names,pinned]);
   const layoutChanged=signature!==tabSignature;
   if(layoutChanged){
     tabSignature=signature;
-    host.replaceChildren(...names.map(name=>{
+    if(pinned)host.before(allListTab);
+    const scrollingNames=pinned ? names.filter(Boolean) : names;
+    host.replaceChildren(...scrollingNames.map(name=>{
       if(!name)return allListTab;
       const button=document.createElement('button');button.type='button';button.className='tab';button.dataset[tabKind==='name'?'communityTab':'district']=name;button.textContent=name;return button;
     }));
   }
-  for(const button of host.children){
+  for(const button of host.parentElement.querySelectorAll('.tab')){
     const on=!currentCat&&!unassignedOnly&&(button.dataset.communityTab||button.dataset.district||'')===(communityTab||activeDistrict);
     if(on&&(layoutChanged||!button.classList.contains('active'))){
       requestAnimationFrame(()=>{
-        if(!button.isConnected||!button.classList.contains('active')||!host.clientWidth)return;
+        if(button.parentElement!==host||!button.classList.contains('active')||!host.clientWidth)return;
         const tab=button.getBoundingClientRect(),strip=host.getBoundingClientRect();
         if(tab.left<strip.left)host.scrollLeft+=tab.left-strip.left;
         else if(tab.right>strip.right)host.scrollLeft+=tab.right-strip.right;
@@ -8791,7 +8797,7 @@ document.getElementById("coverSearch").addEventListener("click", function(){ vie
 // Desktop navigation for overflowing filter tabs. Touch and horizontal wheel gestures stay native.
 function bindFilterTabScrolling(strip){
   const nav=document.getElementById('filterTabNav'),prev=nav.firstElementChild,next=nav.lastElementChild;
-  const desktop=matchMedia('(any-pointer:fine)');
+  const desktop=desktopFilterPointer;
   const maxOffset=()=>strip.scrollWidth-strip.clientWidth;
   function updateEnds(){
     prev.disabled=strip.scrollLeft<=1;
@@ -8799,7 +8805,7 @@ function bindFilterTabScrolling(strip){
   }
   function updateLayout(){
     const reserved=nav.hidden?0:nav.offsetWidth+parseFloat(getComputedStyle(strip.parentElement).columnGap);
-    nav.hidden=!desktop.matches || !strip.clientWidth || maxOffset()<=reserved+1;
+    nav.hidden=viewMode==="card" || !desktop.matches || !strip.clientWidth || maxOffset()<=reserved+1;
     updateEnds();
   }
   for(const [button,direction] of [[prev,-1],[next,1]]){
@@ -8808,7 +8814,7 @@ function bindFilterTabScrolling(strip){
   new ResizeObserver(updateLayout).observe(strip);
   new MutationObserver(updateLayout).observe(strip,{childList:true});
   document.fonts.ready.then(updateLayout);
-  desktop.addEventListener('change',updateLayout);
+  desktop.addEventListener('change',()=>{renderDistrictTabs();updateLayout();});
   strip.addEventListener('scroll',updateEnds,{passive:true});
   strip.addEventListener('wheel',event=>{
     if(!desktop.matches||event.ctrlKey||event.shiftKey||event.deltaX||!event.deltaY)return;
@@ -8837,8 +8843,8 @@ function bindFilterTabScrolling(strip){
     if(blockClick&&event.detail){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}
   },true);
 }
-bindFilterTabScrolling(allListTab.parentNode);
-allListTab.parentNode.addEventListener("click",event=>{
+bindFilterTabScrolling(filterTabStrip);
+filterTabStrip.parentElement.addEventListener("click",event=>{
   const button=event.target.closest('.tab');if(!button)return;
   flushEditing();if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
   communityTab=button.dataset.communityTab||'';
@@ -9366,7 +9372,7 @@ confirmBg.addEventListener("click", e => { if (e.target === confirmBg && _confir
 /* TAB 切換「正常 / 編輯」模式:只在列表頁(卡片或表格)且沒有任何浮層/對話框時作用;
    其餘情況(封面、設定頁、表單、日曆、選單…)與 Shift+TAB 一律維持原本的欄位切換 */
 function tabModeToggleAllowed(){
-  if(document.activeElement?.closest('#tabs'))return false;
+  if(document.activeElement?.closest('#tabs,#allListTab'))return false;
   if (bulkCommunityOpen() || (!currentCat && (selectMode || tselMode) && document.activeElement?.closest("#selbar"))) return false;
   if (discreetDialog.open || statusHideDialog.open) return false;
   /* search-help:start */ if (!document.getElementById("searchHelpPop").hidden || document.activeElement === document.getElementById("searchHelpBtn")) return false; /* search-help:end */
@@ -14128,7 +14134,7 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
     const el = e.target;
     // 起點若在橫向捲動列 / 輸入框 / 下拉選單 / 表格 / 連結視窗上，則不攔截(讓它們正常運作)
     /* search-help:start */
-    skip = !!(el.closest && el.closest("#tabs, #listCount, input, textarea, .cselect, .table-wrap, #linkpop, #tableMoreLinks, #catmenu, .palette-pop, select, #searchHelpBtn, #searchHelpPop"));
+    skip = !!(el.closest && el.closest("#tabs, #allListTab, #listCount, input, textarea, .cselect, .table-wrap, #linkpop, #tableMoreLinks, #catmenu, .palette-pop, select, #searchHelpBtn, #searchHelpPop"));
     /* search-help:end */
     if (modalBg.classList.contains("open")) skip = false;  // 編輯表單開啟時,允許滑動關閉
     if (detailWasOpen) skip = detailAddressCanScroll(el);
