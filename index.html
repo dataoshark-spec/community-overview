@@ -3063,6 +3063,11 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 }
 #tableWrap .tbody-wrap td.bulk-cell{background:color-mix(in srgb,var(--accent) 22%,var(--card))!important;box-shadow:inset 0 0 0 1px var(--accent-deep)!important}
 #tableWrap td.bulk-cell>*{background:transparent!important;outline:none!important}
+/* Selected tinted cells keep the surface their text was chosen for. */
+#tableWrap .tbody-wrap :is(tr.tsel-row > td, td.bulk-cell):is([data-field-tint], tr[data-status-row-tint] > td) {
+  background: var(--status-row-bg, var(--field-tint-bg)) !important;
+  box-shadow: inset 0 0 0 2px var(--trash-ink, var(--field-tint-ink)) !important;
+}
 #tableWrap.bulk-on,#tableWrap.bulk-on .tbody-wrap td{user-select:none}
 #tableWrap:focus{outline:none}
 #tableWrap:focus-visible:not(.bulk-on){border-color:var(--ink-soft)}
@@ -3950,9 +3955,16 @@ function dependentArea(row,field){
  const others=areaTrio.filter(key=>key!==field);
  return others.find(key=>row[key]==null||row[key]==="") || (field==="mainPlus"?"ancillaryArea":"mainPlus");
 }
+function clearAreaSubtotal(row,changes){
+ if(own(changes,"mainPlus"))return changes;
+ const sources=["mainArea","ancillaryArea"];
+ const erased=sources.some(key=>changes[key]==="" && row[key]!=null && row[key]!=="");
+ if(erased && sources.every(key=>(changes[key]??row[key]??"")===""))return {...changes,mainPlus:""};
+ return changes;
+}
 function linkedArea(row,field,value,target){
  const result={[field]:value};
- if(!areaTrio.includes(field)||value==="")return result;
+ if(!areaTrio.includes(field)||value==="")return clearAreaSubtotal(row,result);
  const next={...row,...result};
  const derived=target==="mainPlus"?mainAreaSum(next.mainArea,next.ancillaryArea):
    areaArithmetic(next.mainPlus,next[target==="mainArea"?"ancillaryArea":"mainArea"],true);
@@ -4897,7 +4909,7 @@ function createStore(storage){
  return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
-const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
+const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
 if(typeof module==="object"&&module.exports) module.exports=api;
 root.PropertyCore=api;
 if(!root.document) return;
@@ -4971,7 +4983,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04D";
+const APP_VERSION = "2026.12.04F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9292,13 +9304,16 @@ let formAreaEdit=null;
 const formAreas=()=>Object.fromEntries(PropertyCore.areaTrio.map(key=>[key,F[key].value.trim()]));
 for(const field of PropertyCore.areaTrio){
  const input=F[field];
- input.addEventListener("focus",()=>{formAreaEdit={field,target:PropertyCore.dependentArea(formAreas(),field)};});
+ input.addEventListener("focus",()=>{formAreaEdit={field,target:PropertyCore.dependentArea(formAreas(),field),previous:input.value.trim()};});
  input.addEventListener("input",()=>{
    const row=formAreas();
-   if(formAreaEdit?.field!==field)formAreaEdit={field,target:PropertyCore.dependentArea(row,field)};
+   if(formAreaEdit?.field!==field)formAreaEdit={field,target:PropertyCore.dependentArea(row,field),previous:row[field]};
    try{
-     const changes=PropertyCore.linkedArea(row,field,row[field],formAreaEdit.target);
-     if(Object.hasOwn(changes,formAreaEdit.target))F[formAreaEdit.target].value=changes[formAreaEdit.target];
+     const before={...row,[field]:formAreaEdit.previous};
+     const changes=PropertyCore.linkedArea(before,field,row[field],formAreaEdit.target);
+     for(const [key,value] of Object.entries(changes))if(key!==field)F[key].value=value;
+     formAreaEdit.previous=row[field];
+     if(changes.mainPlus==="" && field!=="mainPlus")formAreaEdit.target="mainPlus";
      for(const key of PropertyCore.areaTrio)F[key].setCustomValidity("");
    }catch(e){input.setCustomValidity(e.message);}
  });
@@ -19398,7 +19413,7 @@ window.addEventListener('keydown',e=>{
     throw Error('主附由主建與附屬合計。請一併選取其中一個來源欄位，再按多選刪除。');
    }
    if(fields.length===1){const f=fields[0];Object.assign(row,PropertyCore.linkedArea(row,f,values[f],PropertyCore.dependentArea(row,f)));continue;}
-   Object.assign(row,values);
+   Object.assign(row,PropertyCore.clearAreaSubtotal(row,values));
    if(fields.length===2&&explicit.length===2){
     const target=PropertyCore.areaTrio.find(f=>!fields.includes(f));
     Object.assign(row,PropertyCore.linkedArea(row,fields[0],values[fields[0]],target));
