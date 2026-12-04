@@ -2544,11 +2544,26 @@ button.cl-district-bar{cursor:pointer;}
 .cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;}
 .cl-title-fields{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;}
 .cl-title-field{display:grid;gap:5px;min-width:0;}
-.cl-title-field select{width:100%;min-width:0;min-height:36px;}
+.cl-title-field{position:relative;}
+.cl-title-field select{
+  appearance:none;box-sizing:border-box;width:100%;min-width:0;min-height:36px;
+  padding:6px 30px 6px 12px;font:inherit;font-size:13px;color:var(--ink);
+  background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;
+}
+.cl-title-field::after{
+  content:"";position:absolute;right:13px;bottom:16px;width:6px;height:6px;
+  box-sizing:border-box;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);pointer-events:none;
+}
+.cl-title-field select:focus{outline:none;}
+.cl-title-field select[aria-expanded=true]{border-color:var(--border-2);}
+.cl-title-field select:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent-deep);outline-offset:2px;}
+@media(hover:hover){.cl-title-field select:hover{border-color:var(--border-2);}}
+@media(forced-colors:active){.cl-title-field select:focus-visible:not([data-pointer-focus]){outline-color:Highlight;}}
 .cl-title-color{display:flex;align-items:end;gap:4px;min-width:0;}.cl-title-color label{flex:1;}
 .cl-title-color .mini-color-control{width:32px;height:36px;flex:none;}
 .cl-title-color [hidden]{display:none;}
-@media(max-width:480px){.cl-title-fields{grid-template-columns:1fr 1fr;}.cl-title-color{grid-column:1/-1;grid-row:2;}.cl-title-field select{min-height:44px;}}
+@media(max-width:480px){.cl-title-fields{grid-template-columns:1fr 1fr;}.cl-title-color{grid-column:1/-1;grid-row:2;}.cl-title-field select{min-height:44px;}.cl-title-field::after{bottom:20px;}}
 .cl-link-name-fields.is-reordering .cl-name-row:not(.cl-moving){transition:transform .14s ease;}
 .cl-link-name-fields .cl-moving{z-index:2;background:var(--surface-2);box-shadow:0 2px 8px #20344026;}
 .cl-link-name-fields .cl-moving .fo-input{background:var(--surface-2);}
@@ -2955,7 +2970,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.ix-options'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.ix-options,.cl-title-field'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -5031,7 +5046,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05H";
+const APP_VERSION = "2026.12.05I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
