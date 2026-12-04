@@ -4994,14 +4994,14 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05A";
+const APP_VERSION = "2026.12.05B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
 // 搜尋比對用的字串來源:各欄位之間夾一個分隔字元(U+001F),避免「甲欄結尾＋乙欄開頭」被拼成假命中
 const SEARCH_FIELDS = ["planUnit","name","addr","agent","store","cat","layout","floor","price","note","note2","note3","t1","t2","t3"];   // 不含 due(到期日):關鍵字搜尋不比對到期
-const SEARCH_URL_RE = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/gi;   // 與 linkify 同一套;搜尋略過連結網址
+const SEARCH_NOTE_TITLES = new Set(["t1","t2","t3"]);
 const TABLE_SEARCH_FIELDS = ["planUnit","area","layout","status","name","addr","floor","price","floorPrice","cost","totalArea","mainPlus","mainArea","ancillaryArea","parkingType","parkingCount","parkingArea","agent","store","note","note2","note3","t1","t2","t3"];
 function searchHay(d){
   let s = "";
@@ -5009,11 +5009,11 @@ function searchHay(d){
   for (const k of (viewMode==="table" ? TABLE_SEARCH_FIELDS : SEARCH_FIELDS)){
     let v = k === "cat" ? communityLabel(d.cat) : PropertyCore.areaValue(d,k);
     v = (v == null) ? "" : String(v);
-    if (NOTE_KEYS[k]){
-      if (v.includes("~~") && /https?:\/\//i.test(v)) v = needMarkupUrlParts(v).map(p => p.t === "url" ? " " : p.v).join("");
-      v = v.replace(/[\u00a7\u200b]|~~/g, "");   // 備註三段:去掉 §標題/~~刪線/零寬錨點 等標記,讓「近§捷運§站」也能被「捷運站」搜到(比對貼近顯示文字)
-      v = v.replace(SEARCH_URL_RE, " ");         // 不比對「連結」背後的網址
+    if ((NOTE_KEYS[k] || SEARCH_NOTE_TITLES.has(k)) && /https?:\/\//i.test(v)){
+      const parts = NOTE_KEYS[k] && v.includes("~~") ? needMarkupUrlParts(v) : needTokens(v);
+      v = parts.map(part => part.t === "url" ? " " : part.v).join("");
     }
+    if (NOTE_KEYS[k]) v = v.replace(/[\u00a7\u200b]|~~/g, "");   // 備註內容比對採可見文字，不含格式標記。
     s += v + "\u001F";
   }
   s += layoutText(d.layout) + "\u001F";   // 格局展開字(322 → 3房2廳2衛)也能搜
@@ -8447,7 +8447,7 @@ function updateListSearchHelp(){
   if(help.dataset.view===viewMode)return;
   const lines=help.querySelectorAll(".search-help-fields span");
   lines[0].textContent=table
-    ? "重劃區、區域、格局、狀態、案名、門牌、樓層、售價、底價、成本、總坪、主附、主建、附屬、承辦、公司、註（含三段內容與標題）。"
+    ? "重劃區、區域、格局、狀態、案名、門牌、樓層、售價、底價、成本、總坪、主附、主建、附屬、車類、車數、車坪、承辦、公司、註（含三段內容與標題）。"
     : "重劃區、案名、門牌、社區、格局、樓層、售價、承辦、公司、備註三欄的內容與標題。";
   lines[1].textContent=table ? "電話、備註內的網址。" : "電話、到期日、連結欄名稱、網址。";
   searchEl.setAttribute("aria-label",table ? "搜尋社區表格欄位" : "搜尋重劃區、社區、案名、門牌、售價、格局、樓層");
