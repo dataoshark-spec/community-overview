@@ -2112,6 +2112,16 @@ button.cl-district-bar{cursor:pointer;}
 .cl-shared-settings-controls{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;}
 .cl-size-control{display:inline-flex;align-items:center;gap:5px;color:var(--ink-soft);font-size:12px;}
 .cl-size-control select{min-width:56px;}
+.cl-height-control{position:relative;}
+.cl-height-control select{
+  appearance:none;box-sizing:border-box;width:88px;padding-inline:20px;
+  text-align:center;text-align-last:center;font-variant-numeric:tabular-nums;
+}
+.cl-height-control::after{
+  content:"";position:absolute;inset-inline-end:11px;top:50%;width:6px;height:6px;
+  box-sizing:border-box;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;
+  transform:translateY(-70%) rotate(45deg);pointer-events:none;
+}
 .cl-ink-controls{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;}
 .cl-ink-controls button{min-height:32px;padding:4px 8px;border:0;border-right:1px solid var(--line);background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;cursor:pointer;}
 .cl-ink-controls button:last-child{border-right:0;}
@@ -2543,6 +2553,8 @@ button.cl-district-bar{cursor:pointer;}
 .cl-name-row{position:relative;border-radius:8px;}
 .cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;}
 .cl-title-fields{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px;}
+.cl-count-follow{display:flex;align-items:center;gap:8px;margin-top:10px;padding-block:4px;color:var(--ink-soft);font-size:13px;cursor:pointer;}
+.cl-count-follow input{margin:0;flex:none;}
 .cl-title-field{display:grid;gap:5px;min-width:0;}
 .cl-title-field{position:relative;}
 .cl-title-field select{
@@ -2579,7 +2591,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
 .cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
 button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
-.cl-community-row .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
+:is(.cl-community-row,.cl-appearance-preview) .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
 .cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cl-unnamed>.cl-group-count{margin-inline-start:5px;}
 .ptable tbody .cl-community-row>td{
@@ -4259,6 +4271,10 @@ function communityFeatures(value){
    const communities=source.communities.map(entry=>{if(!obj(entry))fail('社區連結不正確');const name=text(entry.name,5000,false);if(seen.has(name))fail('社區連結名稱重複');seen.add(name);if(!Array.isArray(entry.urls)||entry.urls.length!==6)fail('社區連結需要六格網址');return {name,urls:entry.urls.map(url)};});
    const a=source.appearance;if(!obj(a)||![32,28,26,24,22].includes(a.height)||!(Number.isInteger(a.fontSize)&&a.fontSize>=12&&a.fontSize<=24)||![400,600,700].includes(a.fontWeight)||!['auto','black','white'].includes(a.ink)||(a.background!==null&&(typeof a.background!=='string'||!/^#[0-9a-f]{6}$/i.test(a.background))))fail('社區連結外觀設定不正確');
    result={names,communities,appearance:{height:a.height,background:a.background,fontSize:a.fontSize,fontWeight:a.fontWeight,ink:a.ink}};
+   if(own(a,'countFollowsTitle')){
+    if(typeof a.countFollowsTitle!=='boolean')fail('社區筆數字色設定不正確');
+    if(!a.countFollowsTitle)result.appearance.countFollowsTitle=false;
+   }
    if(own(a,'titleStyle')){
     const t=a.titleStyle;if(!obj(t))fail('社區名稱外觀設定不正確');
     const title={};
@@ -5053,7 +5069,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05K";
+const APP_VERSION = "2026.12.05L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15961,6 +15977,7 @@ function paintPropertyState(state){
     else if(strict&&shared.fontWeight!=null)throw new Error('請選擇細、中或粗。');
     if(['auto','black','white'].includes(shared.ink))result.ink=shared.ink;
     else if(strict)throw new Error('共用文字顏色不正確。');
+    if(value.countFollowsTitle===false)result.countFollowsTitle=false;
     if(value.titleStyle)result.titleStyle={...value.titleStyle};
     return result;
   }
@@ -16040,22 +16057,26 @@ function paintPropertyState(state){
     paintDistrict(row,name,{...districtShared,...(districtLooks.get(name)||defaultDistrictColor())});cell.append(districtControl(name,false,count));return row;
   }
   loadDistricts();
-  new MutationObserver(()=>{drawGroups();if(editor?.kind==='district')updatePreview();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  new MutationObserver(()=>{drawGroups();if(editor && editor.kind!=='url')updatePreview();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const namesButton=document.createElement('button');
   namesButton.type='button';namesButton.id='communityLinkNames';namesButton.textContent='連結設定';namesButton.hidden=true;namesButton.setAttribute('aria-haspopup','dialog');namesButton.title='設定全部社區共用的六格名稱與外觀';
   document.getElementById('customOrderBtn').after(namesButton);
   const backdrop=document.createElement('div');backdrop.id='communityLinkEditor';backdrop.className='cl-backdrop';backdrop.innerHTML='<section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="communityLinkTitle"></section>';document.body.appendChild(backdrop);
   const dialog=backdrop.firstElementChild;
+  function slotTextColor(ink,background){
+    if(ink==='black')return '#000000';
+    if(ink==='white')return '#FFFFFF';
+    if(validHex(ink))return ink;
+    return background?CommunityFields.appearance({hex:background,alpha:100}).ink:'';
+  }
   function styleSlot(element,slot){
     element.style.setProperty('--cl-slot-size',slot.fontSize+'px');
     element.style.setProperty('--cl-slot-weight',String(slot.fontWeight));
     const base=slot.ink==='white'?'#202b32':slot.ink==='black'?'#fbfcfc':'var(--card)';
     element.style.setProperty('--cl-slot-bg',slot.background||'color-mix(in srgb,var(--surface-2) 5%, '+base+')');
-    if(slot.background&&slot.ink==='auto'){
-      const resolved=CommunityFields.appearance({hex:slot.background,alpha:100});
-      element.style.setProperty('--cl-slot-ink',resolved.ink);
-    }
-    if(slot.ink!=='auto'){element.style.setProperty('--cl-slot-ink',slot.ink==='black'?'#000000':'#FFFFFF');element.dataset.clInk=slot.ink;}
+    const ink=slotTextColor(slot.ink,slot.background);
+    if(ink)element.style.setProperty('--cl-slot-ink',ink);
+    if(slot.ink!=='auto')element.dataset.clInk=slot.ink;
   }
   function buildBar(community,labels,urls,look,preview=false,order=displayOrder,count){
     const bar=document.createElement('div');bar.className='cl-link-grid';bar.style.setProperty('--cl-row-height',look.height+'px');
@@ -16073,10 +16094,12 @@ function paintPropertyState(state){
     if(titleStyle?.fontSize)communityText.style.fontSize=titleStyle.fontSize+'px';
     if(titleStyle?.fontWeight)communityText.style.fontWeight=titleStyle.fontWeight;
     if(titleStyle?.ink)communityText.style.color=titleStyle.ink;
-    communityText.textContent=preview?'社區名稱':community;communityCell.title=preview?'社區名稱':community;
+    communityText.textContent=community;communityCell.title=community;
     if(count!=null){
       const name=document.createElement('span');name.className='cl-counted-name';name.textContent=community;
-      communityText.replaceChildren(name,groupCount(count));
+      const badge=groupCount(count);
+      if(look.countFollowsTitle===false)badge.style.color='var(--cl-slot-ink,var(--ink))';
+      communityText.replaceChildren(name,badge);
       communityCell.title=community+'，'+count+' 筆';
     }
     communityCell.appendChild(communityText);
@@ -16306,19 +16329,19 @@ function paintPropertyState(state){
   }
   function titleSettingsHTML(){
     const title=editor.draft.titleStyle||{};
-    const custom=validHex(title.ink), color=custom?title.ink:'#465A65';
+    const custom=validHex(title.ink);
     const field=(key,label,value,choices)=>`<label class="cl-title-field"><span class="cl-setting-label">${label}</span><select data-cl-title-field="${key}" aria-label="社區名稱${label}"><option value="">沿用共用</option>${choices.map(([v,text])=>`<option value="${v}"${v===value?' selected':''}>${text}</option>`).join('')}</select></label>`;
     return `<fieldset class="cl-shared-appearance cl-title-appearance"><legend>社區名稱</legend><div class="cl-title-fields">
       ${field('fontSize','字級',title.fontSize,fontSizes.map(n=>[n,n+' px']))}
       ${field('fontWeight','字體粗細',title.fontWeight,[[400,'細'],[600,'中'],[700,'粗']])}
-      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"></button></div>
-    </div></fieldset>`;
+      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false"></button></div>
+    </div><label class="cl-count-follow"><input type="checkbox" data-count-follow${editor.draft.countFollowsTitle===false?'':' checked'}>筆數沿用社區名稱顏色</label></fieldset>`;
   }
   function sharedSettingsHTML(){
-    const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六個共用';
+    const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六格共用';
     const inks=[['auto',district?'自動':'原色'],['black','黑字'],['white','白字']];
     if(district)inks.push(['custom','自訂']);
-    return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六個共用'}</legend>
+    return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六格共用'}</legend>
       <label class="cl-height-control"><span>整列高度</span><select data-cl-height aria-label="${scope}整列高度">${heights.map(height=>`<option value="${height}"${look.height===height?' selected':''}>${height} px</option>`).join('')}</select></label>
       <div class="cl-shared-settings-controls">
         <label class="cl-size-control cl-setting-block"><span class="cl-setting-label">字級</span><select data-cl-size aria-label="${scope}字級">${fontSizes.map(size=>`<option value="${size}"${look.fontSize===size?' selected':''}>${size}</option>`).join('')}</select></label>
@@ -16337,7 +16360,13 @@ function paintPropertyState(state){
       dialog.querySelectorAll('[data-district-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.districtMode===editor.draft.mode)));
     }else{
       host.style.setProperty('--cl-row-height',editor.draft.height+'px');
-      host.replaceChildren(buildBar('',editor.names,Array(slotCount).fill(''),editor.draft,true,editor.order));
+      host.replaceChildren(buildBar(editor.previewCommunity,editor.names,Array(slotCount).fill(''),editor.draft,true,editor.order,editor.previewCount));
+      const swatch=dialog.querySelector('[data-title-color]');
+      const titleInk=editor.draft.titleStyle?.ink;
+      const color=slotTextColor(titleInk||editor.draft.ink,editor.draft.background)||getComputedStyle(host).getPropertyValue('--ink').trim();
+      swatch.value=color.toUpperCase();
+      swatch.style.setProperty('--mini-ink',color);
+      if(validHex(titleInk))swatch.dataset.customInk=titleInk;
     }
     dialog.querySelectorAll('[data-cl-ink]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.clInk===editor.draft.ink)));
     dialog.querySelectorAll('[data-cl-weight]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.clWeight)===editor.draft.fontWeight)));
@@ -16360,6 +16389,9 @@ function paintPropertyState(state){
       dialog.querySelector('.clcp-inline-head h3').textContent='自訂底色';
       updatePreview();
     }else if(kind==='names'){
+      const sourceRow=editor.returnTo?.closest('.cl-community-row');
+      editor.previewCommunity=sourceRow?.dataset.community||'社區名稱';
+      editor.previewCount=sourceRow?.dataset.groupCount??12;
       editor.names=names.slice();editor.order=displayOrder.slice();editor.draft=normalizeAppearance(appearance);
       dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">拖曳格號可調整順序，儲存後套用到所有社區，網址會跟著名稱移動。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}${titleSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
       renderNameRows();bindNameOrder();updatePreview();
@@ -16478,11 +16510,19 @@ function paintPropertyState(state){
   });
   function changeSetting(event){
     if(!editor||editor.kind==='url')return;const input=event.target;
+    if(input.hasAttribute('data-count-follow')){
+      if(event.type==='change'){
+        if(input.checked)delete editor.draft.countFollowsTitle;
+        else editor.draft.countFollowsTitle=false;
+        updatePreview();
+      }
+      return;
+    }
     if(editor.kind==='names'&&(input.hasAttribute('data-cl-title-field')||input.hasAttribute('data-title-color'))){
       const key=input.dataset.clTitleField||'ink',title=editor.draft.titleStyle||{};
       const swatch=dialog.querySelector('[data-title-color]');
       if(!input.value)delete title[key];
-      else title[key]=key==='ink'?(input.value==='custom'?swatch.value:input.value):Number(input.value);
+      else title[key]=key==='ink'?(input.value==='custom'?(swatch.dataset.customInk||swatch.value):input.value):Number(input.value);
       if(Object.keys(title).length)editor.draft.titleStyle=title;
       else delete editor.draft.titleStyle;
       updatePreview();return;
