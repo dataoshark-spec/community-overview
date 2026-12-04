@@ -2553,7 +2553,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-name-row{position:relative;border-radius:8px;}
 .cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;}
 .cl-title-fields{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px;}
-.cl-count-follow{display:flex;align-items:center;gap:8px;margin-top:10px;padding-block:4px;color:var(--ink-soft);font-size:13px;cursor:pointer;}
+.cl-count-follow{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin-inline-start:auto;margin-top:10px;padding-block:4px;color:var(--ink-soft);font-size:13px;cursor:pointer;}
 .cl-count-follow input{margin:0;flex:none;}
 .cl-title-field{display:grid;gap:5px;min-width:0;}
 .cl-title-field{position:relative;}
@@ -5069,7 +5069,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05M";
+const APP_VERSION = "2026.12.05N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
