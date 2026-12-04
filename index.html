@@ -2534,6 +2534,15 @@ button.cl-district-bar{cursor:pointer;}
   border-bottom-color:color-mix(in srgb,var(--district-source) 50%,var(--line));
 }
 .cl-district-bar{letter-spacing:.045em;}
+.cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
+.cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
+button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
+@media(hover:hover){button.cl-district-bar:hover>.cl-group-count{inset-inline-end:49px;}}
+@media(hover:none){button.cl-district-bar>.cl-group-count{inset-inline-end:49px;}}
+button.cl-district-bar:focus-visible>.cl-group-count{inset-inline-end:49px;}
+.cl-community-row .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
+.cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cl-unnamed>.cl-group-count{margin-inline-start:5px;}
 .ptable tbody .cl-community-row>td{
   border-top-color:transparent;
   border-bottom-color:var(--line);
@@ -4985,7 +4994,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04I";
+const APP_VERSION = "2026.12.05A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15912,21 +15921,27 @@ function paintPropertyState(state){
     element.style.setProperty('--district-bg',source);
     element.style.setProperty('--district-ink',ink[look.ink]);
   }
-  function districtControl(name,preview=false){
+  function groupCount(count){
+    const label=document.createElement('span');
+    label.className='cl-group-count';label.textContent=count+' 筆';
+    return label;
+  }
+  function districtControl(name,preview=false,count){
     const editable=!preview&&editMode&&manualTableEdit;
     const bar=document.createElement(editable?'button':'div');bar.className='cl-district-bar';
     bar.textContent=name||'未填寫';
+    if(count!=null)bar.append(groupCount(count));
     if(editable){
       bar.type='button';bar.dataset.clDistrict=name;bar.setAttribute('aria-haspopup','dialog');
-      bar.setAttribute('aria-label','編輯「'+(name||'未填寫')+'」重劃區橫桿');
+      bar.setAttribute('aria-label','編輯「'+(name||'未填寫')+'」重劃區橫桿，'+count+' 筆');
       const edit=document.createElement('span');edit.className='cl-district-edit';edit.setAttribute('aria-hidden','true');edit.textContent='編輯';bar.append(edit);
     }
     return bar;
   }
-  function districtBar(name,columns){
-    const row=document.createElement('tr');row.className='cl-plan-row';row.dataset.district=name;
+  function districtBar(name,columns,count){
+    const row=document.createElement('tr');row.className='cl-plan-row';row.dataset.district=name;row.dataset.groupCount=count;
     const cell=row.insertCell();cell.colSpan=columns;
-    paintDistrict(row,name,{...districtShared,...(districtLooks.get(name)||defaultDistrictColor())});cell.append(districtControl(name));return row;
+    paintDistrict(row,name,{...districtShared,...(districtLooks.get(name)||defaultDistrictColor())});cell.append(districtControl(name,false,count));return row;
   }
   loadDistricts();
   new MutationObserver(()=>{drawGroups();if(editor?.kind==='district')updatePreview();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -15946,7 +15961,7 @@ function paintPropertyState(state){
     }
     if(slot.ink!=='auto'){element.style.setProperty('--cl-slot-ink',slot.ink==='black'?'#000000':'#FFFFFF');element.dataset.clInk=slot.ink;}
   }
-  function buildBar(community,labels,urls,look,preview=false,order=displayOrder){
+  function buildBar(community,labels,urls,look,preview=false,order=displayOrder,count){
     const bar=document.createElement('div');bar.className='cl-link-grid';bar.style.setProperty('--cl-row-height',look.height+'px');
     const editable=!preview&&editMode&&manualTableEdit;
     bar.classList.toggle('cl-editable',editable);
@@ -15959,6 +15974,11 @@ function paintPropertyState(state){
     communityCell.className='cl-link-slot cl-community-name';styleSlot(communityCell,look);
     const communityText=document.createElement('span');communityText.className='cl-community-name-text';
     communityText.textContent=preview?'社區名稱':community;communityCell.title=preview?'社區名稱':community;
+    if(count!=null){
+      const name=document.createElement('span');name.className='cl-counted-name';name.textContent=community;
+      communityText.replaceChildren(name,groupCount(count));
+      communityCell.title=community+'，'+count+' 筆';
+    }
     communityCell.appendChild(communityText);
     if(editable){
       communityCell.classList.add('cl-link-filled','cl-settings-entry');
@@ -16018,19 +16038,29 @@ function paintPropertyState(state){
     const showCommunity=visible(),showDistrict=groupedTable()&&tableFields().includes('planUnit');
     namesButton.hidden=true;if(!showCommunity&&!showDistrict)return;
     const columns=tableColumnCount(),byId=new Map(items.map(item=>[item.id,item]));
-    let previousDistrict=null,previous=null;
-    for(const row of Array.from(tableWrap.querySelectorAll('.tbody-wrap tr[data-id]'))){
+    const groups=new Map(),records=[];
+    for(const row of tableWrap.querySelectorAll('.tbody-wrap tr[data-id]')){
       const item=byId.get(row.dataset.id);if(!item)continue;
+      const district=String(item.planUnit||'').trim(),community=communityOf(item);
+      const key=showDistrict?district:'';
+      if(!groups.has(key))groups.set(key,{total:0,communities:new Map()});
+      const group=groups.get(key);
+      group.total++;
+      group.communities.set(community,(group.communities.get(community)||0)+1);
+      records.push({row,district,community,group});
+    }
+    let previousDistrict=null,previous=null;
+    for(const {row,district,community,group:counts} of records){
       if(showDistrict){
-        const district=String(item.planUnit||'').trim();
-        if(district!==previousDistrict){row.before(districtBar(district,columns));previousDistrict=district;previous=null;}
+        if(district!==previousDistrict){row.before(districtBar(district,columns,counts.total));previousDistrict=district;previous=null;}
       }
       if(!showCommunity)continue;
-      const community=communityOf(item);if(community===previous)continue;previous=community;
-      const group=document.createElement('tr');group.className='cl-community-row';group.dataset.community=community;group.dataset.district=String(item.planUnit||'').trim();group.style.setProperty('--cl-row-height',appearance.height+'px');
+      if(community===previous)continue;previous=community;
+      const count=counts.communities.get(community);
+      const group=document.createElement('tr');group.className='cl-community-row';group.dataset.community=community;group.dataset.district=district;group.dataset.groupCount=count;group.style.setProperty('--cl-row-height',appearance.height+'px');
       const cell=document.createElement('td');cell.colSpan=tableColumnCount();group.appendChild(cell);
-      if(!community){cell.className='cl-unnamed';cell.textContent='尚未填社區名稱';row.before(group);continue;}
-      cell.appendChild(buildBar(community,names,communities.get(community)||Array(slotCount).fill(''),appearance));row.before(group);
+      if(!community){cell.className='cl-unnamed';cell.textContent='尚未填社區名稱';cell.append(groupCount(count));row.before(group);continue;}
+      cell.appendChild(buildBar(community,names,communities.get(community)||Array(slotCount).fill(''),appearance,false,displayOrder,count));row.before(group);
     }
     syncTableChrome();
   }
@@ -16048,10 +16078,10 @@ function paintPropertyState(state){
       for(const row of after.querySelectorAll('.cl-plan-row,.cl-community-row')){
         const cell=row.cells[0];
         cell.colSpan=columns;
-        if(row.classList.contains('cl-plan-row'))cell.replaceChildren(districtControl(row.dataset.district));
+        if(row.classList.contains('cl-plan-row'))cell.replaceChildren(districtControl(row.dataset.district,false,row.dataset.groupCount));
         else if(row.dataset.community){
           const name=row.dataset.community;
-          cell.replaceChildren(buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance));
+          cell.replaceChildren(buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance,false,displayOrder,row.dataset.groupCount));
         }
       }
     }else{
