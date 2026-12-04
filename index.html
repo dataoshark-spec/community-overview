@@ -1602,7 +1602,7 @@ async function openCommunityTarget(value){
   .lp-btn{font-family:inherit;font-size:.82rem;font-weight:700;cursor:pointer;border-radius:8px;padding:8px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:all .13s;}
   .lp-btn:hover{background:var(--surface-2);border-color:var(--border-2);}
   .lp-btn.primary{background:var(--accent);border-color:var(--accent);color:#27353D;}
-  .lp-btn.primary:hover{background:var(--accent-deep);}
+  .lp-btn.primary:is(:hover,:focus-visible){background:var(--accent-deep);color:var(--card);transition:none;}
   .lp-btn.disabled,.lp-btn:disabled{opacity:.4;pointer-events:none;}
   .lp-hint{font-size:14px;line-height:18px;font-weight:600;color:var(--accent-deep);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   /* ===== table: top mode toolbar (編輯/正常) ===== */
@@ -2394,7 +2394,8 @@ button.cl-district-bar{cursor:pointer;}
 @media (hover:hover) and (pointer:fine){
   #tableWrap .tbody-wrap tr[data-id]:not(.row-drag-ready) > td[data-hover-heading]:hover:has(
     > .tcell[contenteditable="false"]:is(:empty,[title=""]:has(> br:only-child)),
-    > .tneed:not(.exp-open .tneed) .tneed-ph
+    > .tneed:not(.exp-open .tneed) .tneed-ph,
+    > .single-property-link-inner > .tchip:not(.on,.link-none) .link-text:empty
   ){
     position:relative;
     &::before{
@@ -2413,7 +2414,7 @@ button.cl-district-bar{cursor:pointer;}
 #tableWrap .single-property-link-inner{display:flex;align-items:center;justify-content:center;height:calc(var(--object-row-height,32px) - 1px);min-width:0;}
 #tableWrap .single-property-link .tchip.property-link{flex:0 1 36px;width:36px;max-width:100%;height:min(24px,calc(var(--object-row-height,32px) - 3px));min-height:0;padding:0 3px;border-radius:6px;line-height:1;font-size:11.5px;}
 #tableWrap .single-property-link .tchip.property-link:not(.on){background:transparent!important;border-color:transparent!important;box-shadow:none;}
-#tableWrap .single-property-link .tchip.property-link.link-none .link-text{color:var(--ink-soft);text-decoration:none;}
+#tableWrap .single-property-link .tchip.property-link.link-none .link-text{color:var(--ink-soft);text-decoration:none;width:10px;height:0;border-top:1px solid currentColor;}
 #tableWrap .single-property-link .tchip:focus-visible{outline:2px solid var(--accent-deep);outline-offset:1px;}
 #tableWrap .single-property-link .tchip.single-link-empty{background:transparent;border-color:transparent;box-shadow:none;color:#a4adb4;font-size:12px;font-weight:400;}
 #tableWrap .single-property-link .tchip.single-link-empty:hover{color:var(--accent-deep);}
@@ -4994,7 +4995,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05C";
+const APP_VERSION = "2026.12.05D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
