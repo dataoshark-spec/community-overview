@@ -4983,7 +4983,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04F";
+const APP_VERSION = "2026.12.04G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10198,7 +10198,7 @@ cardsEl.addEventListener("contextmenu", e => { if (longPressed) e.preventDefault
 // ---- 表格:垃圾桶長按(600ms) → 批次刪除選取模式(與客戶總覽同款) ----
 // 進入後:點任一列切換選取(所有互動元素暫停命中,由 capture 處理器統一接管),
 // 垃圾桶化身圓形勾選框,底部共用 selbar(已選 N 筆/取消/刪除)。刪除流程與卡片多選共用同一顆按鈕。
-let _tselSwallow = false;   // 長按成立後緊接的那一下 click 要吞掉,否則會把剛選起來的列又切掉
+let _tselSwallow = false;   // 長按後攔住同一手勢的 click，直到下一次獨立按下。
 function _mkLpRing(host, ms, rx){
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
@@ -10263,8 +10263,8 @@ document.addEventListener("pointerdown", e => {
     return;
   }
   tableActionTouch = null;
+  _tselSwallow = false;
   if (!tableWrap.contains(e.target)) return;
-  _tselSwallow = false; // 上一次長按放手後，瀏覽器可能沒有產生 click。
   if (e.pointerType !== "touch") return;
   const button = tableActionAt(e.target);
   const scroller = e.target.closest(".tbody-wrap");
@@ -10299,6 +10299,14 @@ tableWrap.addEventListener("pointercancel", e => {
     _tCellTap.cell = null;
   }
 }, true);
+// 放手後合成的 click 可能落在剛出現的底部工具列，因此在整頁攔截這次點擊。
+document.addEventListener("click", e => {
+  if (!_tselSwallow || e.detail === 0) return;
+  _tselSwallow = false;
+  if (tableActionTouch?.held) tableActionTouch = null;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 document.addEventListener("click", e => {
   const t = tableActionTouch;
   // 真正的滑鼠按下會先清空 t；鍵盤或輔助操作的 click 沒有點擊次數。
@@ -10307,7 +10315,6 @@ document.addEventListener("click", e => {
   if (t.blocked || t.held || !t.released || tableActionAt(e.target) !== t.button){
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (t.held) _tselSwallow = false;
     _tCellTap.cell = null;
   } else if (editMode && t.button?.matches(".tcell[data-field]")){
     handleTableCellPress(e);
@@ -10317,7 +10324,6 @@ document.addEventListener("click", e => {
 tableWrap.addEventListener("click", e => {
   if (!tselMode) return;
   e.stopPropagation(); e.preventDefault();
-  if (_tselSwallow){ _tselSwallow = false; return; }
   const tr = e.target.closest("tr[data-id]");
   if (tr) toggleTselRow(tr);
 }, true);
