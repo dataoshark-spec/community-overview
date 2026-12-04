@@ -1982,10 +1982,13 @@ async function openCommunityTarget(value){
 .cl-district-bar{position:relative;box-sizing:border-box;display:block;width:100%;height:calc(var(--district-height) - 2px);margin:0;padding:0 48px;border:0;border-radius:0;background:var(--district-bg,var(--surface-2));color:var(--district-ink,var(--ink));font:inherit;font-size:var(--district-size);font-weight:var(--district-weight);line-height:calc(var(--district-height) - 2px);text-align:center;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
 button.cl-district-bar{cursor:pointer;}
 .cl-district-bar:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
-.cl-district-edit{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:42px;border-inline-start:1px solid color-mix(in srgb,currentColor 20%,transparent);font-size:12px;font-weight:600;opacity:0;pointer-events:none;}
-@media(hover:hover){button.cl-district-bar:hover .cl-district-edit{opacity:1;}}
-@media(hover:none){button.cl-district-bar .cl-district-edit{opacity:1;}}
-.cl-district-bar:focus-visible .cl-district-edit{opacity:1;}
+.cl-district-edit{position:absolute;inset-block:0;inset-inline-end:12px;display:grid;place-items:center;letter-spacing:0;font-size:12px;font-weight:600;opacity:0;pointer-events:none;}
+@media(hover:hover){
+  button.cl-district-bar:is(:hover,:focus-visible)>.cl-district-edit{opacity:1;}
+  button.cl-district-bar:is(:hover,:focus-visible)>.cl-group-count{visibility:hidden;}
+}
+@media(hover:none){button.cl-district-bar .cl-district-edit{opacity:1;inset-inline-start:10px;inset-inline-end:auto;}}
+
 .cl-district-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;background:var(--surface-1,var(--card));border:1px solid var(--line);border-radius:9px;}
 .cl-district-mode button{min-width:0;min-height:42px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;}
 .cl-district-mode button[aria-pressed="true"]{background:#405964;color:white;border-color:#405964;font-weight:700;}
@@ -2391,8 +2394,7 @@ button.cl-district-bar{cursor:pointer;}
 @media (hover:hover) and (pointer:fine){
   #tableWrap .tbody-wrap tr[data-id]:not(.row-drag-ready) > td[data-hover-heading]:hover:has(
     > .tcell[contenteditable="false"]:is(:empty,[title=""]:has(> br:only-child)),
-    > .tneed:not(.exp-open .tneed) .tneed-ph,
-    > .single-property-link-inner .property-link[data-url=""][data-none="false"]
+    > .tneed:not(.exp-open .tneed) .tneed-ph
   ){
     position:relative;
     &::before{
@@ -2402,7 +2404,7 @@ button.cl-district-bar{cursor:pointer;}
       font:400 11px/1.1 system-ui,sans-serif;
       color:var(--status-row-ink,var(--ink-soft));opacity:.85;
     }
-    & .tneed-ph, & .link-text{opacity:0;}
+    & .tneed-ph{opacity:0;}
   }
 }
 </style>
@@ -2410,7 +2412,8 @@ button.cl-district-bar{cursor:pointer;}
 #tableWrap .ptable tbody td.single-property-link{padding:0 5px;vertical-align:middle;}
 #tableWrap .single-property-link-inner{display:flex;align-items:center;justify-content:center;height:calc(var(--object-row-height,32px) - 1px);min-width:0;}
 #tableWrap .single-property-link .tchip.property-link{flex:0 1 36px;width:36px;max-width:100%;height:min(24px,calc(var(--object-row-height,32px) - 3px));min-height:0;padding:0 3px;border-radius:6px;line-height:1;font-size:11.5px;}
-#tableWrap .single-property-link .tchip:not(.on){color:var(--text-faint);background:var(--surface-1);}
+#tableWrap .single-property-link .tchip.property-link:not(.on){background:transparent!important;border-color:transparent!important;box-shadow:none;}
+#tableWrap .single-property-link .tchip.property-link.link-none .link-text{color:var(--ink-soft);text-decoration:none;}
 #tableWrap .single-property-link .tchip:focus-visible{outline:2px solid var(--accent-deep);outline-offset:1px;}
 #tableWrap .single-property-link .tchip.single-link-empty{background:transparent;border-color:transparent;box-shadow:none;color:#a4adb4;font-size:12px;font-weight:400;}
 #tableWrap .single-property-link .tchip.single-link-empty:hover{color:var(--accent-deep);}
@@ -2537,9 +2540,6 @@ button.cl-district-bar{cursor:pointer;}
 .cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
 .cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
 button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
-@media(hover:hover){button.cl-district-bar:hover>.cl-group-count{inset-inline-end:49px;}}
-@media(hover:none){button.cl-district-bar>.cl-group-count{inset-inline-end:49px;}}
-button.cl-district-bar:focus-visible>.cl-group-count{inset-inline-end:49px;}
 .cl-community-row .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
 .cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cl-unnamed>.cl-group-count{margin-inline-start:5px;}
@@ -4994,7 +4994,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05B";
+const APP_VERSION = "2026.12.05C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6875,7 +6875,7 @@ function tchip(d,slot,tab){
   const url=d[linkUrlField(slot)]||"",label=linkName(d,slot),none=linkIsNone(d,slot),on=!none&&!!(slot===COMMUNITY_PROPERTY_LINK_SLOT?communityTargetHref(url):safeUrl(url));
   const tip=label+(none?"：無連結":on?"："+url:"：尚未加入連結");
   const single=slot===COMMUNITY_PROPERTY_LINK_SLOT,emptyAdd=single&&tab&&!on;
-  const display=single?(on?"開啟":"－"):(none?"無":label);
+  const display=single?(none?"—":on?"開啟":""):(none?"無":label);
   const singleAttrs=single?` aria-label="${esc(tip)}"`:"";
   const tabAttr=(tab?' role="button" tabindex="0"':on?' role="link" tabindex="0"':"")+singleAttrs;
   return `<span class="tchip property-link ${on?'on':''}${none?' link-none':''}${emptyAdd?' single-link-empty':''}"${tabAttr} style="${linkStyle(d,slot)}" title="${esc(tip)}" data-slot="${slot}" data-label="${esc(label)}" data-none="${none}" data-url="${esc(url)}"><span class="link-text">${esc(display)}</span></span>`;
@@ -15933,7 +15933,8 @@ function paintPropertyState(state){
     if(count!=null)bar.append(groupCount(count));
     if(editable){
       bar.type='button';bar.dataset.clDistrict=name;bar.setAttribute('aria-haspopup','dialog');
-      bar.setAttribute('aria-label','編輯「'+(name||'未填寫')+'」重劃區橫桿，'+count+' 筆');
+      bar.setAttribute('aria-label','調整「'+(name||'未填寫')+'」重劃區橫桿外觀');
+      bar.setAttribute('aria-description','此區共 '+count+' 筆');
       const edit=document.createElement('span');edit.className='cl-district-edit';edit.setAttribute('aria-hidden','true');edit.textContent='編輯';bar.append(edit);
     }
     return bar;
