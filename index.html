@@ -2269,7 +2269,7 @@ button.cl-district-bar{cursor:pointer;}
 .caf-candidates{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}.caf-candidates button{padding:5px 9px;font-size:12px;min-height:30px;}
 
 /* Distinct groups for size, ink and weight, all still shared across five links. */
-.cl-shared-appearance .cl-shared-settings-controls{display:grid;grid-template-columns:minmax(70px,.75fr) minmax(144px,1.45fr) minmax(112px,1.05fr);gap:12px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+.cl-shared-appearance .cl-shared-settings-controls{display:grid;grid-template-columns:minmax(70px,.75fr) minmax(112px,1.05fr) minmax(144px,1.45fr);gap:12px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
 .cl-shared-appearance .cl-setting-block{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;min-width:0;padding:9px;border:1px solid var(--border-2);border-radius:9px;background:var(--surface-2);}
 .cl-setting-label{font-size:12px;font-weight:600;color:var(--ink-soft);line-height:1.3;}
 .cl-setting-block .cl-ink-controls,.cl-setting-block .cl-weight-controls{width:100%;box-sizing:border-box;min-height:34px;}
@@ -2542,7 +2542,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-order-grip:focus-visible{outline:2px solid var(--accent-deep);border-radius:5px;}
 .cl-name-row{position:relative;border-radius:8px;}
 .cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;}
-.cl-title-fields{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;}
+.cl-title-fields{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px;}
 .cl-title-field{display:grid;gap:5px;min-width:0;}
 .cl-title-field{position:relative;}
 .cl-title-field select{
@@ -2555,11 +2555,11 @@ button.cl-district-bar{cursor:pointer;}
   box-sizing:border-box;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;
   transform:rotate(45deg);pointer-events:none;
 }
-.cl-title-field select:focus{outline:none;}
-.cl-title-field select[aria-expanded=true]{border-color:var(--border-2);}
-.cl-title-field select:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent-deep);outline-offset:2px;}
-@media(hover:hover){.cl-title-field select:hover{border-color:var(--border-2);}}
-@media(forced-colors:active){.cl-title-field select:focus-visible:not([data-pointer-focus]){outline-color:Highlight;}}
+.cl-shared-appearance select:focus{outline:none;}
+.cl-shared-appearance select[aria-expanded=true]{border-color:var(--border-2);}
+.cl-shared-appearance select:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent-deep);outline-offset:2px;}
+@media(hover:hover){.cl-shared-appearance select:hover{border-color:var(--border-2);}}
+@media(forced-colors:active){.cl-shared-appearance select:focus-visible:not([data-pointer-focus]){outline-color:Highlight;}}
 .cl-title-color{display:flex;align-items:end;gap:4px;min-width:0;}.cl-title-color label{flex:1;}
 .cl-title-color .mini-color-control{width:32px;height:36px;flex:none;}
 .cl-title-color [hidden]{display:none;}
@@ -2970,7 +2970,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.ix-options,.cl-title-field'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.ix-options,.cl-shared-appearance'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -2990,6 +2990,9 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     else{const now=performance.now();search=(now-typedAt<650?search:'')+e.key.toLowerCase();typedAt=now;
       const match=Array.from(menu.children).findIndex(row=>row.textContent.trim().toLowerCase().startsWith(search));if(match>=0)highlight(match);}
   },true);
+  window.addEventListener('focusout',e=>{
+    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
+  });
   window.addEventListener('focusin',e=>{if(owner&&e.target!==owner)close();});
   document.addEventListener('close',e=>{if(owner&&e.target.contains(owner))close();},true);
   window.addEventListener('scroll',e=>{if(owner&&!menu.contains(e.target))position();},{capture:true,passive:true});
@@ -5046,7 +5049,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05I";
+const APP_VERSION = "2026.12.05J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16301,22 +16304,22 @@ function paintPropertyState(state){
     const title=editor.draft.titleStyle||{};
     const custom=validHex(title.ink), color=custom?title.ink:'#465A65';
     const field=(key,label,value,choices)=>`<label class="cl-title-field"><span class="cl-setting-label">${label}</span><select data-cl-title-field="${key}" aria-label="社區名稱${label}"><option value="">沿用共用</option>${choices.map(([v,text])=>`<option value="${v}"${v===value?' selected':''}>${text}</option>`).join('')}</select></label>`;
-    return `<fieldset class="cl-shared-appearance cl-title-appearance"><legend>社區名稱外觀</legend><div class="cl-title-fields">
+    return `<fieldset class="cl-shared-appearance cl-title-appearance"><legend>社區名稱</legend><div class="cl-title-fields">
       ${field('fontSize','字級',title.fontSize,fontSizes.map(n=>[n,n+' px']))}
-      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"${custom?'':' hidden'}></button></div>
       ${field('fontWeight','字體粗細',title.fontWeight,[[400,'細'],[600,'中'],[700,'粗']])}
+      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"${custom?'':' hidden'}></button></div>
     </div></fieldset>`;
   }
   function sharedSettingsHTML(){
-    const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六格共用';
+    const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六個共用';
     const inks=[['auto',district?'自動':'原色'],['black','黑字'],['white','白字']];
     if(district)inks.push(['custom','自訂']);
-    return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六格共用外觀'}</legend>
+    return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六個共用'}</legend>
       <label class="cl-height-control"><span>整列高度</span><select data-cl-height aria-label="${scope}整列高度">${heights.map(height=>`<option value="${height}"${look.height===height?' selected':''}>${height} px</option>`).join('')}</select></label>
       <div class="cl-shared-settings-controls">
         <label class="cl-size-control cl-setting-block"><span class="cl-setting-label">字級</span><select data-cl-size aria-label="${scope}字級">${fontSizes.map(size=>`<option value="${size}"${look.fontSize===size?' selected':''}>${size}</option>`).join('')}</select></label>
-        <div class="cl-setting-block"><span class="cl-setting-label">文字顏色</span>${district?'<div class="cl-district-ink-picker">':''}<div class="cl-ink-controls" role="group" aria-label="${scope}文字顏色">${inks.map(([ink,label])=>`<button type="button" data-cl-ink="${ink}" aria-pressed="${look.ink===ink}">${label}</button>`).join('')}</div>${district?`<button type="button" class="mini-color-control" data-district-text aria-label="自訂全部橫桿字色" aria-haspopup="dialog" aria-expanded="false" value="${look.inkColor}" style="--mini-ink:${look.inkColor}"${look.ink==='custom'?'':' hidden' }></button></div>`:''}</div>
         <div class="cl-setting-block"><span class="cl-setting-label">字體粗細</span><div class="cl-weight-controls" role="group" aria-label="${scope}字體粗細">${[[400,'細'],[600,'中'],[700,'粗']].map(([weight,label])=>`<button type="button" data-cl-weight="${weight}" aria-pressed="${look.fontWeight===weight}">${label}</button>`).join('')}</div></div>
+        <div class="cl-setting-block"><span class="cl-setting-label">文字顏色</span>${district?'<div class="cl-district-ink-picker">':''}<div class="cl-ink-controls" role="group" aria-label="${scope}文字顏色">${inks.map(([ink,label])=>`<button type="button" data-cl-ink="${ink}" aria-pressed="${look.ink===ink}">${label}</button>`).join('')}</div>${district?`<button type="button" class="mini-color-control" data-district-text aria-label="自訂全部橫桿字色" aria-haspopup="dialog" aria-expanded="false" value="${look.inkColor}" style="--mini-ink:${look.inkColor}"${look.ink==='custom'?'':' hidden' }></button></div>`:''}</div>
       </div></fieldset>`;
   }
   function updatePreview(){
