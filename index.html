@@ -4971,7 +4971,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04C";
+const APP_VERSION = "2026.12.04D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17401,6 +17401,11 @@ function paintPropertyState(state){
 
 <style id="desktop-quick-edit-style">
 /* The active node stays in its data cell so pointer, IME and keyboard editing share the normal entry points. */
+#tableWrap .tbody-wrap .ptable .tcell[data-field][contenteditable="true"] {
+  background-color: var(--card);
+  color: var(--ink) !important; /* Override saved column ink on the editor surface. */
+  caret-color: currentColor;
+}
 #tableWrap .ptable .tcell[data-field][contenteditable="true"]:focus {
   box-shadow: inset 0 0 0 1px var(--border-strong, #658683);
   outline: none;
