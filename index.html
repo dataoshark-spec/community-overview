@@ -2536,7 +2536,14 @@ button.cl-district-bar{cursor:pointer;}
 .cl-order-grip:active{cursor:grabbing;}
 .cl-order-grip:focus-visible{outline:2px solid var(--accent-deep);border-radius:5px;}
 .cl-name-row{position:relative;border-radius:8px;}
-.cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;background:var(--surface-2);border-radius:7px;}
+.cl-order-grip .cl-grip-pad{display:grid;place-items:center;align-self:stretch;min-width:22px;}
+.cl-title-fields{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;}
+.cl-title-field{display:grid;gap:5px;min-width:0;}
+.cl-title-field select{width:100%;min-width:0;min-height:36px;}
+.cl-title-color{display:flex;align-items:end;gap:4px;min-width:0;}.cl-title-color label{flex:1;}
+.cl-title-color .mini-color-control{width:32px;height:36px;flex:none;}
+.cl-title-color [hidden]{display:none;}
+@media(max-width:480px){.cl-title-fields{grid-template-columns:1fr 1fr;}.cl-title-color{grid-column:1/-1;grid-row:2;}.cl-title-field select{min-height:44px;}}
 .cl-link-name-fields.is-reordering .cl-name-row:not(.cl-moving){transition:transform .14s ease;}
 .cl-link-name-fields .cl-moving{z-index:2;background:var(--surface-2);box-shadow:0 2px 8px #20344026;}
 .cl-link-name-fields .cl-moving .fo-input{background:var(--surface-2);}
@@ -4225,6 +4232,14 @@ function communityFeatures(value){
    const communities=source.communities.map(entry=>{if(!obj(entry))fail('社區連結不正確');const name=text(entry.name,5000,false);if(seen.has(name))fail('社區連結名稱重複');seen.add(name);if(!Array.isArray(entry.urls)||entry.urls.length!==6)fail('社區連結需要六格網址');return {name,urls:entry.urls.map(url)};});
    const a=source.appearance;if(!obj(a)||![32,28,26,24,22].includes(a.height)||!(Number.isInteger(a.fontSize)&&a.fontSize>=12&&a.fontSize<=24)||![400,600,700].includes(a.fontWeight)||!['auto','black','white'].includes(a.ink)||(a.background!==null&&(typeof a.background!=='string'||!/^#[0-9a-f]{6}$/i.test(a.background))))fail('社區連結外觀設定不正確');
    result={names,communities,appearance:{height:a.height,background:a.background,fontSize:a.fontSize,fontWeight:a.fontWeight,ink:a.ink}};
+   if(own(a,'titleStyle')){
+    const t=a.titleStyle;if(!obj(t))fail('社區名稱外觀設定不正確');
+    const title={};
+    if(own(t,'fontSize')){if(!Number.isInteger(t.fontSize)||t.fontSize<12||t.fontSize>24)fail('社區名稱字級不正確');title.fontSize=t.fontSize;}
+    if(own(t,'fontWeight')){if(![400,600,700].includes(t.fontWeight))fail('社區名稱粗細不正確');title.fontWeight=t.fontWeight;}
+    if(own(t,'ink')){if(typeof t.ink!=='string'||!(/^(?:black|white|#[0-9a-fA-F]{6})$/).test(t.ink))fail('社區名稱字色不正確');title.ink=t.ink;}
+    if(Object.keys(title).length)result.appearance.titleStyle=title;
+   }
    if(own(source,'order')){
     const order=source.order;
     if(!Array.isArray(order)||order.length!==6||new Set(order).size!==6||!order.every(id=>Number.isInteger(id)&&id>=0&&id<6))fail('六格連結順序不正確');
@@ -5011,7 +5026,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05F";
+const APP_VERSION = "2026.12.05G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15893,6 +15908,7 @@ function paintPropertyState(state){
     else if(strict&&shared.fontWeight!=null)throw new Error('請選擇細、中或粗。');
     if(['auto','black','white'].includes(shared.ink))result.ink=shared.ink;
     else if(strict)throw new Error('共用文字顏色不正確。');
+    if(value.titleStyle)result.titleStyle={...value.titleStyle};
     return result;
   }
   const originalOrder=[0,1,2,3,4,5]; // 0 identifies the community name; 1–5 reference stored URL slots 0–4.
@@ -16000,6 +16016,10 @@ function paintPropertyState(state){
     const communityCell=document.createElement('div');
     communityCell.className='cl-link-slot cl-community-name';styleSlot(communityCell,look);
     const communityText=document.createElement('span');communityText.className='cl-community-name-text';
+    const titleStyle=look.titleStyle;
+    if(titleStyle?.fontSize)communityText.style.fontSize=titleStyle.fontSize+'px';
+    if(titleStyle?.fontWeight)communityText.style.fontWeight=titleStyle.fontWeight;
+    if(titleStyle?.ink)communityText.style.color=titleStyle.ink;
     communityText.textContent=preview?'社區名稱':community;communityCell.title=preview?'社區名稱':community;
     if(count!=null){
       const name=document.createElement('span');name.className='cl-counted-name';name.textContent=community;
@@ -16134,7 +16154,7 @@ function paintPropertyState(state){
     list.innerHTML=editor.order.map((id,index)=>{
       const position='第 '+(index+1)+' 格',name=id===0?'社區名稱':editor.names[id-1];
       const input=id===0?'value="社區名稱" disabled':`data-name-slot="${id-1}" maxlength="24" value="${esc(name)}" placeholder="留白顯示－" autocomplete="off"`;
-      return `<div class="cl-name-row${id===0?' cl-name-fixed':''}" data-link-id="${id}"><button type="button" class="cl-order-grip" data-order-grip aria-label="${esc(position+' '+name+'，調整位置')}" title="拖曳或用上下方向鍵調整位置"><span class="cl-grip-pad" aria-hidden="true"><span class="manager-grip"></span></span><span class="cl-grip-position">${position}</span></button><input class="fo-input" aria-label="${position}名稱" ${input}></div>`;
+      return `<div class="cl-name-row${id===0?' cl-name-fixed':''}" data-link-id="${id}"><button type="button" class="cl-order-grip" data-order-grip aria-label="${esc(position+' '+name+'，調整位置')}" title="拖曳或用上下方向鍵調整位置"><span class="cl-grip-pad" aria-hidden="true"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="4" r="1.5"/><circle cx="10" cy="4" r="1.5"/><circle cx="4" cy="9" r="1.5"/><circle cx="10" cy="9" r="1.5"/><circle cx="4" cy="14" r="1.5"/><circle cx="10" cy="14" r="1.5"/></svg></span><span class="cl-grip-position">${position}</span></button><input class="fo-input" aria-label="${position}名稱" ${input}></div>`;
     }).join('');
   }
   function moveName(from,to){
@@ -16231,6 +16251,16 @@ function paintPropertyState(state){
       moveName(from,Math.max(0,Math.min(5,from+(event.key==='ArrowUp'?-1:1))));
     });
   }
+  function titleSettingsHTML(){
+    const title=editor.draft.titleStyle||{};
+    const custom=validHex(title.ink), color=custom?title.ink:'#465A65';
+    const field=(key,label,value,choices)=>`<label class="cl-title-field"><span class="cl-setting-label">${label}</span><select data-cl-title-field="${key}" aria-label="社區名稱${label}"><option value="">沿用共用</option>${choices.map(([v,text])=>`<option value="${v}"${v===value?' selected':''}>${text}</option>`).join('')}</select></label>`;
+    return `<fieldset class="cl-shared-appearance cl-title-appearance"><legend>社區名稱外觀</legend><div class="cl-title-fields">
+      ${field('fontSize','字級',title.fontSize,fontSizes.map(n=>[n,n+' px']))}
+      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"${custom?'':' hidden'}></button></div>
+      ${field('fontWeight','字體粗細',title.fontWeight,[[400,'細'],[600,'中'],[700,'粗']])}
+    </div></fieldset>`;
+  }
   function sharedSettingsHTML(){
     const look=editor.draft,district=editor.kind==='district',scope=district?'全部重劃區橫桿':'六格共用';
     const inks=[['auto',district?'自動':'原色'],['black','黑字'],['white','白字']];
@@ -16278,7 +16308,7 @@ function paintPropertyState(state){
       updatePreview();
     }else if(kind==='names'){
       editor.names=names.slice();editor.order=displayOrder.slice();editor.draft=normalizeAppearance(appearance);
-      dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">拖曳格號可調整順序，儲存後套用到所有社區，網址會跟著名稱移動。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
+      dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">拖曳格號可調整順序，儲存後套用到所有社區，網址會跟著名稱移動。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}${titleSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
       renderNameRows();bindNameOrder();updatePreview();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
@@ -16395,6 +16425,16 @@ function paintPropertyState(state){
   });
   function changeSetting(event){
     if(!editor||editor.kind==='url')return;const input=event.target;
+    if(editor.kind==='names'&&(input.hasAttribute('data-cl-title-field')||input.hasAttribute('data-title-color'))){
+      const key=input.dataset.clTitleField||'ink',title=editor.draft.titleStyle||{};
+      const swatch=dialog.querySelector('[data-title-color]');
+      if(!input.value)delete title[key];
+      else title[key]=key==='ink'?(input.value==='custom'?swatch.value:input.value):Number(input.value);
+      swatch.hidden=!validHex(title.ink);
+      if(Object.keys(title).length)editor.draft.titleStyle=title;
+      else delete editor.draft.titleStyle;
+      updatePreview();return;
+    }
     if(input.hasAttribute('data-district-text')){editor.draft.inkColor=input.value.toUpperCase();updatePreview();return;}
     if(input.hasAttribute('data-name-slot'))editor.names[Number(input.dataset.nameSlot)]=input.value;
     else if(input.hasAttribute('data-cl-height')){const value=Number(input.value);if(heights.includes(value))editor.draft.height=value;}
