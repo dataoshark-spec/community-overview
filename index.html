@@ -2114,8 +2114,8 @@ button.cl-district-bar{cursor:pointer;}
 .cl-size-control select{min-width:56px;}
 .cl-height-control{position:relative;}
 .cl-height-control select{
-  appearance:none;box-sizing:border-box;width:88px;padding-inline:20px;
-  text-align:center;text-align-last:center;font-variant-numeric:tabular-nums;
+  appearance:none;box-sizing:border-box;width:72px;padding-inline:10px 24px;
+  text-align:start;text-align-last:start;font-variant-numeric:tabular-nums;
 }
 .cl-height-control::after{
   content:"";position:absolute;inset-inline-end:11px;top:50%;width:6px;height:6px;
@@ -2939,7 +2939,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     const r=owner.getBoundingClientRect(),view=window.visualViewport;
     const left=view?.offsetLeft||0,top=view?.offsetTop||0,w=view?.width||innerWidth,h=view?.height||innerHeight;
     const below=top+h-r.bottom-10,above=r.top-top-10,up=below<Math.min(220,menu.scrollHeight)&&above>below;
-    const width=Math.min(Math.max(88,r.width),w-16);
+    const width=Math.min(owner.hasAttribute('data-cl-height')?r.width:Math.max(88,r.width),w-16);
     menu.style.width=width+'px';menu.style.maxHeight=Math.max(32,Math.min(260,up?above:below))+'px';
     menu.style.left=Math.max(left+8,Math.min(r.left,left+w-width-8))+'px';
     menu.style.top=(up?r.top-4-menu.offsetHeight:r.bottom+4)+'px';
@@ -5069,7 +5069,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05L";
+const APP_VERSION = "2026.12.05M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16342,7 +16342,7 @@ function paintPropertyState(state){
     const inks=[['auto',district?'自動':'原色'],['black','黑字'],['white','白字']];
     if(district)inks.push(['custom','自訂']);
     return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六格共用'}</legend>
-      <label class="cl-height-control"><span>整列高度</span><select data-cl-height aria-label="${scope}整列高度">${heights.map(height=>`<option value="${height}"${look.height===height?' selected':''}>${height} px</option>`).join('')}</select></label>
+      <div class="cl-height-control"><span>整列高度</span><select data-cl-height aria-label="${scope}整列高度">${heights.map(height=>`<option value="${height}"${look.height===height?' selected':''}>${height} px</option>`).join('')}</select></div>
       <div class="cl-shared-settings-controls">
         <label class="cl-size-control cl-setting-block"><span class="cl-setting-label">字級</span><select data-cl-size aria-label="${scope}字級">${fontSizes.map(size=>`<option value="${size}"${look.fontSize===size?' selected':''}>${size}</option>`).join('')}</select></label>
         <div class="cl-setting-block"><span class="cl-setting-label">字體粗細</span><div class="cl-weight-controls" role="group" aria-label="${scope}字體粗細">${[[400,'細'],[600,'中'],[700,'粗']].map(([weight,label])=>`<button type="button" data-cl-weight="${weight}" aria-pressed="${look.fontWeight===weight}">${label}</button>`).join('')}</div></div>
