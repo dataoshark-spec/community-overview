@@ -1303,6 +1303,11 @@ async function openCommunityTarget(value){
   /* 外圈焦框(勿用 inset:易被相鄰格/gen-edge 蓋成「缺一邊」);z-index 高於 gen-edge(3) */
   /* 內縮焦框:外圈會被 overflow／下一列 hover 裁掉 */
   .tcell:not(.tneed):focus,.tcell.tneed:focus-visible{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);border-radius:5px;overflow:hidden;text-overflow:clip;position:relative;z-index:6;}
+  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:focus{box-shadow:none;}
+  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:focus::after{
+    content:"";position:absolute;inset:0 var(--cell-cut-right,0px) 0 var(--cell-cut-left,0px);
+    border-radius:5px;box-shadow:inset 0 0 0 2px var(--accent);pointer-events:none;
+  }
   .ptable :where(.topt-trigger,.tcat-trigger,.tdel button,.tdue-btn):focus-visible{box-shadow:var(--focus-ring-inset);}
   .ptable tbody tr:has(:focus-visible),
   .ptable tbody tr:has(.tcell:not(.tneed):focus,.tcell.tneed:focus-visible){position:relative;z-index:5;}
@@ -2412,7 +2417,7 @@ button.cl-district-bar{cursor:pointer;}
     position:relative;
     &::before{
       content:attr(data-hover-heading) / "";
-      position:absolute;inset:0;z-index:1;display:grid;place-items:center;
+      position:absolute;inset:0 var(--cell-cut-right,0px) 0 var(--cell-cut-left,0px);z-index:1;display:grid;place-items:center;
       pointer-events:none;user-select:none;overflow:hidden;white-space:nowrap;
       font:400 11px/1.1 system-ui,sans-serif;
       color:var(--status-row-ink,var(--ink-soft));opacity:.85;
@@ -5026,7 +5031,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05G";
+const APP_VERSION = "2026.12.05H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7186,6 +7191,24 @@ window.addEventListener("pointermove", e => {
 function _rzEnd(){ if (!_rz) return; const moved = _rz.moved; _rz.h.classList.remove("dragging"); document.body.classList.remove("col-resizing"); _rz = null; if (moved){ saveColW(); onLocalChange("settings"); } }
 window.addEventListener("pointerup", _rzEnd);
 window.addEventListener("pointercancel", _rzEnd);
+// Match cell feedback to the part visible between the marker gutter and scrollbar.
+function updateCellEdges(td,body){
+  if(!td)return;
+  const rect=td.getBoundingClientRect(),pane=body.getBoundingClientRect();
+  const start=Math.max(0,pane.left+body.clientLeft+parseFloat(getComputedStyle(body).paddingLeft)-rect.left);
+  const end=Math.max(0,rect.left+td.clientWidth-(pane.left+body.clientLeft+body.clientWidth));
+  for(const [key,value] of [['--cell-cut-left',start],['--cell-cut-right',end]]){
+    if(value>0)td.style.setProperty(key,value+'px');else td.style.removeProperty(key);
+  }
+  td.toggleAttribute('data-cut-edge',start>0||end>0);
+}
+for(const type of ['pointerover','focusin']){
+  tableWrap.addEventListener(type,event=>{
+    const td=event.target.closest('td[data-hover-heading]');
+    if(!td||td.contains(event.relatedTarget))return;
+    const body=td.closest('.tbody-wrap');if(body)updateCellEdges(td,body);
+  });
+}
 function bindTableScrollSync(headWrap, bodyWrap){
   if (tableWrap._scrollUnbind){ tableWrap._scrollUnbind(); tableWrap._scrollUnbind = null; }
   // Programmatic scroll events arrive later, after the originating handler returns.
@@ -7198,11 +7221,19 @@ function bindTableScrollSync(headWrap, bodyWrap){
     target.scrollLeft = left;
     mirrored.set(target,target.scrollLeft);
   }
-  const onBody = () => follow(bodyWrap,headWrap);
+  let previousLeft=bodyWrap.scrollLeft;
+  function refreshEdges(){
+    for(const td of bodyWrap.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,bodyWrap);
+  }
+  const resize=new ResizeObserver(refreshEdges);resize.observe(bodyWrap);
+  const onBody=()=>{
+    follow(bodyWrap,headWrap);
+    if(previousLeft!==bodyWrap.scrollLeft){previousLeft=bodyWrap.scrollLeft;refreshEdges();}
+  };
   const onHead = () => follow(headWrap,bodyWrap);
   bodyWrap.addEventListener("scroll", onBody);
   headWrap.addEventListener("scroll", onHead);
-  tableWrap._scrollUnbind = () => { bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
+  tableWrap._scrollUnbind = () => { resize.disconnect(); bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
 }
 // 備註欄拖曳選字:關掉表頭/表身水平 overflow(勿用 scrollLeft 對拉,會震盪→標題狂晃)
 (function(){
@@ -13577,7 +13608,7 @@ function openManagerDelete(trigger,name){
         if(listView.classList.contains('active'))saveNav('list',currentCat);
       });
       if(!ok){error.textContent=CommunityData.lastError||'尚未刪除';return;}
-      dialog.dataset.successor=target;dialog.close();toast('已刪除'+label);
+      dialog.dataset.successor=target;dialog.close();toast('已刪除'+label+'選項「'+name+'」');
     }catch(err){error.textContent=err.message;}
   };
   dialog.showModal();(used?chooser:dialog.querySelector('[data-dismiss]')).focus({preventScroll:true});
@@ -15308,7 +15339,7 @@ function paintPropertyState(state){
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
     menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
-      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除 ${esc(opt.name)} 選項">刪除</button></div>`).join('')+
+      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
       `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
@@ -15615,7 +15646,7 @@ function paintPropertyState(state){
         for(const section of ['catalogs','locations','links','orders','districtBars','districtTabs'])if(Object.hasOwn(proposal.features,section))features[section]=proposal.features[section];
       },proposal.changes,{...saveOptions(),baseItems:base.items,baseFeatures:base.features,managerCats:managedKey?cats.filter(c=>c.key!==managedKey):null});
       if(!ok){error(CommunityData.lastError||'尚未刪除成功，請重試。');return;}
-      close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toast('已刪除「'+from+'」選項');
+      close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toast('已刪除'+labels[field]+'選項「'+from+'」');
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
 
