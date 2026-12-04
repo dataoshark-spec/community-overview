@@ -3063,10 +3063,11 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 }
 #tableWrap .tbody-wrap td.bulk-cell{background:color-mix(in srgb,var(--accent) 22%,var(--card))!important;box-shadow:inset 0 0 0 1px var(--accent-deep)!important}
 #tableWrap td.bulk-cell>*{background:transparent!important;outline:none!important}
-/* Selected tinted cells keep the surface their text was chosen for. */
-#tableWrap .tbody-wrap :is(tr.tsel-row > td, td.bulk-cell):is([data-field-tint], tr[data-status-row-tint] > td) {
-  background: var(--status-row-bg, var(--field-tint-bg)) !important;
-  box-shadow: inset 0 0 0 2px var(--trash-ink, var(--field-tint-ink)) !important;
+/* Keep the original column ink for image export. Only the selected text is painted in the theme ink. */
+@media (forced-colors: none) {
+  #tableWrap .tbody-wrap :is(td.bulk-cell, tr.tsel-row > td):not(.tdel):is([data-field-tint], tr[data-row-ink] > td) {
+    -webkit-text-fill-color: var(--ink);
+  }
 }
 #tableWrap.bulk-on,#tableWrap.bulk-on .tbody-wrap td{user-select:none}
 #tableWrap:focus{outline:none}
@@ -4983,7 +4984,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04G";
+const APP_VERSION = "2026.12.04H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
