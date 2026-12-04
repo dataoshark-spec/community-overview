@@ -2562,7 +2562,6 @@ button.cl-district-bar{cursor:pointer;}
 @media(forced-colors:active){.cl-shared-appearance select:focus-visible:not([data-pointer-focus]){outline-color:Highlight;}}
 .cl-title-color{display:flex;align-items:end;gap:4px;min-width:0;}.cl-title-color label{flex:1;}
 .cl-title-color .mini-color-control{width:32px;height:36px;flex:none;}
-.cl-title-color [hidden]{display:none;}
 @media(max-width:480px){.cl-title-fields{grid-template-columns:1fr 1fr;}.cl-title-color{grid-column:1/-1;grid-row:2;}.cl-title-field select{min-height:44px;}.cl-title-field::after{bottom:20px;}}
 .cl-link-name-fields.is-reordering .cl-name-row:not(.cl-moving){transition:transform .14s ease;}
 .cl-link-name-fields .cl-moving{z-index:2;background:var(--surface-2);box-shadow:0 2px 8px #20344026;}
@@ -3306,9 +3305,11 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 /* Compact color controls use the same editable palette as link and marker settings. */
 (()=>{
   let active=null;
-  function close(){
+  function close(applied=false){
     if(!active)return;
-    const {dialog,widget,trigger,abort}=active;active=null;abort.abort();widget.destroy();
+    const {dialog,widget,trigger,abort,inkMode,previousMode}=active;
+    if(inkMode && applied!==true)inkMode.value=previousMode;
+    active=null;abort.abort();widget.destroy();
     dialog.close();dialog.remove();trigger.setAttribute('aria-expanded','false');
     if(trigger.isConnected)trigger.focus({preventScroll:true});
   }
@@ -3323,7 +3324,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     let color=original;
     const widget=CommunityLinkColorPicker.mount(dialog.querySelector('.mini-palette'),{color:original,resetTo:original,onPreview(value){color=value||original}});
     const abort=new AbortController();
-    active={dialog,widget,trigger,abort};
+    const inkMode=trigger.closest('.cl-title-color')?.querySelector('[data-cl-title-field="ink"]');
+    const previousMode=inkMode?.value;
+    if(inkMode)inkMode.value='custom';
+    active={dialog,widget,trigger,abort,inkMode,previousMode};
     const palette=dialog.querySelector('.clcp-inline');
     palette.removeAttribute('aria-labelledby');palette.setAttribute('aria-label','選色');
     const head=palette.querySelector('.clcp-inline-head');
@@ -3342,7 +3346,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         trigger.value=color;trigger.style.setProperty('--mini-ink',color);
         trigger.dispatchEvent(new Event('input',{bubbles:true}));trigger.dispatchEvent(new Event('change',{bubbles:true}));
       }
-      close();
+      close(true);
     }
     dialog.querySelector('.mini-close').onclick=close;dialog.querySelector('[data-mini-cancel]').onclick=close;
     dialog.querySelector('[data-mini-apply]').onclick=apply;
@@ -5049,7 +5053,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05J";
+const APP_VERSION = "2026.12.05K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16307,7 +16311,7 @@ function paintPropertyState(state){
     return `<fieldset class="cl-shared-appearance cl-title-appearance"><legend>社區名稱</legend><div class="cl-title-fields">
       ${field('fontSize','字級',title.fontSize,fontSizes.map(n=>[n,n+' px']))}
       ${field('fontWeight','字體粗細',title.fontWeight,[[400,'細'],[600,'中'],[700,'粗']])}
-      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"${custom?'':' hidden'}></button></div>
+      <div class="cl-title-color">${field('ink','文字顏色',custom?'custom':title.ink,[['black','黑字'],['white','白字'],['custom','自訂']])}<button type="button" class="mini-color-control" data-title-color aria-label="自訂社區名稱字色" aria-haspopup="dialog" aria-expanded="false" value="${color}" style="--mini-ink:${color}"></button></div>
     </div></fieldset>`;
   }
   function sharedSettingsHTML(){
@@ -16479,7 +16483,6 @@ function paintPropertyState(state){
       const swatch=dialog.querySelector('[data-title-color]');
       if(!input.value)delete title[key];
       else title[key]=key==='ink'?(input.value==='custom'?swatch.value:input.value):Number(input.value);
-      swatch.hidden=!validHex(title.ink);
       if(Object.keys(title).length)editor.draft.titleStyle=title;
       else delete editor.draft.titleStyle;
       updatePreview();return;
