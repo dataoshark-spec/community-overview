@@ -2218,7 +2218,8 @@ button.cl-district-bar{cursor:pointer;}
 }
 
 /* Keep the URL caption beside its input on one compact row. */
-.cl-url-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;}
+.cl-url-row .cl-copy:disabled{opacity:.45;cursor:default;}
+.cl-url-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;}
 .cl-url-row .cl-url-label{margin:0;white-space:nowrap;}
 .cl-url-row .fo-input{width:100%;min-width:0;box-sizing:border-box;}
 
@@ -4984,7 +4985,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.04H";
+const APP_VERSION = "2026.12.04I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16225,7 +16226,28 @@ function paintPropertyState(state){
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
       const url=communities.get(community)?.[slot]||'';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
+      const input=dialog.querySelector('#communityLinkURL');
+      const copy=dialog.querySelector('[data-cl-copy]');
+      const updateCopy=()=>{copy.disabled=!input.value.trim();};
+      updateCopy();
+      input.addEventListener('input',updateCopy);
+      copy.addEventListener('click',async ()=>{
+        const text=input.value;
+        if(!text.trim())return;
+        try{
+          await navigator.clipboard.writeText(text);
+        }catch{
+          if(!input.isConnected||input.value!==text)return;
+          if(!legacyCopy(text)){
+            input.focus();input.select();
+            toast('請手動複製已選取的連結');
+            return;
+          }
+          copy.focus({preventScroll:true});
+        }
+        if(input.isConnected)toast('已複製連結');
+      });
     }
     lockOverlay();backdrop.classList.add('open');namesButton.setAttribute('aria-expanded',String(kind==='names'));
     const initialFocus=dialog.querySelector(kind==='url'?'#communityLinkURL':'#communityLinkTitle');
@@ -16308,7 +16330,7 @@ function paintPropertyState(state){
     const button=event.target.closest('button');if(!button||!editor)return;
     if(button.hasAttribute('data-cl-close')){close();return;}
     if(button.hasAttribute('data-cl-save')){commit();return;}
-    if(button.hasAttribute('data-cl-clear')){dialog.querySelector('#communityLinkURL').value='';dialog.querySelector('#communityLinkURL').focus();return;}
+    if(button.hasAttribute('data-cl-clear')){const input=dialog.querySelector('#communityLinkURL');input.value='';input.dispatchEvent(new Event('input'));input.focus();return;}
     if(editor.kind==='url')return;
     if(button.hasAttribute('data-district-mode')){editor.draft.mode=button.dataset.districtMode;updatePreview();return;}
     if(button.hasAttribute('data-cl-ink')){editor.draft.ink=button.dataset.clInk;updatePreview();}
