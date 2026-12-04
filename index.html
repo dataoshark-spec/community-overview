@@ -588,6 +588,13 @@ async function openCommunityTarget(value){
   .tabs-row{display:flex;align-items:center;gap:8px;padding:12px 18px 0;}
   .tabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px;margin:-4px -2px;}   /* 給焦點外光一點空間,避免被裁 */
   .tabs::-webkit-scrollbar{display:none;}
+  .filter-tab-nav{display:flex;flex:none;gap:2px;}
+  .filter-tab-nav[hidden]{display:none;}
+  .filter-tab-nav button{width:28px;height:32px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-soft);font:inherit;cursor:pointer;}
+  .filter-tab-nav button:disabled{opacity:.4;cursor:default;}
+  .filter-tab-nav svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none;}
+  #tabs{user-select:none;}
+  #tabs.is-dragging,#tabs.is-dragging .tab{cursor:grabbing;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
     color:var(--ink-soft);font-size:1.25rem;line-height:1;cursor:pointer;display:grid;place-items:center;
     transition:background .15s ease,border-color .15s ease,color .15s ease;}
@@ -3463,6 +3470,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="tabs" id="tabs">
           <button type="button" id="allListTab" class="tab active" data-cat="" aria-pressed="true">全部</button>
         </div>
+        <div class="filter-tab-nav" id="filterTabNav" hidden>
+          <button type="button" aria-label="向左捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
+          <button type="button" aria-label="向右捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+        </div>
         <button class="cat-manage" id="catManage" aria-label="社區／重劃區管理" title="社區／重劃區管理" aria-haspopup="dialog" aria-controls="catBg">＋</button>
       </div>
       <div class="search">
@@ -5069,7 +5080,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05N";
+const APP_VERSION = "2026.12.05O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5720,8 +5731,6 @@ const SORTS = [
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
   {key:"price_desc", label:"售價額 高→低"},
   {key:"price_asc",  label:"售價額 低→高"},
-  {key:"due_asc",    label:"到期日 近→遠"},
-  {key:"due_desc",   label:"到期日 遠→近"},
 ];
 function availableSortMode(key){return key==='custom'||key==='group_community'?'group_plan_unit':key;}
 function sortGrouping(key){ return key==="group_plan_unit" ? "planUnit" : key==="group_community" ? "community" : "none"; }
@@ -5923,26 +5932,6 @@ function sortCommunityGroups(list,byPlanUnit){
     || compare(a.community,b.community) || a.index-b.index).map(row=>row.item);
 }
 function sortList(list){
-  const dueNum = d => { const n = parseInt(String(d.due||"").replace(/\D/g,""),10); return isNaN(n) ? null : n; };
-  // 只衍生顯示順序，不修改物件、生成名稱或儲存資料。
-  const names = new Map();
-  const fileNameKey = d => { if(!names.has(d)) names.set(d,windowsNameCompare.key(buildFileName(d))); return names.get(d); };
-  const byName = (a,b) => {
-    const compared = windowsNameCompare.compareKeys(fileNameKey(a),fileNameKey(b));
-    if(compared) return compared;
-    const x=String(a.id||""), y=String(b.id||"");
-    return x<y ? -1 : x>y ? 1 : 0;
-  };
-  const byDue = dir => (a,b) => {
-    const aUnknown = dueValue(a) === UNKNOWN_DUE, bUnknown = dueValue(b) === UNKNOWN_DUE;
-    if(aUnknown !== bUnknown) return aUnknown ? 1 : -1;
-    const x=dueNum(a), y=dueNum(b);
-    if(x===null&&y===null) return dir*byName(a,b);
-    if(x===null) return dir; // 沿用空白日期視為最遠的規則。
-    if(y===null) return -dir;
-    if(x!==y) return dir*(x-y);
-    return dir*byName(a,b); // 同日依完整生成檔名；升降冪完整反向。
-  };
   const mode=visibleSort();
   const arr = list.slice();
   switch (mode){
@@ -5951,8 +5940,6 @@ function sortList(list){
     case "group_community": return sortCommunityGroups(arr,false);
     case "price_desc": arr.sort((a,b)=>(Number(b.price)||0)-(Number(a.price)||0)); break;
     case "price_asc":  arr.sort((a,b)=>(Number(a.price)||0)-(Number(b.price)||0)); break;
-    case "due_asc":    arr.sort(byDue(1));  break;
-    case "due_desc":   arr.sort(byDue(-1)); break;
   }
   return arr;
 }
@@ -7348,9 +7335,7 @@ function openTableDueCal(trigger){
       const previousDue = dueValue(cur);
       if (previousDue === nv) return;
       setDueValue(cur,nv); cur.updatedAt = Date.now(); saveItems(); onLocalChange("data");
-      const dueSorted = currentSort === "due_asc" || currentSort === "due_desc";
-      const changedUnknown = previousDue === UNKNOWN_DUE || nv === UNKNOWN_DUE;
-      if(!matchesDueFilter(cur) || (dueSorted && changedUnknown)){applyFilter();return;}
+      if(!matchesDueFilter(cur)){applyFilter();return;}
       if (trigger.isConnected){                          // 觸發鈕仍在畫面:就地更新到期色(按鈕+整列)
         trigger.textContent = tableDueLabel(nv); trigger.title = nv; trigger.dataset.fullDue = nv; trigger.setAttribute("aria-label", "到期日 " + nv);
         const ds = dueStatus(nv);
@@ -8789,6 +8774,56 @@ document.getElementById("cats").addEventListener("click", e => {
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); });
 document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList("",{district:""}); searchEl.focus(); });
+// Desktop navigation for overflowing filter tabs. Touch and horizontal wheel gestures stay native.
+function bindFilterTabScrolling(strip){
+  const nav=document.getElementById('filterTabNav'),prev=nav.firstElementChild,next=nav.lastElementChild;
+  const desktop=matchMedia('(any-pointer:fine)');
+  const maxOffset=()=>strip.scrollWidth-strip.clientWidth;
+  function updateEnds(){
+    prev.disabled=strip.scrollLeft<=1;
+    next.disabled=strip.scrollLeft>=maxOffset()-1;
+  }
+  function updateLayout(){
+    const reserved=nav.hidden?0:nav.offsetWidth+parseFloat(getComputedStyle(strip.parentElement).columnGap);
+    nav.hidden=!desktop.matches || !strip.clientWidth || maxOffset()<=reserved+1;
+    updateEnds();
+  }
+  for(const [button,direction] of [[prev,-1],[next,1]]){
+    button.addEventListener('click',()=>{strip.scrollLeft+=direction*Math.max(1,strip.clientWidth-24);updateEnds();});
+  }
+  new ResizeObserver(updateLayout).observe(strip);
+  new MutationObserver(updateLayout).observe(strip,{childList:true});
+  document.fonts.ready.then(updateLayout);
+  desktop.addEventListener('change',updateLayout);
+  strip.addEventListener('scroll',updateEnds,{passive:true});
+  strip.addEventListener('wheel',event=>{
+    if(!desktop.matches||event.ctrlKey||event.shiftKey||event.deltaX||!event.deltaY)return;
+    const scale=event.deltaMode===1?16:event.deltaMode===2?strip.clientWidth:1;
+    const before=strip.scrollLeft;
+    strip.scrollLeft+=event.deltaY*scale;
+    if(strip.scrollLeft!==before)event.preventDefault();
+  },{passive:false});
+  let drag=null,blockClick=false;
+  strip.addEventListener('pointerdown',event=>{
+    blockClick=false;
+    if(event.pointerType!=='mouse'||event.button!==0||maxOffset()<=1)return;
+    drag={id:event.pointerId,x:event.clientX,left:strip.scrollLeft};
+  });
+  strip.addEventListener('pointermove',event=>{
+    if(!drag||drag.id!==event.pointerId)return;
+    if(!(event.buttons&1)){drag=null;return;}
+    const dx=event.clientX-drag.x;
+    if(!blockClick && Math.abs(dx)<5)return;
+    if(!blockClick){blockClick=true;strip.setPointerCapture(event.pointerId);strip.classList.add('is-dragging');}
+    strip.scrollLeft=drag.left-dx;
+  });
+  function end(){drag=null;strip.classList.remove('is-dragging');}
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])strip.addEventListener(type,end);
+  strip.addEventListener('click',event=>{
+    if(blockClick&&event.detail){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}
+  },true);
+}
+bindFilterTabScrolling(allListTab.parentNode);
 allListTab.parentNode.addEventListener("click",event=>{
   const button=event.target.closest('.tab');if(!button)return;
   flushEditing();if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
@@ -8914,11 +8949,8 @@ const sortSel = document.getElementById("sortSel");
 const sortBtn = document.getElementById("sortBtn");
 const sortTxt = document.getElementById("sortTxt");
 const sortMenu = document.getElementById("sortMenu");
-function sortAllowedHere(option){
-  return viewMode!=="table" || !option.key.startsWith("due_");
-}
 function visibleSort(){
-  return SORTS.some(s=>s.key===currentSort && sortAllowedHere(s)) ? currentSort : "group_plan_unit";
+  return SORTS.some(s=>s.key===currentSort) ? currentSort : "group_plan_unit";
 }
 function visibleSortOption(){
   const key=visibleSort();
@@ -8953,7 +8985,7 @@ function renderSortOptions(){
   sortMenu.dataset.view=viewMode;
   sortMenu.dataset.selected=selected;
   sortMenu.dataset.rangeOrder=rangeOrderKey();
-  sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.filter(sortAllowedHere).map(s => `
+  sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.map(s => `
     <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option">
       <span class="sort-copy"><span class="nm">${s.label}${s.suffix ? `<span class="sort-label-suffix">${s.suffix}</span>` : ""}</span>${s.description ? `<span class="sort-help">${s.description}</span>` : ""}</span>
       <span class="chk">✓</span>
@@ -8961,7 +8993,7 @@ function renderSortOptions(){
   sortMenu.querySelectorAll(".cselect-opt").forEach(o => o.classList.toggle("sel", !tableRangeOrder() && o.dataset.key === visibleSortOption()));
 }
 function setSort(key){
-  currentSort = SORTS.some(s => s.key === key && sortAllowedHere(s)) ? key : "group_plan_unit";
+  currentSort = SORTS.some(s => s.key === key) ? key : "group_plan_unit";
   customOrder.enabled=currentSort==="custom";
   updateSortLabel();
   sortMenu.querySelectorAll(".cselect-opt").forEach(o => o.classList.toggle("sel", o.dataset.key === visibleSortOption()));
@@ -16900,7 +16932,7 @@ function paintPropertyState(state){
 })(typeof window==='object'?window:globalThis,function(){
   'use strict';
   const kinds={group_plan_unit:'planUnit',group_community:'community',custom:'property'};
-  const modes=['group_plan_unit','group_community','custom','price_desc','price_asc','due_asc','due_desc'];
+  const modes=['group_plan_unit','group_community','custom','price_desc','price_asc'];
   const copy=value=>JSON.parse(JSON.stringify(value));
   const validMode=mode=>modes.includes(mode)?mode:'group_plan_unit';
   function legacy(settings,epoch,initialMode){
@@ -17033,7 +17065,7 @@ function paintPropertyState(state){
   applySettings=function(...args){const result=originalApplySettings(...args);refreshProfiles();renderSortOptions();return result;};
   setSort=function(key){
     if(customOrderOpen())return false;
-    const choice=SORTS.some(entry=>entry.key===key&&sortAllowedHere(entry))?key:'group_plan_unit';
+    const choice=SORTS.some(entry=>entry.key===key)?key:'group_plan_unit';
     const mode=choice==='group_plan_simple'?'group_plan_unit':choice;
     flushEditing();if(window._saveBlocked)return false;
     const epoch=resetAt();
