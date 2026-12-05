@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06E";
+const APP_VERSION = "2026.12.06F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18243,7 +18243,8 @@ function paintPropertyState(state){
 #columnTypeDialog .cl-dialog:focus{outline:none;}
 #columnTypeDialog .cl-dialog :is(button,select,input,[tabindex="0"]):focus{outline:1px solid var(--ink-soft);outline-offset:1px;box-shadow:none;}
 @media(forced-colors:active){#columnTypeDialog .cl-dialog :is(button,select,input,[tabindex="0"]):focus{outline-color:Highlight;}}
-#columnTypeDialog .cl-dialog{max-width:520px;padding:22px;}
+#columnTypeDialog{align-items:flex-start;padding-top:max(14px,calc((100dvh - 860px)/2));--ct-active-line:color-mix(in srgb,var(--ink-soft) 75%,var(--line));}
+#columnTypeDialog .cl-dialog{max-width:520px;max-height:100%;padding:22px;scrollbar-gutter:stable;}
 #columnTypeDialog .ct-preview-label{font-size:12px;color:var(--ink-soft);margin:0 0 6px;}
 #columnTypeDialog .ct-preview{border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:center;margin:0 0 18px;}
 #columnTypeDialog .ct-preview div{display:grid;place-items:center;min-height:34px;padding:6px 14px;overflow-wrap:anywhere;}
@@ -18278,7 +18279,9 @@ function paintPropertyState(state){
 #columnTypeDialog [data-ct-save]:hover{background:var(--accent-deep);border-color:var(--accent-deep);}
 @media(forced-colors:active){#columnTypeDialog .ct-weights button[aria-pressed="true"]{outline:1px solid Highlight;outline-offset:-1px;}}
 #columnTypeDialog .ct-palette .clcp-hex-row{display:none;}
-#columnTypeDialog .ct-palette:not(:empty){margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+#columnTypeDialog fieldset:has([data-ct-color][aria-expanded="true"]){border-color:var(--ct-active-line);}
+#columnTypeDialog .ct-palette:not(:empty){margin-top:12px;padding:10px 14px 14px;border:1px solid var(--ct-active-line);border-radius:12px;}
+@media(forced-colors:active){#columnTypeDialog{--ct-active-line:Highlight;}}
 #columnTypeDialog .ct-palette .clcp-inline{padding:0;}
 #columnTypeDialog .ct-brightness{display:flex;align-items:center;gap:12px;}
 #columnTypeDialog .ct-brightness .clcp-value-row{min-width:0;flex:1;}
@@ -18482,14 +18485,12 @@ function paintPropertyState(state){
       closePicker();if(again)return;
       picking=part;colorAtOpen=current.draft[part].color;b.setAttribute('aria-expanded','true');
       const palette=panel.querySelector('.ct-palette');
-      b.closest('fieldset').append(palette);
       picker=CommunityLinkColorPicker.mount(palette,{textLabel:labels[part]+'字色',originalHex:current.base[part].hex,color:current.draft[part].color,onPreview(color){current.draft[part].color=color||undefined;syncHex(part);preview();}});
       const brightness=palette.querySelector('.clcp-value-row');
       const row=document.createElement('div');
       row.className='ct-brightness';
       brightness.before(row);
       row.append(brightness,palette.querySelector('[data-clcp-reset]'));
-      palette.querySelector('.clcp-inline-head').classList.add('clcp-sr');
     }
   });
   let backgroundDown=false;
