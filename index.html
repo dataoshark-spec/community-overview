@@ -2947,7 +2947,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   }
   function open(s){
     close();owner=s;owner.focus({preventScroll:true});
-    menu=document.createElement('div');menu.id='appChoiceList';menu.setAttribute('role','listbox');
+    menu=document.createElement('div');menu.id='appChoiceList';if(s.closest('#columnTypeDialog'))menu.classList.add('ct-size-menu');menu.setAttribute('role','listbox');
     menu.setAttribute('aria-label',document.getElementById(s.getAttribute('aria-labelledby')||'')?.textContent.trim()||s.getAttribute('aria-label')||s.labels?.[0]?.firstChild?.textContent?.trim()||'選項');
     let selected=0;
     for(const o of s.options){
@@ -2982,7 +2982,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.ix-options,.cl-shared-appearance'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.ix-options,.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -3003,7 +3003,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       const match=Array.from(menu.children).findIndex(row=>row.textContent.trim().toLowerCase().startsWith(search));if(match>=0)highlight(match);}
   },true);
   window.addEventListener('focusout',e=>{
-    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
+    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus],#columnTypeDialog select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
   });
   window.addEventListener('focusin',e=>{if(owner&&e.target!==owner)close();});
   document.addEventListener('close',e=>{if(owner&&e.target.contains(owner))close();},true);
@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06G";
+const APP_VERSION = "2026.12.06H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18259,10 +18259,23 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-line{display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;gap:8px;margin:6px 0;color:var(--ink-soft);font-size:13px;}
 #columnTypeDialog .ct-line:last-child{margin-bottom:0;}
 #columnTypeDialog .ct-line :is(select,button){box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:34px;padding:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;}
-#columnTypeDialog .ct-weights{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--card);}
-#columnTypeDialog .ct-weights button{justify-content:center;padding:2px;min-height:28px;border:0;border-radius:6px;background:transparent;}
+#columnTypeDialog .ct-weights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--card);}
+#columnTypeDialog .ct-weights button{justify-content:center;min-height:32px;padding:2px;border:0;border-radius:0;background:transparent;}
 #columnTypeDialog .ct-weights button[aria-pressed="true"]{color:var(--ink);background:color-mix(in srgb,var(--ink-soft) 23%,var(--card));}
-#columnTypeDialog .ct-weights button:focus-visible{outline-offset:1px;}
+#columnTypeDialog .cl-dialog :is(.ct-weights button,.ct-line select):focus:not(:focus-visible){outline:none;}
+#columnTypeDialog .cl-dialog :is(.ct-weights button,.ct-line select):focus-visible{outline:2px solid var(--ink-soft);outline-offset:-2px;}
+#columnTypeDialog .ct-line select{appearance:none;width:100%;justify-content:space-between;padding-inline:11px 26px;color:var(--ink);font-variant-numeric:tabular-nums;cursor:pointer;}
+#columnTypeDialog .ct-pair label{position:relative;}
+#columnTypeDialog .ct-pair label::after{content:"";pointer-events:none;position:absolute;right:12px;top:50%;width:6px;height:6px;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);}
+#columnTypeDialog .ct-pair label:has(select[aria-expanded="true"])::after{transform:translateY(-20%) rotate(225deg);}
+#columnTypeDialog .cl-dialog select[data-pointer-focus]:focus{outline:none;border-color:var(--border-2);}
+#appChoiceList.ct-size-menu{padding:4px;border-radius:9px;scrollbar-width:thin;scrollbar-color:var(--border-2) transparent;font-variant-numeric:tabular-nums;}
+#appChoiceList.ct-size-menu [role=option]{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-inline:8px;color:var(--ink);border-radius:5px;}
+#appChoiceList.ct-size-menu .active{box-shadow:none;}
+#appChoiceList.ct-size-menu [aria-selected=true]{background:var(--surface-2);font-weight:650;}
+#appChoiceList.ct-size-menu [aria-selected=true]::after{content:"✓" / "";color:var(--ink-soft);}
+#appChoiceList.ct-size-menu .active[aria-selected=false]{outline:1px solid var(--ink-soft);outline-offset:-1px;}
+@media(hover:hover){#appChoiceList.ct-size-menu [aria-selected=false]:hover{background:var(--surface-1);}}
 #columnTypeDialog .ct-color-entry{display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:8px;min-width:0;}
 #columnTypeDialog .ct-color-entry input{box-sizing:border-box;width:100%;min-width:0;height:34px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;user-select:text;}
 #columnTypeDialog .ct-color-entry input[aria-invalid="true"]{border-color:var(--danger);}
@@ -18282,11 +18295,11 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-controls{position:relative;isolation:isolate;}
 #columnTypeDialog .ct-palette:empty,#columnTypeDialog .ct-active-frame{display:none;}
 #columnTypeDialog .ct-palette:not(:empty){padding:10px 15px;}
-#columnTypeDialog .ct-controls:has([aria-expanded="true"]) .ct-active-frame{
+#columnTypeDialog .ct-controls:has([data-ct-color][aria-expanded="true"]) .ct-active-frame{
   display:block;position:absolute;inset:0;grid-column:1;grid-row:1 / 3;z-index:-1;pointer-events:none;
   border:1px solid var(--ct-active-line);border-radius:12px;background:var(--surface-1);
 }
-#columnTypeDialog .ct-controls:has([data-part="body"] [aria-expanded="true"]) .ct-active-frame{grid-row:2 / 4;}
+#columnTypeDialog .ct-controls:has([data-part="body"] [data-ct-color][aria-expanded="true"]) .ct-active-frame{grid-row:2 / 4;}
 #columnTypeDialog fieldset:has([data-ct-color][aria-expanded="true"]){border-color:transparent;background:transparent;}
 @media(forced-colors:active){#columnTypeDialog{--ct-active-line:Highlight;}}
 #columnTypeDialog .ct-palette .clcp-inline{padding:0;}
