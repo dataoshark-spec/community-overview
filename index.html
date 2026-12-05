@@ -5094,7 +5094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05R";
+const APP_VERSION = "2026.12.05S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5749,8 +5749,8 @@ let simpleGroupView=false;
 const SORTS = [
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
-  {key:"price_desc", get label(){return isCommunityPhone() ? "價高低" : "售價額 高→低";}},
-  {key:"price_asc",  label:"售價額 低→高"},
+  {key:"price_desc", label:"售價額 高→低", phoneLabel:"價 高>低"},
+  {key:"price_asc",  label:"售價額 低→高", phoneLabel:"價 低>高"},
 ];
 function availableSortMode(key){return key==='custom'||key==='group_community'?'group_plan_unit':key;}
 function sortGrouping(key){ return key==="group_plan_unit" ? "planUnit" : key==="group_community" ? "community" : "none"; }
@@ -6253,7 +6253,9 @@ function applyLinkFilters(list, selections = listFilters().links){
 }
 const linkFilterBg = document.getElementById("linkFilterBg");
 function syncLinkFilterTriggers(){
-  document.getElementById("linkFilterBtn").hidden=viewMode==="table" || !linkPreferences.linkSlots.length;
+  const trigger=document.getElementById("linkFilterBtn");
+  trigger.hidden=viewMode==="table" || !linkPreferences.linkSlots.length;
+  trigger.querySelector("span").hidden=viewMode==="card" && isCommunityPhone();
   document.querySelectorAll('#linkFilterBtn, .th-flt[data-flt="links"]').forEach(button => {
     button.classList.toggle("on", anyLinkFilter());
     button.setAttribute("aria-expanded", String(linkFilterBg.classList.contains("open")));
@@ -8985,7 +8987,7 @@ function updateSortLabel(){
   const label=document.getElementById("sortTxt");
   const option=SORTS.find(s=>s.key===visibleSortOption())||SORTS[0];
   label.classList.toggle("sort-keyword",!!option.suffix);
-  label.textContent=option.label;
+  label.textContent=isCommunityPhone() && option.phoneLabel ? option.phoneLabel : option.label;
   document.getElementById("customOrderBtn").hidden=option.key!=="custom";
   if(option.key==="custom"){
     label.textContent=customOrder.kind==="planUnit"?"重劃區":customOrder.kind==="community"?"社區":"物件";
@@ -17077,7 +17079,9 @@ function paintPropertyState(state){
     const rangeOrder=tableRangeOrder();
     if(rangeOrder){
       const field=rangeOrder.field,title=AREA_LABELS[field]||(field==='price'?'售價':'樓層');
-      document.getElementById("sortTxt").textContent=title+(rangeOrder.direction==='asc'?' 低→高':' 高→低');
+      document.getElementById("sortTxt").textContent=field==="price" && isCommunityPhone()
+        ? SORTS.find(option=>option.key==="price_"+rangeOrder.direction).phoneLabel
+        : title+(rangeOrder.direction==='asc'?' 低→高':' 高→低');
     }
     const kind=selectedKind(),button=document.getElementById('customOrderBtn');
     button.hidden=!kind;
