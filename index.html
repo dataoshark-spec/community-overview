@@ -3134,6 +3134,12 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 </style><style id="bulk-selection-style">
 
+#bulkDesktopExit{display:none;}
+@media(pointer:fine){
+ .table-mode .table-setup-tools #bulkDesktopExit:not([hidden]){display:inline-block;background:#16222a;color:#fff;
+   border:1px solid #16222a;border-radius:10px;min-height:36px;padding:6px 10px;font:inherit;font-size:.85rem;
+   font-weight:600;white-space:nowrap;line-height:1.2;cursor:pointer;}
+}
 #bulkCount,#bulkTouch{font:inherit;font-size:.8rem;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 9px;white-space:nowrap;cursor:pointer}
 #bulkCount .bulk-actions-label,#bulkCount[hidden],#bulkTouch,#listCountSpace.bulk-counting #listCount{display:none}
 @media(pointer:coarse){
@@ -5095,7 +5101,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05T";
+const APP_VERSION = "2026.12.05U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17838,10 +17844,11 @@ function paintPropertyState(state){
   if(!finish({redraw:false})){blockedPointer=event.button===0;event.preventDefault();event.stopImmediatePropagation();}else pendingRedraw=true;
  },true);
  window.addEventListener('contextmenu',event=>{
-  if(tableWrap.classList.contains('bulk-on')||document.getElementById('communityRowDrag')?.getAttribute('aria-pressed')==='true'||tselMode||viewMode!=='table'||!tableWrap.contains(event.target)||event.pointerType==='touch'||event.sourceCapabilities?.firesTouchEvents)return;
+  if(document.getElementById('communityRowDrag')?.getAttribute('aria-pressed')==='true'||tselMode||viewMode!=='table'||!tableWrap.contains(event.target)||event.pointerType==='touch'||event.sourceCapabilities?.firesTouchEvents)return;
   if(!lastPointer||lastPointer.type!=='mouse'||lastPointer.button!==2||performance.now()-lastPointer.time>2000)return;
   const selection=window.getSelection();
   if(selection&&!selection.isCollapsed&&(tableWrap.contains(selection.anchorNode)||tableWrap.contains(selection.focusNode)))return;
+  if(tableWrap.classList.contains('bulk-on') && !window.CommunityBulkSelection?.releaseForNote(event.target))return;
   if(!editMode&&window.CommunityLinks?.openTemporaryBar(event.target)){
    event.preventDefault();event.stopImmediatePropagation();return;
   }
@@ -19164,6 +19171,11 @@ const counter=document.getElementById('listCountSpace');counter.append(badge);
 const touch=document.createElement('button');
 touch.id='bulkTouch';touch.type='button';touch.textContent='多選';
 document.querySelector('.table-setup-tools').append(touch);
+const exitButton=document.createElement('button');
+exitButton.id='bulkDesktopExit';exitButton.type='button';exitButton.hidden=true;
+exitButton.textContent='多選模式 ×';exitButton.title='結束多選';exitButton.setAttribute('aria-label','多選模式，結束多選');
+document.getElementById('communityRowDrag').after(exitButton);
+exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
 menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image>複製圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
 document.body.append(menu);
@@ -19183,6 +19195,16 @@ function cellAt(node){
 }
 function hideMenu(focus=false){menu.hidden=true;badge.setAttribute('aria-expanded','false');fillBase=null;fillFeatures=null;fillKeys=null;if(focus)table.focus({preventScroll:true});}
 function clear(){copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
+// The quick-edit handler calls this only for a real mouse context click.
+window.CommunityBulkSelection={
+ releaseForNote(target){
+  const key=cellAt(target);
+  if(!copiedRange || !key || selection.has(key) || !target.closest('td.tneedcell') ||
+     target.closest('a,button:not(.tneed-close),input,textarea,[contenteditable=true]') || window._saveBlocked)return false;
+  clear();
+  return true;
+ }
+};
 function paint(){
  frame=0;
  if(!available()){copiedRange=false;selection.clear();anchor=null;gesture=null;lastSingle=null;touchSelecting=false;hideMenu();}
@@ -19195,6 +19217,7 @@ function paint(){
  for(const td of next)if(!painted.has(td))td.classList.add('bulk-cell');
  painted=next;if(!selection.size&&!menu.hidden)hideMenu();
  table.classList.toggle('bulk-on',Boolean(on()));table.classList.toggle('bulk-touch-selecting',touchSelecting);badge.hidden=!selection.size;
+ exitButton.hidden=!on();
  counter.classList.toggle('bulk-counting',!!selection.size);
  if(selection.size)selectedCount.textContent='已選 '+selection.size+' 格';
  touch.hidden=!available();touch.textContent=touchSelecting?'結束多選':'多選';
