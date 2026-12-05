@@ -5095,7 +5095,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05V";
+const APP_VERSION = "2026.12.05W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17828,9 +17828,10 @@ function paintPropertyState(state){
  const originalUI=syncToggleUI;
  syncToggleUI=function(...args){const value=originalUI(...args);indicator();return value;};
  window.addEventListener('pointerdown',event=>{
+  const textEditor=(current?.kind==='cell'||current?.kind==='note') && current.el.contains(event.target);
+  const nameEditor=current?.kind==='option' && current.field==='name' && event.target.closest('#fieldOptionMenu');
   lastPointer={type:event.pointerType,time:performance.now(),button:event.button,
-   nameEditor: event.pointerType==='mouse' && event.button===0 && current?.kind==='option' &&
-    current.field==='name' && event.target.closest('#fieldOptionMenu') ? current : null};
+   selectionEditor:event.pointerType==='mouse' && event.button===0 && (textEditor||nameEditor) ? current : null};
   blockedPointer=false;
   if(!current||![0,2].includes(event.button))return;
   if(event.target.closest('#modeBtn')){event.preventDefault();return;}
@@ -17861,8 +17862,8 @@ function paintPropertyState(state){
  },true);
  window.addEventListener('click',event=>{
   // A mouse selection can start inside the editor and dispatch its click on the page body.
-  if(event.detail>0 && lastPointer?.nameEditor && current===lastPointer.nameEditor){
-   lastPointer.nameEditor=null;
+  if(event.detail>0 && lastPointer?.selectionEditor && current===lastPointer.selectionEditor){
+   lastPointer.selectionEditor=null;
    if(!current.adapter.contains(current,event.target)){event.stopImmediatePropagation();return;}
   }
   if(blockedPointer){blockedPointer=false;event.preventDefault();event.stopImmediatePropagation();return;}
