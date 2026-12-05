@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06C";
+const APP_VERSION = "2026.12.06D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15853,7 +15853,12 @@ function paintPropertyState(state){
       panel.querySelector('[data-clcp-reset]').setAttribute('aria-pressed',String(options.resetTo?color===options.resetTo:!color));
     }
     function clearError(){refs.error.textContent='';refs.hex.setAttribute('aria-invalid','false');}
-    function setColor(value,updateHex=true){if(!alive)return;color=value;if(value||originalHex)hsv=hexToHSV(value||originalHex);clearError();render(updateHex);options.onPreview?.(color);}
+    function syncColor(value,updateHex=true){
+      color=value;
+      if(value||originalHex)hsv=hexToHSV(value||originalHex);
+      clearError();render(updateHex);
+    }
+    function setColor(value,updateHex=true){if(!alive)return;syncColor(value,updateHex);options.onPreview?.(color);}
     function fromHSV(){if(!alive)return;color=hsvToHex(hsv);clearError();render();options.onPreview?.(color);}
     function validate(){
       if(!alive)return false;const raw=refs.hex.value.trim(),hex=normalizeHex(raw);
@@ -15879,7 +15884,7 @@ function paintPropertyState(state){
       if(event.key==='ArrowUp')hsv.v=clamp(hsv.v+step,0,100);if(event.key==='ArrowDown')hsv.v=clamp(hsv.v-step,0,100);
       if(event.key==='Home')hsv.s=0;if(event.key==='End')hsv.s=100;fromHSV();
     },{signal});
-    const instance={setColor,validate(){const valid=validate();if(!valid&&alive)refs.hex.focus();return valid;},destroy(){if(!alive)return;alive=false;abort.abort();if(activePointer!==null&&refs.sv.hasPointerCapture(activePointer))refs.sv.releasePointerCapture(activePointer);panel.remove();if(instances.get(host)===instance)instances.delete(host);}};
+    const instance={setColor,syncColor,validate(){const valid=validate();if(!valid&&alive)refs.hex.focus();return valid;},destroy(){if(!alive)return;alive=false;abort.abort();if(activePointer!==null&&refs.sv.hasPointerCapture(activePointer))refs.sv.releasePointerCapture(activePointer);panel.remove();if(instances.get(host)===instance)instances.delete(host);}};
     instances.set(host,instance);render();return instance;
   }
   window.CommunityLinkColorPicker=Object.freeze({mount});
@@ -18268,6 +18273,7 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-swatch{box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none;}
 #columnTypeDialog .cl-editor-actions{margin-top:16px;}
 #columnTypeDialog [data-ct-reset]{justify-self:start;color:var(--ink-soft);background:transparent;}
+#columnTypeDialog .ct-palette .clcp-hex-row{display:none;}
 #columnTypeDialog .ct-palette:not(:empty){margin-top:10px;}
 @media(max-width:480px){
   #columnTypeDialog .cl-dialog{padding:15px;}
@@ -18367,7 +18373,10 @@ function paintPropertyState(state){
     box.removeAttribute('aria-invalid');box.setCustomValidity('');
   }
   controls.addEventListener('focusin',event=>{
-    if(event.target.matches('[data-ct-hex]')){closePicker();event.target.select();}
+    if(event.target.matches('[data-ct-hex]')){
+      if(event.target.closest('fieldset').dataset.part!==picking)closePicker();
+      event.target.select();
+    }
   });
   controls.addEventListener('input',event=>{
     const box=event.target;if(!current||!box.matches('[data-ct-hex]'))return;
@@ -18376,6 +18385,7 @@ function paintPropertyState(state){
     box.setAttribute('aria-invalid',String(!box.validity.valid));
     if(!box.validity.valid)return;
     current.draft[part].color=rgb?rgbToHex(...rgb):undefined;
+    if(part===picking)picker?.syncColor(current.draft[part].color||null);
     preview();
   });
   controls.addEventListener('focusout',event=>{
