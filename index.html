@@ -1512,10 +1512,16 @@ async function openCommunityTarget(value){
   .dtl-k{color:var(--text-faint);font-size:.78rem;letter-spacing:.05em;flex:none;font-weight:400;}
   .dtl-v{color:var(--ink);font-weight:600;font-size:.93rem;min-width:0;word-break:break-word;font-variant-numeric:tabular-nums;}
   #detailBody .dtl-empty{
-    display:inline-block;box-sizing:border-box;flex:none;width:12px;height:1px;
-    border-top:1px solid currentColor;vertical-align:middle;color:var(--text-faint);font-size:0;line-height:0;
+    display:inline-block;box-sizing:border-box;flex:none;width:12px;height:1px;position:relative;
+    vertical-align:middle;color:var(--text-faint);
   }
-  #detailBody .dtl-cell:has(> .dtl-empty){align-items:center;}
+  #detailBody .dtl-cell:has(> .dtl-empty-pair){align-items:center;}
+  #detailBody .dtl-empty svg{position:absolute;left:0;top:-5.5px;width:12px;height:12px;pointer-events:none;}
+  #detailBody .dtl-empty rect{height:var(--detail-line-height,1px);y:calc((12px - var(--detail-line-height,1px))/2); }
+  #detailBody .dtl-empty-pair{white-space:nowrap;font-size:.78rem;}
+  #detailBody .dtl-empty-pair > .dtl-k{min-width:0;letter-spacing:normal;}
+  #detailBody .dtl-empty-pair > .dtl-empty{margin-inline-start:var(--detail-ink-gap,8px);vertical-align:var(--detail-ink-rise,middle);}
+  #detailBody .needexp-view:has(> .dtl-empty:only-child){display:grid;grid-template-rows:minmax(1lh,auto);align-items:center;}
   #detailTitle{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden;}
   @media (width > 819px){
     #detailBg .modal{border-radius:20px;}
@@ -5067,7 +5073,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06J";
+const APP_VERSION = "2026.12.06K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9766,6 +9772,27 @@ function openDetail(id){
     lockOverlay();
   }
 }
+const detailEmptyLine = '<span class="dtl-empty" role="img" aria-label="未填"><svg aria-hidden="true" focusable="false"><rect width="12" fill="currentColor" shape-rendering="crispEdges"/></svg></span>';
+const detailInkContext = document.createElement("canvas").getContext("2d");
+function alignDetailInk(){
+  const scale = (window.devicePixelRatio || 1) * (window.visualViewport?.scale || 1);
+  const height = Math.max(1, Math.round(scale)) / scale;
+  detailBg.style.setProperty("--detail-line-height", height + "px");
+  if (!detailInkContext) return;
+  for (const pair of detailBg.querySelectorAll(".dtl-empty-pair")){
+    const label = pair.firstElementChild;
+    const style = getComputedStyle(label);
+    detailInkContext.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+    const ink = detailInkContext.measureText(label.textContent);
+    const trailingSpace = ink.width - ink.actualBoundingBoxRight;
+    pair.style.setProperty("--detail-ink-gap", (8 - trailingSpace) + "px");
+    pair.style.setProperty("--detail-ink-rise", ((ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent - 1) / 2) + "px");
+  }
+}
+function refreshOpenDetailInk(){if (detailBg.classList.contains("open")) alignDetailInk();}
+window.addEventListener("resize", refreshOpenDetailInk);
+window.visualViewport?.addEventListener("resize", refreshOpenDetailInk);
+document.fonts?.addEventListener("loadingdone", refreshOpenDetailInk);
 function renderDetailBody(d, areaExpanded=false){
   const body = document.getElementById("detailBody");
   const visible = new Set(tableFields().filter(field => field !== "links"));
@@ -9791,7 +9818,7 @@ function renderDetailBody(d, areaExpanded=false){
     const raw = String(PropertyCore.areaValue(d,field) ?? "").trim() ? communityFieldValue(d,field) : "";
     const unit = communityFieldUnit(field);
     const shown = raw !== "" && unit ? raw + " " + unit : raw;
-    let valueHTML = '<span class="dtl-v dtl-empty" role="img" aria-label="未填"></span>';
+    let valueHTML = detailEmptyLine;
     if (field === "addr" && shown !== ""){
       valueHTML = `<span class="dtl-v dtl-copy dtl-address" tabindex="0" title="${esc(shown)}" data-copy="${esc(shown)}">${esc(shown)}</span>`;
     } else if (shown !== ""){
@@ -9799,7 +9826,9 @@ function renderDetailBody(d, areaExpanded=false){
         ? `<a class="dtl-v dtl-tellink" href="tel:${esc(raw)}">${esc(shown)}</a>`
         : `<span class="dtl-v dtl-copy" data-copy="${esc(PropertyCore.areaRangeFields.includes(field)?PropertyCore.areaValue(d,field)+" "+unit:shown)}" ${PropertyCore.areaRangeFields.includes(field)?`title="${esc(PropertyCore.areaValue(d,field))}"`:""}>${esc(shown)}</span>`;
     }
-    return `<div class="dtl-cell ${width}" data-community-field="${field}">${field === "tel" ? IC_TEL_S : ""}<span class="dtl-k">${esc(field === "planUnit" ? "重劃" : communityFieldLabel(field))}</span>${valueHTML}</div>`;
+    const label = `<span class="dtl-k">${esc(field === "planUnit" ? "重劃" : communityFieldLabel(field))}</span>`;
+    const pair = valueHTML === detailEmptyLine ? `<span class="dtl-empty-pair">${label}${valueHTML}</span>` : label + valueHTML;
+    return `<div class="dtl-cell ${width}" data-community-field="${field}">${field === "tel" ? IC_TEL_S : ""}${pair}</div>`;
   }
   function grid(rows, extraClass = ""){
     const shown = rows.map(row => row.filter(field => visible.has(field))).filter(row => row.length);
@@ -9825,10 +9854,11 @@ function renderDetailBody(d, areaExpanded=false){
   ]));
   const agent = section(IC_USER, visible.has("agent") ? "承辦" : "聯絡資料", grid([["agent","tel"],["store"]]));
   // 備註三段(沿用展開內容框,唯讀)
-  const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):'<span class="tneed-ph dtl-empty" role="img" aria-label="未填">—</span>')+'</div></div>';
+  const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):detailEmptyLine)+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
   const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-h">${IC_DOC}${esc(communityFieldLabel("note"))}</div><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
   body.innerHTML = basic + measurements + agent + segHTML;
+  alignDetailInk();
   if (segHTML){
     const id = d.id;
     initNeedFontControls(body,()=>items.find(x=>x.id===id),(sg,size)=>commitNeedFontSize(id,sg,size));
