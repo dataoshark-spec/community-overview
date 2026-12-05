@@ -582,6 +582,7 @@ async function openCommunityTarget(value){
   #sortMenu .sort-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}
   #sortMenu .sort-group .nm{font-size:1.125rem;line-height:1.4;font-weight:700;}
   #sortMenu .sort-help{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
+  #sortTxt .sort-direction-symbol{font-family:system-ui,sans-serif;font-weight:300;}
   .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1;font-weight:700;}
   .sortsel #sortTxt .sort-label-suffix, #sortMenu .sort-label-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 
@@ -5094,7 +5095,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05S";
+const APP_VERSION = "2026.12.05T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8982,12 +8983,23 @@ function refreshVisibleSort(){
   const menu=document.getElementById("sortMenu");
   if(menu.dataset.view!==viewMode || menu.dataset.selected!==visibleSortOption() || menu.dataset.rangeOrder!==rangeOrderKey())renderSortOptions();
 }
+function setSortButtonText(label, option){
+  if (!option.phoneLabel || !isCommunityPhone()){
+    label.textContent=option.label;
+    return;
+  }
+  const [from,to]=option.phoneLabel.split(">");
+  const symbol=document.createElement("span");
+  symbol.className="sort-direction-symbol";
+  symbol.textContent=">";
+  label.replaceChildren(from,symbol,to);
+}
 function updateSortLabel(){
   // Rendering also runs before the sort control constants are initialized.
   const label=document.getElementById("sortTxt");
   const option=SORTS.find(s=>s.key===visibleSortOption())||SORTS[0];
   label.classList.toggle("sort-keyword",!!option.suffix);
-  label.textContent=isCommunityPhone() && option.phoneLabel ? option.phoneLabel : option.label;
+  setSortButtonText(label, option);
   document.getElementById("customOrderBtn").hidden=option.key!=="custom";
   if(option.key==="custom"){
     label.textContent=customOrder.kind==="planUnit"?"重劃區":customOrder.kind==="community"?"社區":"物件";
@@ -17079,9 +17091,9 @@ function paintPropertyState(state){
     const rangeOrder=tableRangeOrder();
     if(rangeOrder){
       const field=rangeOrder.field,title=AREA_LABELS[field]||(field==='price'?'售價':'樓層');
-      document.getElementById("sortTxt").textContent=field==="price" && isCommunityPhone()
-        ? SORTS.find(option=>option.key==="price_"+rangeOrder.direction).phoneLabel
-        : title+(rangeOrder.direction==='asc'?' 低→高':' 高→低');
+      const label=document.getElementById("sortTxt");
+      if(field==="price" && isCommunityPhone()) setSortButtonText(label,SORTS.find(option=>option.key==="price_"+rangeOrder.direction));
+      else label.textContent=title+(rangeOrder.direction==='asc'?' 低→高':' 高→低');
     }
     const kind=selectedKind(),button=document.getElementById('customOrderBtn');
     button.hidden=!kind;
