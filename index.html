@@ -3134,12 +3134,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 </style><style id="bulk-selection-style">
 
-#bulkDesktopExit{display:none;}
-@media(pointer:fine){
- .table-mode .table-setup-tools #bulkDesktopExit:not([hidden]){display:inline-block;background:#16222a;color:#fff;
-   border:1px solid #16222a;border-radius:10px;min-height:36px;padding:6px 10px;font:inherit;font-size:.85rem;
-   font-weight:600;white-space:nowrap;line-height:1.2;cursor:pointer;}
-}
 #bulkCount,#bulkTouch{font:inherit;font-size:.8rem;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 9px;white-space:nowrap;cursor:pointer}
 #bulkCount .bulk-actions-label,#bulkCount[hidden],#bulkTouch,#listCountSpace.bulk-counting #listCount{display:none}
 @media(pointer:coarse){
@@ -5101,7 +5095,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05U";
+const APP_VERSION = "2026.12.05V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18648,9 +18642,12 @@ function paintPropertyState(state){
 })();
 </script>
 <style>
-#communityRowDrag{min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);line-height:1.2;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
+#communityRowDrag,#bulkDesktopExit{min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);line-height:1.2;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
 #communityRowDrag[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:transparent;}
-#communityRowDrag[hidden]{display:none;}
+#communityRowDrag[hidden],#bulkDesktopExit{display:none;}
+@media(pointer:fine){
+ #bulkDesktopExit:not([hidden]){display:inline-block;background:#16222a;color:#fff;border-color:#16222a;}
+}
 #tableWrap tr.row-drag-ready{cursor:grab;user-select:none;-webkit-user-select:none;}
 #tableWrap tr.row-drag-ready>td{position:relative;cursor:inherit;touch-action:pan-x pinch-zoom;}
 #tableWrap tr.row-drag-ready>td::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;background:color-mix(in srgb,var(--surface-2) 32%,transparent);}
@@ -19173,7 +19170,7 @@ touch.id='bulkTouch';touch.type='button';touch.textContent='多選';
 document.querySelector('.table-setup-tools').append(touch);
 const exitButton=document.createElement('button');
 exitButton.id='bulkDesktopExit';exitButton.type='button';exitButton.hidden=true;
-exitButton.textContent='多選模式 ×';exitButton.title='結束多選';exitButton.setAttribute('aria-label','多選模式，結束多選');
+exitButton.textContent='多選關閉';exitButton.title='點擊退出多選';
 document.getElementById('communityRowDrag').after(exitButton);
 exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
