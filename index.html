@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06F";
+const APP_VERSION = "2026.12.06G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18252,10 +18252,10 @@ function paintPropertyState(state){
 #tableWrap .thead-wrap th[data-col]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 
 #columnTypeDialog .ct-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
-#columnTypeDialog .ct-pair{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:10px;align-items:center;margin:4px 0;}
+#columnTypeDialog .ct-pair{clear:both;display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:10px;align-items:center;margin:4px 0;}
 #columnTypeDialog .ct-pair .ct-line{min-width:0;margin:0;}
 #columnTypeDialog fieldset{min-width:0;margin:0;padding:10px 14px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:12px;}
-#columnTypeDialog legend{padding:0 5px;font-size:14px;font-weight:700;color:var(--ink);}
+#columnTypeDialog legend{float:left;width:100%;margin:0 0 4px;padding:0;font-size:14px;font-weight:700;color:var(--ink);}
 #columnTypeDialog .ct-line{display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;gap:8px;margin:6px 0;color:var(--ink-soft);font-size:13px;}
 #columnTypeDialog .ct-line:last-child{margin-bottom:0;}
 #columnTypeDialog .ct-line :is(select,button){box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:34px;padding:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;}
@@ -18279,8 +18279,15 @@ function paintPropertyState(state){
 #columnTypeDialog [data-ct-save]:hover{background:var(--accent-deep);border-color:var(--accent-deep);}
 @media(forced-colors:active){#columnTypeDialog .ct-weights button[aria-pressed="true"]{outline:1px solid Highlight;outline-offset:-1px;}}
 #columnTypeDialog .ct-palette .clcp-hex-row{display:none;}
-#columnTypeDialog fieldset:has([data-ct-color][aria-expanded="true"]){border-color:var(--ct-active-line);}
-#columnTypeDialog .ct-palette:not(:empty){margin-top:12px;padding:10px 14px 14px;border:1px solid var(--ct-active-line);border-radius:12px;}
+#columnTypeDialog .ct-controls{position:relative;isolation:isolate;}
+#columnTypeDialog .ct-palette:empty,#columnTypeDialog .ct-active-frame{display:none;}
+#columnTypeDialog .ct-palette:not(:empty){padding:10px 15px;}
+#columnTypeDialog .ct-controls:has([aria-expanded="true"]) .ct-active-frame{
+  display:block;position:absolute;inset:0;grid-column:1;grid-row:1 / 3;z-index:-1;pointer-events:none;
+  border:1px solid var(--ct-active-line);border-radius:12px;background:var(--surface-1);
+}
+#columnTypeDialog .ct-controls:has([data-part="body"] [aria-expanded="true"]) .ct-active-frame{grid-row:2 / 4;}
+#columnTypeDialog fieldset:has([data-ct-color][aria-expanded="true"]){border-color:transparent;background:transparent;}
 @media(forced-colors:active){#columnTypeDialog{--ct-active-line:Highlight;}}
 #columnTypeDialog .ct-palette .clcp-inline{padding:0;}
 #columnTypeDialog .ct-brightness{display:flex;align-items:center;gap:12px;}
@@ -18300,7 +18307,7 @@ function paintPropertyState(state){
 <div id="columnTypeDialog" class="cl-backdrop"><section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="columnTypeTitle" tabindex="-1">
 <div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
 <div class="ct-preview-label"></div><div class="ct-preview" aria-label="預覽"><div data-preview="head"></div><div data-preview="body"></div></div>
-<div class="ct-controls"></div><div class="ct-palette" id="columnTypePalette"></div><p class="cl-error" role="alert"></p>
+<div class="ct-controls"><div class="ct-active-frame" aria-hidden="true"></div><div class="ct-palette" id="columnTypePalette"></div></div><p class="cl-error" role="alert"></p>
 <div class="cl-editor-actions"><button type="button" class="fo-secondary" data-ct-reset>恢復預設</button><button type="button" class="fo-secondary" data-ct-close>取消</button><button type="button" class="fo-primary" data-ct-save>儲存</button></div>
 </section></div>
 <script>
@@ -18357,7 +18364,8 @@ function paintPropertyState(state){
   const options=sizes.map(n=>'<option value="'+n+'">'+n+' px</option>').join('');
   for(const part of parts){
     const weightButtons=weights.map(([n,label])=>'<button type="button" style="font-weight:'+n+'" data-ct-weight="'+n+'" aria-pressed="false">'+label+'</button>').join('');
-    controls.insertAdjacentHTML('beforeend','<fieldset data-part="'+part+'"><legend>'+labels[part]+'</legend><div class="ct-pair"><label class="ct-line">字級<select aria-label="'+labels[part]+'字級">'+options+'</select></label><div class="ct-line">字色<div class="ct-color-entry"><input type="text" data-ct-hex aria-label="'+labels[part]+'字色色碼" placeholder="原字色" spellcheck="false" autocomplete="off"><button type="button" title="開啟調色盤" aria-label="'+labels[part]+'字色調色盤" aria-expanded="false" aria-controls="columnTypePalette" data-ct-color><span class="ct-swatch"></span></button></div></div></div><div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+labels[part]+'字體粗細">'+weightButtons+'</div></div></fieldset>');
+    const palette=controls.querySelector('.ct-palette');
+    palette.insertAdjacentHTML(part==='head'?'beforebegin':'afterend','<fieldset data-part="'+part+'"><legend>'+labels[part]+'</legend><div class="ct-pair"><label class="ct-line">字級<select aria-label="'+labels[part]+'字級">'+options+'</select></label><div class="ct-line">字色<div class="ct-color-entry"><input type="text" data-ct-hex aria-label="'+labels[part]+'字色色碼" placeholder="原字色" spellcheck="false" autocomplete="off"><button type="button" title="開啟調色盤" aria-label="'+labels[part]+'字色調色盤" aria-expanded="false" aria-controls="columnTypePalette" data-ct-color><span class="ct-swatch"></span></button></div></div></div><div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+labels[part]+'字體粗細">'+weightButtons+'</div></div></fieldset>');
   }
   function preview(){
     for(const part of parts){
