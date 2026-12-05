@@ -1075,24 +1075,8 @@ async function openCommunityTarget(value){
   .fbud-hint{font-size:.78rem;color:var(--text-faint);padding:0 2px 4px;}
   .bsep{color:var(--ink-soft);flex:none;}
   .fpanel-foot{display:flex;gap:10px;margin-top:12px;}
-  /* link-filter:start */
-  .link-filter-trigger{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:34px;flex:none;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:.79rem;cursor:pointer;}
-  .link-filter-trigger.on{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-tint);}
-  #app.table-mode .link-filter-trigger{display:none;}
   #app:not(.table-mode) .controls{flex-wrap:wrap;}
   #app:not(.table-mode) .controls .ctrl-right{margin-left:auto;}
-  #linkFilterBg{z-index:60;padding:16px;}
-  .link-filter-panel{max-width:350px;}
-  .link-filter-rows{display:grid;grid-template-columns:fit-content(28%) minmax(0,1fr);align-items:center;gap:13px 12px;padding:13px 0 8px;}
-  .link-filter-row{display:contents;}
-  .link-filter-name{min-width:0;max-width:100%;justify-self:end;font-size:.84rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .link-filter-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
-  .link-filter-option{min-width:0;min-height:35px;padding:5px 2px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:.78rem;white-space:nowrap;cursor:pointer;}
-  .link-filter-option[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-tint);color:var(--accent-deep);font-weight:700;}
-  .link-filter-trigger:focus-visible,.link-filter-option:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  .link-filter-hint{margin:5px 0 0;color:var(--ink-soft);font-size:.74rem;line-height:1.65;}
-  #linkFilterApply{margin-left:auto;}
-  /* link-filter:end */
   /* 工具列「清除所有欄位篩選」漏斗鈕:有篩選才出現。
      實心琥珀底 = 與欄位標題篩選標記(#FFE08A)同色系,形成「黃色=篩選生效中」的一致語言,
      跟旁邊白底細框的檢視/編輯鈕明確區隔,一眼就能注意到。 */
@@ -1757,8 +1741,6 @@ async function openCommunityTarget(value){
   .card .more-links[aria-expanded="true"]::before{border-color:var(--accent);}
   .tchips>.more-links{box-sizing:border-box;flex:none;width:calc(var(--table-chip-width) + var(--extra-digits,0px));max-width:100%;overflow:hidden;white-space:nowrap;}
   .table-wrap.tsel-on .more-links{pointer-events:none;}
-  .link-filter-panel{max-height:calc(100dvh - 32px);overflow:auto;}
-  #linkFilterBtn[hidden]{display:none;}
   @media(max-width:600px),(pointer:coarse){.card .more-links{height:44px;}}
   .link-group.collapsed .link-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
   .link-f{min-width:0;display:flex;flex-direction:column;gap:7px;}
@@ -3446,9 +3428,9 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <div class="cover-body" id="coverBody">
         <div class="spacer"></div>
         <div class="cats">
-          <button type="button" class="cat-btn" id="coverUnassigned" aria-controls="list" title="查看未指定社區的物件">
+          <button type="button" class="cat-btn" id="coverUnassigned" aria-controls="list" title="查看尚未指定社區的物件">
             <svg width="17" height="17" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h14l-5.4 6.4V18l-3.2 1.6v-8.2L3.5 5Z"/></svg>
-            <span class="cat-main"><b>未指定社區</b></span>
+            <span class="cat-main"><b>尚未指定</b></span>
             <span class="cat-ct"><span id="coverUnassignedCount">0</span><small>筆</small></span>
             <span class="arrow" aria-hidden="true">→</span>
           </button>
@@ -3523,9 +3505,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         </div>
         </div>
         <div class="ctrl-right">
-          <!-- link-filter:start -->
-          <button type="button" class="link-filter-trigger" id="linkFilterBtn" aria-label="連結篩選" aria-haspopup="dialog" aria-expanded="false" aria-controls="linkFilterBg">連結 <span aria-hidden="true">▾</span></button>
-          <!-- link-filter:end -->
           <button type="button" class="flt-clear-btn" id="fltClearAll" title="清除所有欄位篩選" aria-label="清除所有欄位篩選"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h14l-5.4 6.4V18l-3.2 1.6v-8.2L3.5 5Z"/><path d="m17 16 4.5 4.5M21.5 16 17 20.5"/></svg></button>
           <button type="button" class="exp-focus-btn" id="statusHideBtn" title="隱藏狀態：點一下切換，長按或按滑鼠右鍵選擇狀態" aria-label="隱藏狀態" aria-pressed="false" aria-haspopup="dialog" aria-controls="statusHideDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7l4-4h6a1 1 0 0 1 1 1v6l-4 4M14 17l-3.5 3.5a1.7 1.7 0 0 1-2.4 0L3.5 16a1.7 1.7 0 0 1 0-2.4L7 10"/><circle cx="17.3" cy="6.7" r="1"/><path d="m3 3 18 18"/></svg></button>
           <button type="button" class="exp-focus-btn discreet-toggle" id="discreetBtn" title="低調模式：點一下切換，長按或按滑鼠右鍵設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
@@ -3831,16 +3810,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 <div class="catmenu" id="catmenu" role="listbox"></div>
 
 <!-- ===== Link paste popover (table view) ===== -->
-<!-- link-filter:start -->
-<div class="modal-bg center" id="linkFilterBg">
-  <div class="fpanel link-filter-panel" role="dialog" aria-modal="true" aria-labelledby="linkFilterTitle" aria-describedby="linkFilterHint">
-    <div class="fpanel-head"><span id="linkFilterTitle">連結篩選</span><button type="button" class="fx" id="linkFilterX" aria-label="關閉連結篩選">✕</button></div>
-    <div class="link-filter-rows" id="linkFilterRows"></div>
-    <p class="link-filter-hint" id="linkFilterHint">只點想篩的條件，再點一次可取消。<br>選了多個平台時，物件須符合每個平台的條件。</p>
-    <div class="fpanel-foot"><button type="button" class="cal-fbtn cal-clear" id="linkFilterClear">清除篩選</button><button type="button" class="cal-fbtn cal-today" id="linkFilterApply">套用</button></div>
-  </div>
-</div>
-<!-- link-filter:end -->
 <div id="tableMoreLinks" class="table-more-links" role="dialog" aria-label="其他連結" hidden></div>
 <div class="linkpop" id="linkpop">
   <div class="lp-head"><span class="lp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><button type="button" class="lp-name" id="lpLabel" aria-label="變更此物件的連結名稱">連結</button><input id="lpNameEdit" class="lp-name-edit" aria-label="此物件的連結名稱" maxlength="20" hidden><span class="lp-kind" id="lpKind" hidden>連結</span></div>
@@ -5095,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05W";
+const APP_VERSION = "2026.12.05X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5614,7 +5583,7 @@ function renderCover(){
   const waiting = unassignedCommunityItems().length;
   coverUnassigned.hidden = waiting===0;
   document.getElementById("coverUnassignedCount").textContent = waiting;
-  coverUnassigned.setAttribute("aria-label", "篩選未指定社區的物件，" + waiting + " 筆");
+  coverUnassigned.setAttribute("aria-label", "篩選尚未指定社區的物件，" + waiting + " 筆");
   document.getElementById("cats").innerHTML = Array.from(homeCommunities().values()).map(c => `
     <button class="cat-btn" data-cat="${esc(c.name)}">
       <span class="cat-dot" style="background:${safeColor(c.color)}"></span>
@@ -6211,7 +6180,7 @@ function createListFilters(){
   return {
     colFilter:{cat:null, layout:null, floor:null, agent:null, store:null},
     tableColFilter:{planUnit:null, area:null, layout:null, status:null, floor:null, parkingType:null, parkingCount:null, agent:null, store:null},
-    fltP:{lo:null, hi:null}, tableFltP:{lo:null, hi:null}, tableAreaRanges:PropertyCore.areaRanges(), tableFloorRanges:FloorRangePreview.empty(), tableNumericOrder:null, due:new Set(), links:{}
+    fltP:{lo:null, hi:null}, tableFltP:{lo:null, hi:null}, tableAreaRanges:PropertyCore.areaRanges(), tableFloorRanges:FloorRangePreview.empty(), tableNumericOrder:null, due:new Set()
   };
 }
 const regularFilters = createListFilters();
@@ -6233,107 +6202,10 @@ function matchesDueFilter(item){
 let fltField = null;
 const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃區", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價（萬）", agent:"承辦", store:"門市" };
 const numOrNull = v => { try { const n = PropertyCore.price(v); return n === "" ? null : n; } catch(_){ return NaN; } };
-// link-filter:start
-const LINK_FILTER_KEY = "community_table_v3_app_linkfilters_v1";
-const LINK_FILTER_VALUES = ["has","empty","none"];
-const LINK_FILTER_LABELS = ["已填入","尚未填","已勾無"];
-function normalizeLinkFilters(value){
-  const pairs=Array.isArray(value)?value.slice(0,4).map((state,i)=>[i+1,state]):Object.entries(value||{});
-  return Object.fromEntries(pairs.filter(([id,state])=>Number.isSafeInteger(Number(id))&&Number(id)>0&&LINK_FILTER_VALUES.includes(state)));
-}
-let linkFilterDraft = null;
-if (storageOK){ try { regularFilters.links = normalizeLinkFilters(JSON.parse(localStorage.getItem(LINK_FILTER_KEY) || "null")); } catch(_){} }
-function anyLinkFilter(){ return linkSlotIds().some(slot=>!!listFilters().links[slot]); }
-function saveLinkFilterState(filters){
-  if (storageOK && filters === regularFilters){ try { localStorage.setItem(LINK_FILTER_KEY, JSON.stringify(filters.links)); } catch(_){} }
-}
-function clearLinkFilters(filters = listFilters()){ filters.links = {}; saveLinkFilterState(filters); }
-function applyLinkFilters(list, selections = listFilters().links){
-  const conditions=linkSlotIds().filter(slot=>selections[slot]);
-  return conditions.length?list.filter(d=>conditions.every(slot=>linkState(d,slot)===selections[slot])):list;
-}
-const linkFilterBg = document.getElementById("linkFilterBg");
-function syncLinkFilterTriggers(){
-  const trigger=document.getElementById("linkFilterBtn");
-  trigger.hidden=viewMode==="table" || !linkPreferences.linkSlots.length;
-  trigger.querySelector("span").hidden=viewMode==="card" && isCommunityPhone();
-  document.querySelectorAll('#linkFilterBtn, .th-flt[data-flt="links"]').forEach(button => {
-    button.classList.toggle("on", anyLinkFilter());
-    button.setAttribute("aria-expanded", String(linkFilterBg.classList.contains("open")));
-    button.setAttribute("aria-haspopup", "dialog");
-    button.setAttribute("aria-controls", "linkFilterBg");
-  });
-}
-function renderLinkFilter(){
-  if (!linkFilterDraft) return;
-  document.getElementById("linkFilterRows").innerHTML = linkSlotIds().map(slot => {
-    const name = linkDefaultName(slot);
-    return `<div class="link-filter-row"><span class="link-filter-name" title="${esc(name)}">${esc(name)}</span><div class="link-filter-options" role="group" aria-label="${esc(name)}連結狀態">${LINK_FILTER_VALUES.map((value,i) => `<button type="button" class="link-filter-option" data-link-filter-slot="${slot}" data-value="${value}" aria-pressed="${linkFilterDraft[slot] === value}">${LINK_FILTER_LABELS[i]}</button>`).join("")}</div></div>`;
-  }).join("");
-  document.getElementById("linkFilterApply").textContent = `套用（${getFilteredItems(linkFilterDraft).length} 筆）`;
-}
-function openLinkFilter(trigger){
-  if (viewMode==="table" || linkFilterBg.classList.contains("open")) return;
-  flushEditing();
-  closeOtherOverlays("linkfilter");
-  linkFilterDraft = {...listFilters().links};
-  renderLinkFilter();
-  linkFilterBg.classList.add("open");
-  lockOverlay(trigger);
-  syncLinkFilterTriggers();
-  focusTrapEl(document.getElementById("linkFilterX"));
-}
-function closeLinkFilter(){
-  if (!linkFilterBg.classList.contains("open")) return;
-  linkFilterBg.classList.remove("open");
-  linkFilterDraft = null;
-  unlockOverlay();
-  syncLinkFilterTriggers();
-  applyPendingMergeIfAny();
-}
-document.getElementById("linkFilterBtn").addEventListener("click", e => openLinkFilter(e.currentTarget));
-document.getElementById("linkFilterX").addEventListener("click", closeLinkFilter);
-linkFilterBg.addEventListener("click", e => { if (e.target === linkFilterBg) closeLinkFilter(); });
-document.getElementById("linkFilterRows").addEventListener("click", e => {
-  const button = e.target.closest("[data-link-filter-slot]");
-  if (!button || !linkFilterDraft) return;
-  const slot = Number(button.dataset.linkFilterSlot), value = button.dataset.value;
-  if (!linkSlotById(slot) || !LINK_FILTER_VALUES.includes(value)) return;
-  if(linkFilterDraft[slot]===value)delete linkFilterDraft[slot];
-  else linkFilterDraft[slot]=value;
-  renderLinkFilter();
-  document.querySelector(`#linkFilterRows [data-link-filter-slot="${slot}"][data-value="${value}"]`)?.focus({preventScroll:true});
-});
-document.getElementById("linkFilterApply").addEventListener("click", () => {
-  if (!linkFilterDraft) return;
-  const filters = listFilters();
-  filters.links = {...linkFilterDraft};
-  saveLinkFilterState(filters);
-  closeLinkFilter();
-  applyFilter();
-});
-document.getElementById("linkFilterClear").addEventListener("click", () => {
-  clearLinkFilters();
-  closeLinkFilter();
-  applyFilter();
-});
-// link-filter:end
-function refreshLinkSlotConsumers(){
-  const removed=linkPreferences.deletedLinkSlots||[];
-  let changed=false;
-  for(const slot of removed){
-    if(Object.hasOwn(regularFilters.links,slot)){delete regularFilters.links[slot];changed=true;}
-    if(shortcutFilters)delete shortcutFilters.links[slot];
-    if(linkFilterDraft)delete linkFilterDraft[slot];
-  }
-  if(changed)saveLinkFilterState(regularFilters);
-  if(linkFilterDraft)renderLinkFilter();
-  syncLinkFilterTriggers();
-}
 function anyColFilter(){
   const range=currentRange();
   return range.lo!=null || range.hi!=null || (viewMode==="table" && (listFilters().tableNumericOrder || activeAreaRanges().length>0 || FloorRangePreview.has(listFilters().tableFloorRanges))) || Object.values(currentColumns()).some(set=>set?.size)
-    || (viewMode!=="table" && (listFilters().due.size>0 || anyLinkFilter()));
+    || (viewMode!=="table" && listFilters().due.size>0);
 }
 function clearAllColFilters(allViews=false, filters=listFilters()){
   const {colFilter,fltP,tableColFilter,tableFltP} = filters;
@@ -6343,7 +6215,7 @@ function clearAllColFilters(allViews=false, filters=listFilters()){
     range.lo=range.hi=null;
   }
   if(allViews || viewMode==="table"){filters.tableAreaRanges=PropertyCore.areaRanges();filters.tableFloorRanges=FloorRangePreview.empty();filters.tableNumericOrder=null;}
-  if(allViews || viewMode!=="table"){filters.due.clear();clearLinkFilters(filters);}
+  if(allViews || viewMode!=="table")filters.due.clear();
   saveColFilterState(filters);
 }
 function resetListFilters(){
@@ -6435,7 +6307,6 @@ function colFilterOn(f){
   if(isAreaRangeField(f))return viewMode==="table" && hasRange(listFilters().tableAreaRanges[f]);
   if(f==="price"){const r=currentRange();return r.lo!=null || r.hi!=null;}
   if(f==="due")return viewMode!=="table" && listFilters().due.size>0;
-  if(f==="links")return viewMode!=="table" && anyLinkFilter();
   return !!currentColumns()[f]?.size;
 }
 function applyColFilters(list, skipField){
@@ -6470,7 +6341,7 @@ function orderedFilterVals(f){
 function columnOptionCounts(field){
   const counts = new Map();
   // 其他欄、搜尋及目前社區仍生效，同欄複選時仍看得到每個選項的筆數。
-  for (const item of getFilteredItems(listFilters().links, itemsInCommunityScope(), field)){
+  for (const item of getFilteredItems(itemsInCommunityScope(), field)){
     const key = filterOptionKey(item,field);
     counts.set(key,(counts.get(key) || 0) + 1);
   }
@@ -6651,8 +6522,7 @@ tableWrap.addEventListener("click", e => {
   const b=e.target.closest(".th-flt");
   if(!b)return;
   e.stopPropagation();
-  if(b.dataset.flt==="links")openLinkFilter(b);
-  else openColFlt(b.dataset.flt,b);
+  openColFlt(b.dataset.flt,b);
 });
 
 // 篩選清單:長按進排序模式(才顯示握把),拖曳調整順序(手機可用)
@@ -7333,7 +7203,6 @@ window.isTableBusy = function({includeCategoryManager=true}={}){
   if (tselMode) return true;   // 批次選取中:延後同步重繪(重繪雖會保留選取,但避免點選當下列順序變動)
   const cb = document.getElementById("calBg"); if (cb && cb.classList.contains("open")) return true;   // 日曆開啟中:延後同步,避免底下表格被重繪
   const fb = document.getElementById("fltBg"); if (fb && fb.classList.contains("open")) return true;   // 欄位篩選開啟中:同上
-  if (linkFilterBg.classList.contains("open")) return true;
   const cbg = document.getElementById("catBg"); if (includeCategoryManager && cbg && cbg.classList.contains("open")) return true;
   const cf = document.getElementById("confirmBg"); if (cf && cf.classList.contains("open")) return true;
   return false;
@@ -8575,15 +8444,14 @@ function itemsInCommunityScope(){
   if(communityTab&&filterTabsVisible())return items.filter(row=>namedCommunity(row)===communityTab);
   return activeDistrict&&districtTabsVisible()?items.filter(row=>districtOf(row)===activeDistrict):items.slice();
 }
-function getFilteredItems(linkSelections = listFilters().links, scope = itemsInCommunityScope(), skipField){
+function getFilteredItems(scope = itemsInCommunityScope(), skipField){
   // 多關鍵字搜尋:用「/」(半形或全形「／」皆可)分隔多個條件,「全部命中」才顯示(AND)。
   // 例:「北屯/大樓/322」= 同時符合這三個條件的物件;「/」本身只是分隔符,不參與比對。
   // 沒打「/」時行為與原本完全相同(單一關鍵字)。與客戶總覽同一套做法。
   const terms = searchEl.value.toLowerCase().split(/[\/／]/).map(t => t.trim()).filter(Boolean);
   let list = hiddenStatus.on ? scope.filter(item=>!hiddenStatus.values.has(String(item.status||"").trim())) : scope;
   if (terms.length) list = list.filter(d => { const hay = searchHay(d); return terms.every(t => hay.includes(t)); });
-  const filtered=applyColFilters(list, skipField);
-  return viewMode==="table" ? filtered : applyLinkFilters(filtered,linkSelections);   // 連結條件與其他欄位、關鍵字篩選一起符合
+  return applyColFilters(list, skipField);
 }
 // Briefly keep the previous desktop table ready for a quick return from the cover.
 // Reuse its rows only when the data and display settings still match.
@@ -8614,7 +8482,6 @@ function applyFilter(resumeTable=null){
   syncToggleUI();
   updateListSearchHelp();
   refreshVisibleSort();
-  syncLinkFilterTriggers();
   { const sc = document.getElementById("searchClear"); if (sc) sc.classList.toggle("show", !!searchEl.value); }   // 清除鈕:有字才顯示
   tableWrap.classList.toggle("search-hint", !!searchEl.value || document.activeElement === searchEl);   // 搜尋中:點亮可搜尋的欄位標題
   if (currentCat && !activeCommunity()){
@@ -8630,13 +8497,13 @@ function applyFilter(resumeTable=null){
     for (const id of selected) if (!eligible.has(id)) selected.delete(id);
     if (selected.size !== before) updateSelbar();
   }
-  let list = getFilteredItems(listFilters().links, scope);
+  let list = getFilteredItems(scope);
   const fca = document.getElementById("fltClearAll"); if (fca) fca.classList.toggle("on", anyColFilter());   // 有篩選才顯示漏斗清除鈕
   list = sortList(list);
   list=applyRangeOrder(list);
   let emptyText = "";
   if (!list.length){
-    if (isUnassignedCommunityFilterActive() && !scope.length) emptyText = "目前沒有未指定社區的物件。";
+    if (isUnassignedCommunityFilterActive() && !scope.length) emptyText = "目前沒有尚未指定社區的物件。";
     else if (currentCat && !scope.length) emptyText = "這個社區目前沒有在售物件。";
     else if (items.length) emptyText = "找不到符合的物件";
     else emptyText = viewMode === "table" ? "還沒有物件，點右上「＋ 新增物件」開始建立。" : "尚無物件，點右下角「＋ 新增物件」開始建立。";
@@ -8749,7 +8616,6 @@ function showCover(){
   if (bulkCommunityOpen()){closeBulkCommunity();return;}
   closeTableMoreLinks();
   /* search-help:start */ closeSearchHelp(); /* search-help:end */
-  closeLinkFilter();
   exitSelectMode();
   if (typeof closeColFlt === "function") closeColFlt();
   if (typeof closeNeedExp === "function") closeNeedExp();   // 離開列表:收合備註展開並提交,避免隱藏 DOM 內未落地編輯遺失
@@ -9342,7 +9208,6 @@ function tabTrapTarget(){
   if (calOpen && calOpen.classList.contains("open")) return calOpen.querySelector(".cal");
   const flt = document.getElementById("fltBg");
   if (flt && flt.classList.contains("open")) return flt.querySelector(".fpanel");
-  if (linkFilterBg.classList.contains("open")) return linkFilterBg.querySelector(".fpanel");
   if(tableMoreAnchor)return tableMorePanel;
   if(lpTableTarget&&lpop.classList.contains("show"))return lpop;
   if (typeof palettePop !== "undefined" && palettePop.classList.contains("open") && palettePop.classList.contains("link-palette")) return palettePop;
@@ -9446,7 +9311,6 @@ document.addEventListener("keydown", e => {
   const isOn = (id, cls) => { const el = document.getElementById(id); return el && el.classList.contains(cls); };
   if (isOn("calBg","open")){ if (window.closeCal) window.closeCal(); return; }        // 日曆(最上層)
   if (isOn("fltBg","open")){ const fb = document.getElementById("fltBody"); if (fb && fb.classList.contains("editing")) exitFltEditing(); else if (window.closeColFlt) window.closeColFlt(); return; }    // 欄位篩選彈窗
-  if (isOn("linkFilterBg","open")){ e.preventDefault(); closeLinkFilter(); return; }
   if (isOn("confirmBg","open")){ closeConfirm(); return; }                            // 確認框
   if (isOn("catmenu","show")){ closeCatMenu(); return; }                              // 表格類別選單
   if (isOn("linkpop","show")){ e.preventDefault(); finishLinkEditor(false); return; }          // 連結編輯框(只關面板,不收合備註展開)
@@ -10632,7 +10496,6 @@ tableWrap.addEventListener("touchstart", e => {
 // 關閉其他浮層(展開備註/觸發懸浮前呼叫),只保留指定的一種。集中呼叫我方既有的各關閉函式。
 function closeOtherOverlays(keep){
   closeTableMoreLinks();
-  if (keep !== "linkfilter" && typeof closeLinkFilter === "function") closeLinkFilter();
   /* search-help:start */ if (keep !== "search-help") closeSearchHelp(); /* search-help:end */
   if (keep !== "cat" && typeof closeCatMenu === "function") closeCatMenu();
   if (keep !== "link"){
@@ -13160,7 +13023,7 @@ let pendingLinkDelete=null;
 function saveLinkPreferences(){
   if(!persistLocal())return false;
   window.scheduleSync?.();
-  renderLinkSettings();refreshLinkSlotConsumers();applyFilter();
+  renderLinkSettings();applyFilter();
   return true;
 }
 function setLinkDeleteMode(on){
@@ -13331,7 +13194,6 @@ function applySettings(s,renderList=true){
   columnOrder=resolveColumnOrder(s.communityFeatures?.values.columnOrder);
   linkPreferences={linkSlots:PropertyCore.linkSlots(s),deletedLinkSlots:(s.deletedLinkSlots||[]).slice(),renamedLinkColor:s.renamedLinkColor||"#687f95",renamedLinkTextColor:s.renamedLinkTextColor||"auto"};
   renderLinkSettings();
-  refreshLinkSlotConsumers();
   if (s.density === "compact" || s.density === "normal"){
     density = s.density; saveDensity();
     if (cardsEl) cardsEl.classList.toggle("compact", density === "compact");
@@ -14154,7 +14016,6 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
     if (detailWasOpen) skip = detailAddressCanScroll(el);
     const _cb = document.getElementById("calBg");
     if (_cb && _cb.classList.contains("open")) skip = true;   // 日曆開啟時不攔手勢(日曆有自己的取消/點外關閉)
-    if (linkFilterBg.classList.contains("open")) skip = true;   // 篩選草稿由套用／關閉操作，不攔截手機橫滑
   }, { passive: true });
 
   document.addEventListener("touchend", function(e){
