@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06B";
+const APP_VERSION = "2026.12.06C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15829,13 +15829,14 @@ function paintPropertyState(state){
     if(!host||typeof host.replaceChildren!=='function')throw new Error('調色盤需要有效的容器。');
     instances.get(host)?.destroy();
     const abort=new AbortController(),signal=abort.signal,id='clcpInline'+(++sequence),panel=document.createElement('section');
-    const initial=normalizeHex(options.color);let color=initial,hsv=hexToHSV(initial||'#AFBBC1'),alive=true,activePointer=null;
+    const originalHex=normalizeHex(options.originalHex);
+    const initial=normalizeHex(options.color);let color=initial,hsv=hexToHSV(initial||originalHex||'#AFBBC1'),alive=true,activePointer=null;
     panel.className='clcp-inline';panel.setAttribute('role','group');panel.setAttribute('aria-labelledby',id+'Title');
     panel.innerHTML=`<div class="clcp-inline-head"><h3 id="${id}Title">六格共用底色</h3><button type="button" class="clcp-reset" data-clcp-reset>原底色</button></div><div class="clcp-sv" role="slider" tabindex="0" aria-label="飽和度與明亮度" aria-valuemin="0" aria-valuemax="100" aria-describedby="${id}Keys"><span class="clcp-marker"></span></div><p id="${id}Keys" class="clcp-sr">左右鍵調整飽和度，上下鍵調整明亮度。</p><label class="clcp-range-row"><span class="clcp-sr">色相</span><input class="clcp-range clcp-hue" type="range" min="0" max="360" step="1" aria-label="底色色相"></label><label class="clcp-value-row"><input class="clcp-range clcp-value" type="range" min="0" max="100" step="1" aria-label="底色明亮度"><span class="clcp-value-label"></span></label><div class="clcp-hex-row"><span class="clcp-current" aria-hidden="true"></span><input class="clcp-hex" aria-label="底色 HEX 色碼" maxlength="7" spellcheck="false" autocomplete="off" placeholder="原底色" aria-describedby="${id}Error"></div><div class="clcp-presets" role="group" aria-label="常用底色">${presets.map(([name,value])=>`<button type="button" data-clcp-preset="${value}" aria-label="${name}" title="${name}" style="--clcp-preset:${value}"><span aria-hidden="true">✓</span></button>`).join('')}</div><p id="${id}Error" class="clcp-error" role="alert"></p>`;
     if(options.textLabel){
       panel.querySelector('h3').textContent=options.textLabel;
       panel.querySelector('[data-clcp-reset]').textContent='原字色';
-      panel.querySelector('.clcp-hex').placeholder='原字色';
+      panel.querySelector('.clcp-hex').placeholder=originalHex||'原字色';
       for(const control of panel.querySelectorAll('[aria-label]'))control.setAttribute('aria-label',control.getAttribute('aria-label').replaceAll('底色','字色'));
     }
     host.replaceChildren(panel);
@@ -15845,13 +15846,14 @@ function paintPropertyState(state){
       refs.sv.setAttribute('aria-valuenow',String(Math.round(hsv.s)));refs.sv.setAttribute('aria-valuetext',`飽和度 ${Math.round(hsv.s)}%，明亮度 ${Math.round(hsv.v)}%`);
       refs.hue.value=String(Math.round(hsv.h));refs.value.value=String(Math.round(hsv.v));
       refs.value.style.setProperty('--clcp-bright',hsvToHex({...hsv,v:100}));refs.valueLabel.textContent='明亮 '+Math.round(hsv.v)+'%';
-      refs.swatch.style.background=color||'var(--surface-3)';refs.swatch.classList.toggle('is-original',!color);
+      const visibleColor=color||originalHex;
+      refs.swatch.style.background=visibleColor||'var(--surface-3)';refs.swatch.classList.toggle('is-original',!visibleColor);
       if(updateHex)refs.hex.value=color||'';
       panel.querySelectorAll('[data-clcp-preset]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.clcpPreset===color)));
       panel.querySelector('[data-clcp-reset]').setAttribute('aria-pressed',String(options.resetTo?color===options.resetTo:!color));
     }
     function clearError(){refs.error.textContent='';refs.hex.setAttribute('aria-invalid','false');}
-    function setColor(value,updateHex=true){if(!alive)return;color=value;if(value)hsv=hexToHSV(value);clearError();render(updateHex);options.onPreview?.(color);}
+    function setColor(value,updateHex=true){if(!alive)return;color=value;if(value||originalHex)hsv=hexToHSV(value||originalHex);clearError();render(updateHex);options.onPreview?.(color);}
     function fromHSV(){if(!alive)return;color=hsvToHex(hsv);clearError();render();options.onPreview?.(color);}
     function validate(){
       if(!alive)return false;const raw=refs.hex.value.trim(),hex=normalizeHex(raw);
@@ -18459,7 +18461,7 @@ function paintPropertyState(state){
       if(picker&&!picker.validate())return;
       closePicker();if(again)return;
       picking=part;colorAtOpen=current.draft[part].color;b.setAttribute('aria-expanded','true');
-      picker=CommunityLinkColorPicker.mount(panel.querySelector('.ct-palette'),{textLabel:labels[part]+'字色',color:current.draft[part].color,onPreview(color){current.draft[part].color=color||undefined;syncHex(part);preview();}});
+      picker=CommunityLinkColorPicker.mount(panel.querySelector('.ct-palette'),{textLabel:labels[part]+'字色',originalHex:current.base[part].hex,color:current.draft[part].color,onPreview(color){current.draft[part].color=color||undefined;syncHex(part);preview();}});
     }
   });
   let backgroundDown=false;
