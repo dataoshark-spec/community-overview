@@ -103,17 +103,17 @@ async function openCommunityTarget(value){
              在 <head> 解析當下呼叫常會被拒絕(文件尚未就緒),所以改成載入後再鎖,
              並在每次回到前景時補鎖一次。只鎖手機,桌機一律不動。
      第三道:#rotateGate 提示層。iPhone 不支援前兩道,手機橫躺時直接蓋住畫面。 */
+  function isCommunityPhone() {
+    try {
+      if (!window.matchMedia || !matchMedia("(pointer:coarse)").matches) return false;   // 桌機滑鼠一律不套用
+      var s = window.screen || {};
+      var shortSide = Math.min(s.width || 0, s.height || 0);
+      return shortSide > 0 && shortSide <= 500;                                          // 手機才擋,平板不擋
+    } catch (e) { return false; }
+  }
   (function () {
-    function isPhone() {
-      try {
-        if (!window.matchMedia || !matchMedia("(pointer:coarse)").matches) return false;   // 桌機滑鼠一律不套用
-        var s = window.screen || {};
-        var shortSide = Math.min(s.width || 0, s.height || 0);
-        return shortSide > 0 && shortSide <= 500;                                          // 手機才擋,平板不擋
-      } catch (e) { return false; }
-    }
     function lockPortrait() {
-      if (!isPhone()) return;
+      if (!isCommunityPhone()) return;
       try {
         var so = window.screen && window.screen.orientation;
         if (!so || !so.lock) return;
@@ -131,7 +131,7 @@ async function openCommunityTarget(value){
       return window.innerWidth > window.innerHeight;
     }
     function sync() {
-      try { document.documentElement.classList.toggle("rot-block", isPhone() && isLandscape()); document.documentElement.classList.add("rotation-ready"); } catch (e) {}
+      try { document.documentElement.classList.toggle("rot-block", isCommunityPhone() && isLandscape()); document.documentElement.classList.add("rotation-ready"); } catch (e) {}
     }
     function apply() { lockPortrait(); sync(); }
     apply();
@@ -5094,7 +5094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.05Q";
+const APP_VERSION = "2026.12.05R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5749,7 +5749,7 @@ let simpleGroupView=false;
 const SORTS = [
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
-  {key:"price_desc", label:"售價額 高→低"},
+  {key:"price_desc", get label(){return isCommunityPhone() ? "價高低" : "售價額 高→低";}},
   {key:"price_asc",  label:"售價額 低→高"},
 ];
 function availableSortMode(key){return key==='custom'||key==='group_community'?'group_plan_unit':key;}
