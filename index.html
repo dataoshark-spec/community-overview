@@ -5064,7 +5064,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06A";
+const APP_VERSION = "2026.12.06B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18260,6 +18260,9 @@ function paintPropertyState(state){
 #columnTypeDialog .ct-color-entry input[aria-invalid="true"]{border-color:var(--danger);}
 #columnTypeDialog .ct-color-entry button{width:34px;height:34px;justify-content:center;padding:0;}
 #columnTypeDialog .ct-color-entry button[aria-expanded="true"]{border-color:var(--ink-soft);}
+#columnTypeDialog .ct-color-entry [data-ct-color]:focus:not(:focus-visible){outline:none;}
+#columnTypeDialog .ct-color-entry [data-ct-color]:focus-visible{outline:2px solid var(--ink-soft);outline-offset:-2px;}
+@media(forced-colors:active){#columnTypeDialog .ct-color-entry [data-ct-color]:focus-visible{outline-color:Highlight;}}
 #columnTypeDialog .ct-swatch{box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none;}
 #columnTypeDialog .cl-editor-actions{margin-top:16px;}
 #columnTypeDialog [data-ct-reset]{justify-self:start;color:var(--ink-soft);background:transparent;}
