@@ -1473,7 +1473,6 @@ async function openCommunityTarget(value){
   .dtl-cell{display:flex;align-items:center;gap:8px;padding:11px 13px;min-width:0;}
   .dtl-cell:nth-child(even){border-left:1px solid var(--line);}
   .dtl-cell:nth-child(n+3){border-top:1px solid var(--line);}
-  .dtl-cell > svg{width:13px;height:13px;color:var(--text-faint);flex:none;}
   .dtl-cell.dtl-wide{grid-column:1 / -1;}   /* 地址等長欄位橫跨整列 */
   /* 基本資料專用三欄佈局:售價|格局|樓層 一排,地址(跨前兩欄)|到期 一排;到期左線與樓層左線垂直對齊 */
   .dtl-card3{border:1px solid var(--line);border-radius:12px;background:var(--card);display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden;}
@@ -5073,7 +5072,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06K";
+const APP_VERSION = "2026.12.06L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9813,7 +9812,6 @@ function renderDetailBody(d, areaExpanded=false){
   const IC_DOC   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="4" width="13" height="16" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>';
   const IC_EYE   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6.4 9.5-6.4 9.5 6.4 9.5 6.4-3.4 6.4-9.5 6.4S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   const IC_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.2 2.5 2.5 4.9-5.2"/></svg>';
-  const IC_TEL_S = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>';   // 格內用:線條版小電話,與其他格圖示風格一致
   function cell(field, width = ""){
     const raw = String(PropertyCore.areaValue(d,field) ?? "").trim() ? communityFieldValue(d,field) : "";
     const unit = communityFieldUnit(field);
@@ -9828,7 +9826,7 @@ function renderDetailBody(d, areaExpanded=false){
     }
     const label = `<span class="dtl-k">${esc(field === "planUnit" ? "重劃" : communityFieldLabel(field))}</span>`;
     const pair = valueHTML === detailEmptyLine ? `<span class="dtl-empty-pair">${label}${valueHTML}</span>` : label + valueHTML;
-    return `<div class="dtl-cell ${width}" data-community-field="${field}">${field === "tel" ? IC_TEL_S : ""}${pair}</div>`;
+    return `<div class="dtl-cell ${width}" data-community-field="${field}">${pair}</div>`;
   }
   function grid(rows, extraClass = ""){
     const shown = rows.map(row => row.filter(field => visible.has(field))).filter(row => row.length);
