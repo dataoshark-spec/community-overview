@@ -61,8 +61,15 @@ async function requestLocalFile(file){
   }
   return {ok:response.ok,message:await response.text()};
 }
+function supportsWindowsFiles(){
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return false;
+  return /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "") || /Windows NT/i.test(navigator.userAgent);
+}
 function localOpenError(error){
-  return error instanceof TypeError||error.name==="TimeoutError"?"無法連接 Windows 開檔工具，請確認工具已啟動並允許瀏覽器連接本機。":error.message;
+  if (!(error instanceof TypeError) && error.name !== "TimeoutError") return error.message;
+  return supportsWindowsFiles()
+    ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 下載共用版」。"
+    : "電腦檔案路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
 async function openCommunityTarget(value){
   const file=localLinkPath(value);
@@ -3596,6 +3603,13 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
 
+      <div class="set-card" id="windowsFileSettings" hidden>
+        <div class="set-card-title">Windows 開檔工具</div>
+        <div class="set-actions">
+          <a class="s-btn" href="windows-file-opener.zip" download="Windows開檔工具-社區總覽／物件總覽共用版.zip">下載共用版</a>
+        </div>
+      </div>
+
       <div class="set-card">
         <div class="set-card-title">外觀主題</div>
         <div class="theme-picker" id="themePicker">
@@ -5089,7 +5103,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07W";
+const APP_VERSION = "2026.12.07X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12882,6 +12896,7 @@ function restoreSettingsScroll(position){
     window.scrollBy(0,rect.top-edge-Math.max(offset,1-rect.height));
   }
 }
+document.getElementById("windowsFileSettings").hidden = !supportsWindowsFiles();
 function openSettings(trigger,fromPointer=false){
   if(settingsView.classList.contains("active"))return;
   const fromList=listView.classList.contains("active");

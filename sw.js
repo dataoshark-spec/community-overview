@@ -1,5 +1,5 @@
-/* 社區總覽 2026.12.07W：成功載入完整新版後才啟用，離線保留正常頁面。 */
-const VERSION="20261207W";
+/* 社區總覽 2026.12.07X：成功載入完整新版後才啟用，離線保留正常頁面。 */
+const VERSION="20261207X";
 const SCOPE=new URL(self.registration.scope);
 const PREFIX="community-table-v3-shell:"+encodeURIComponent(SCOPE.pathname)+":";
 const CACHE=PREFIX+"v6:"+VERSION;
@@ -47,6 +47,7 @@ self.addEventListener("fetch",e=>{
  if(req.method!=="GET" || url.origin!==SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname))return;
  const isPage=req.mode==="navigate";
  const file=url.pathname.slice(SCOPE.pathname.length);
+ if(file==="windows-file-opener.zip")return;
  if(!isPage && !["index.html","icon-180.png","icon-192.png","icon-512.png"].includes(file))return;
  const expectsPage=isPage || file==="index.html";
  e.respondWith((async()=>{
