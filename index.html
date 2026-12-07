@@ -587,7 +587,6 @@ async function openCommunityTarget(value){
   .density button.active{background:var(--ink);color:#fff;}
   .controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px 0;}
   .sortsel .cselect-btn{width:auto;gap:6px;padding:9px 12px;font-size:.85rem;font-weight:600;border-radius:11px;background:var(--card);}
-  .sortsel .sort-ic{flex:none;font-size:.95rem;color:var(--accent);font-weight:700;line-height:1;}
   .sortsel .cselect-txt{flex:none;}
   .sortsel .cselect-menu{left:0;right:auto;min-width:168px;}
   #sortMenu{box-sizing:border-box;width:264px;min-width:0;max-width:calc(100vw - 36px);}
@@ -1862,7 +1861,7 @@ async function openCommunityTarget(value){
   /* Silver surfaces use dark ink; the original control sizes and positions are untouched. */
   [data-theme="light"]{--baseline-header-emphasis:#5D3900;}
   .add-obj:hover,.btn-primary:hover{background:#A4B2BA;color:#1B2930;}
-  [data-theme="light"] .need-link,[data-theme="light"] .need-link-chip,[data-theme="light"] .sortsel .sort-ic{color:var(--accent-deep);}
+  [data-theme="light"] .need-link,[data-theme="light"] .need-link-chip{color:var(--accent-deep);}
   .sort-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;}
   #customOrderBtn{display:inline-flex;align-items:center;gap:6px;background:var(--card);color:var(--ink-soft);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-family:inherit;font-size:.85rem;font-weight:600;line-height:1.2;min-height:36px;white-space:nowrap;cursor:pointer;}
   #customOrderBtn[hidden]{display:none;}
@@ -2770,24 +2769,28 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 }
 @media(max-width:440px){
  #app:not(.table-mode) .controls,#app.table-mode .controls{display:flex;flex-wrap:wrap;row-gap:6px;}
- #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 9.875rem;min-width:min(9.875rem,100%);}
+ #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 9rem;min-width:min(9rem,100%);}
  #app.table-mode .ctrl-right{margin-left:auto;}
  #app.table-mode .table-setup-tools{order:1;flex:0 0 100%;}
 }
+@media (min-width:381px) and (max-width:410px){
+  /* Keep the current toolbar row when the full sort direction just fits. */
+  #app.table-mode .history-tools button{width:32px;}
+}
 /* The sort slot contracts when neighboring tools need space. Its menu keeps its own width. */
-#app #sortSel{container:sort-slot / inline-size;flex:0 1 8.6rem;width:8.6rem;min-width:4.875rem;}
+#app #sortSel{container:sort-slot / inline-size;flex:0 1 7.6rem;width:7.6rem;min-width:4rem;}
 #app #sortBtn{max-width:100%;white-space:nowrap;}
 #sortTxt .sort-short{display:none;}
 @container sort-slot (max-width:7.75rem){
   #app #sortSel #sortBtn{padding-inline:5px;gap:3px;}
 }
-@container sort-slot (max-width:7rem){
+@container sort-slot (max-width:5.35rem){
   #sortTxt .sort-full,#sortTxt .sort-label-suffix{display:none;}
   #sortTxt .sort-short{display:inline;}
 }
-@container sort-slot (max-width:5.4rem){
+@container sort-slot (max-width:6rem){
   #app #sortSel #sortBtn{padding-inline:3px;gap:2px;}
-  #sortBtn .sort-ic{font-size:.85rem;}
+  #sortBtn .sort-full{font-size:.8rem;}
   #sortBtn .cselect-chev{width:.5rem;flex:none;text-align:center;}
   #app #sortTxt.sort-keyword{font-size:1rem;}
 }
@@ -3555,7 +3558,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="sort-primary">
         <div class="cselect sortsel" id="sortSel">
           <button type="button" class="cselect-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="sort-ic" aria-hidden="true">⇅</span>
             <span class="cselect-txt" id="sortTxt">詳細</span>
             <span class="cselect-chev">▾</span>
           </button>
@@ -5118,7 +5120,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08D";
+const APP_VERSION = "2026.12.08E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
