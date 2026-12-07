@@ -5072,7 +5072,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07D";
+const APP_VERSION = "2026.12.07E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10138,7 +10138,7 @@ function updateSelbar(){
   selCount.textContent = `已選 ${selected.size} 筆`;
   selDelete.disabled = selected.size === 0;
   const assign=document.getElementById("selCommunity");
-  assign.hidden=!!currentCat;
+  assign.hidden=!tselMode || !!currentCat;
   assign.disabled=selected.size===0;
 }
 // Read the first rendered line so a wrapped name still anchors to its first line.
@@ -12661,7 +12661,7 @@ function closeBulkCommunity(){
   applyPendingMergeIfAny();
 }
 function openBulkCommunity(){
-  if(currentCat || !selected.size || !(selectMode || tselMode) || bulkCommunityOpen() || window._saveBlocked)return;
+  if(currentCat || !selected.size || !tselMode || bulkCommunityOpen() || window._saveBlocked)return;
   closeOtherOverlays("");
   if(window._saveBlocked || document.getElementById("dataSafetyPanel"))return;
   const ui=bulkCommunityUI;
