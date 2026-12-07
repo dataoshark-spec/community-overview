@@ -68,7 +68,7 @@ function supportsWindowsFiles(){
 function localOpenError(error){
   if (!(error instanceof TypeError) && error.name !== "TimeoutError") return error.message;
   return supportsWindowsFiles()
-    ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 下載共用版」。"
+    ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 點擊下載」。"
     : "電腦檔案路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
 async function openCommunityTarget(value){
@@ -419,6 +419,12 @@ async function openCommunityTarget(value){
   .set-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;}
   .set-card-title{font-family:"Noto Serif TC",serif;font-size:1.1rem;font-weight:700;color:var(--ink);
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .windows-file-download{padding:16px 18px;color:var(--ink);text-decoration:none;white-space:nowrap;}
+  .windows-file-download:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .windows-file-download .set-card-title{margin:0;}
+  .windows-file-download .download-label{font-size:.92rem;font-weight:700;}
+  .windows-file-download:hover{background:var(--surface-2);border-color:var(--border-2);}
+  .windows-file-download:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px;}
   .set-card-desc{font-size:.85rem;color:var(--ink-soft);line-height:1.65;margin-top:8px;}
   .set-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;}
   .set-line-label{font-size:.95rem;font-weight:700;color:var(--ink);}
@@ -3603,13 +3609,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
 
-      <div class="set-card" id="windowsFileSettings" hidden>
-        <div class="set-card-title">Windows 開檔工具</div>
-        <div class="set-actions">
-          <a class="s-btn" href="windows-file-opener.zip" download="Windows開檔工具-社區總覽／物件總覽共用版.zip">下載共用版</a>
-        </div>
-      </div>
-
       <div class="set-card">
         <div class="set-card-title">外觀主題</div>
         <div class="theme-picker" id="themePicker">
@@ -3648,6 +3647,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <p id="linkDeleteWarning"></p><p id="linkDeleteNotice" role="status" hidden></p>
         <div class="link-delete-actions"><button type="button" class="link-action" id="linkDeleteCancel" autofocus>取消</button><button type="button" class="btn-danger" id="linkDeleteConfirm">永久刪除</button></div>
       </dialog>
+      <a class="set-card windows-file-download" id="windowsFileSettings" href="windows-file-opener.zip" download="Windows開檔工具-社區總覽／物件總覽共用版.zip" hidden>
+        <span class="set-card-title">Windows 開檔工具</span>
+        <span class="download-label">點擊下載</span>
+      </a>
       <div class="ver-line" id="verLine"></div>
     </div>
   </section>
@@ -5103,7 +5106,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07X";
+const APP_VERSION = "2026.12.08A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
