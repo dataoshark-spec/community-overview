@@ -2794,6 +2794,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 .compact-card .cp-bottom{min-height:1.8rem}
 #cards .compact-card .cp-head .name,.compact-card .cp-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .compact-card .cp-status{max-width:50%}
+#cards .compact-card .cp-head .name{position:relative;top:-.5px}
+.compact-card .cp-head .cp-status .cc-value{position:relative;top:-1px}
 .cp-head,.cp-bottom,.cp-quote,.cp-contact{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 #cards .cp-card h3.name{margin:0;min-width:0;overflow-wrap:anywhere}
 .cp-status,.cp-price,.cp-site,.cp-contact .tel{flex:none}.cp-status{margin-left:auto}
@@ -5098,7 +5100,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07H";
+const APP_VERSION = "2026.12.07I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
