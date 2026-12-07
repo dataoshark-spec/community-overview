@@ -1541,7 +1541,8 @@ async function openCommunityTarget(value){
   .form-website-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .modal-body .form-website-none{flex-direction:row;align-items:center;font-weight:400}
   .modal-body .form-website-none input{width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent-deep)}
-  .dtl-website{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--accent-deep);text-underline-offset:2px}
+  .dtl-cell[data-community-field="links"] > .dtl-v{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .dtl-website{color:var(--accent-deep);text-underline-offset:2px}
   .dtl-tellink{color:var(--accent-deep);text-decoration:none;font-variant-numeric:tabular-nums;}   /* 承辦區格內電話:綠色可撥號連結 */
   @media (hover:hover){ .dtl-tellink:hover{text-decoration:underline;} }
   .nseg-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
@@ -5109,7 +5110,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07J";
+const APP_VERSION = "2026.12.07K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
