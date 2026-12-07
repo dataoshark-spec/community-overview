@@ -2762,43 +2762,29 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:380px){
  #app.table-mode .controls{column-gap:4px;}
  #app.table-mode .ctrl-right{gap:3px;}
- #app.table-mode .sort-primary{gap:4px;--history-space:66px;}
+ #app.table-mode .sort-primary{gap:4px;}
  #app.table-mode .history-tools button{width:30px;}
  #app.table-mode .ctrl-right:has(.flt-clear-btn.on)>button{width:30px;}
  #app.table-mode .table-setup-tools>button,#app.table-mode #rowHeightLabel{font-size:clamp(11px,3.3vw,13px);}
 }
 @media(max-width:440px){
  #app:not(.table-mode) .controls,#app.table-mode .controls{display:flex;flex-wrap:wrap;row-gap:6px;}
- #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 calc(5.25rem + var(--history-space,80px));min-width:min(calc(5.25rem + var(--history-space,80px)),100%);}
+ #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 0 auto;min-width:max-content;}
  #app.table-mode .ctrl-right{margin-left:auto;}
  #app.table-mode .table-setup-tools{order:1;flex:0 0 100%;}
 }
 @media (min-width:381px) and (max-width:410px){
   /* Keep the current toolbar row when the full sort direction just fits. */
-  #app.table-mode .sort-primary{--history-space:72px;}
   #app.table-mode .history-tools button{width:32px;}
 }
-/* The sort slot contracts when neighboring tools need space. Its menu keeps its own width. */
-#app #sortSel{container:sort-slot / inline-size;flex:0 1 7.6rem;width:7.6rem;min-width:5.25rem;}
-#app #sortBtn{max-width:100%;white-space:nowrap;}
+/* Size the selection to its text so changing views only reflows the surrounding tools. */
+#app #sortSel{flex:none;width:max-content;min-width:0;}
+#app #sortSel #sortBtn{width:max-content;max-width:none;gap:3px;padding-inline:5px;white-space:nowrap;}
 #sortTxt:has(.sort-direction){font-size:1.125rem;font-weight:700;line-height:1.2;color:var(--ink);}
 #sortTxt .sort-direction{margin-inline-start:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 @media(max-width:360px){
-  #sortTxt:has(.sort-direction){font-size:1rem;}
-  #sortTxt .sort-direction{margin-inline-start:4px;font-size:.6875rem;}
-}
-@container sort-slot (max-width:7.75rem){
-  #app #sortSel #sortBtn{padding-inline:5px;gap:3px;}
-}
-@container sort-slot (max-width:5.35rem){
-  #sortTxt .sort-label-suffix{display:none;}
-}
-@container sort-slot (max-width:6.5rem){
-  #app #sortSel #sortBtn{padding-inline:3px;gap:2px;}
-  #sortTxt:has(.sort-direction){font-size:1rem;}
-  #sortTxt .sort-direction{margin-inline-start:3px;font-size:.6875rem;}
-  #sortBtn .cselect-chev{width:.5rem;flex:none;text-align:center;}
-  #app #sortTxt.sort-keyword{font-size:1rem;}
+  #sortTxt:has(.sort-direction),.sortsel #sortTxt.sort-keyword{font-size:1rem;}
+  #sortTxt .sort-direction,.sortsel #sortTxt .sort-label-suffix{margin-inline-start:4px;font-size:.6875rem;}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -5126,7 +5112,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08F";
+const APP_VERSION = "2026.12.08G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
