@@ -2877,7 +2877,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 .rd-price-stack .rd-prices{display:grid;justify-items:end;gap:2px;margin:0}
 .rd-price-stack .rd-prices>span{font-size:12px;line-height:1.4;white-space:nowrap}
 
-.rd-card .rd-empty-field{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--ink-soft)}
+.rd-card .rd-empty-field,.rd-area-emphasis .rd-note:has(> .rd-empty){gap:6px}
+.rd-card .rd-empty-field{display:inline-flex;align-items:center;font-size:13px;font-weight:400;color:var(--ink-soft)}
 .rd-card .rd-empty-field i{font-size:12px;white-space:nowrap}
 .rd-card .rd-empty{display:inline-grid;width:12px;height:1lh;align-items:center;vertical-align:middle;color:var(--text-faint)}
 .rd-card .rd-empty svg{display:block;width:12px;height:12px;fill:currentColor}
@@ -5117,7 +5118,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07Q";
+const APP_VERSION = "2026.12.07R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
