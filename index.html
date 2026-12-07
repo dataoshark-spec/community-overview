@@ -5096,7 +5096,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07F";
+const APP_VERSION = "2026.12.07G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10263,10 +10263,10 @@ function endPress(){
   cardsEl.querySelectorAll(".lp-run").forEach(el => el.classList.remove("lp-run"));
 }
 
-let rightPressedCard = null;
+let rightPressedCardId = null;
 cardsEl.addEventListener("pointerdown", e => {
   const card = e.target.closest(".card[data-id]");
-  rightPressedCard = e.pointerType === "mouse" && e.button === 2 ? card : null;
+  rightPressedCardId = e.pointerType === "mouse" && e.button === 2 && !isLink(e.target) ? card?.dataset.id : null;
   if (e.button !== 0) return;
   if (!card) return;
   if (!selectMode && isLink(e.target)) return;
@@ -10295,7 +10295,7 @@ cardsEl.addEventListener("pointermove", e => {
   if (pressTimer && (Math.abs(e.clientX - pressX) > 10 || Math.abs(e.clientY - pressY) > 10)) endPress();
 });
 cardsEl.addEventListener("pointerup", endPress);
-cardsEl.addEventListener("pointercancel", endPress);
+cardsEl.addEventListener("pointercancel", () => { rightPressedCardId = null; endPress(); });
 
 // ---- 卡片多選強化:長按啟動後「不放手直接上下拖」= 掃過的卡片連續選取 ----
 // 範圍式(與表格相同):永遠選「長按起點 ~ 目前指到的卡」;拖過頭再拉回來,多掃到的自動取消;
@@ -10360,10 +10360,10 @@ cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }
 cardsEl.addEventListener("pointerleave", endPress);
 cardsEl.addEventListener("contextmenu", e => {
   const card = e.target.closest(".card[data-id]");
-  const mouseRight = rightPressedCard && rightPressedCard === card && e.button === 2;
-  rightPressedCard = null;
+  const mouseRight = card && rightPressedCardId === card.dataset.id && e.button === 2;
+  rightPressedCardId = null;
   if (!card || isLink(e.target)) return;
-  if (mouseRight && !editMode && !selectMode){
+  if (mouseRight){
     e.preventDefault();
     toggleDensity(card.dataset.id);
   } else if (longPressed || e.pointerType === "touch"){
