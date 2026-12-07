@@ -1537,6 +1537,11 @@ async function openCommunityTarget(value){
   .dtl-link-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% + var(--detail-gap))/var(--detail-columns) - var(--detail-gap));justify-content:center;gap:var(--detail-gap);min-width:0;}
   .dtl-tel{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:9px;padding:9px 14px;font-weight:700;font-size:.95rem;}
   .dtl-tel svg{width:15px;height:15px;flex:none;}
+  .form-website{display:grid;gap:5px;min-width:0}
+  .form-website-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .modal-body .form-website-none{flex-direction:row;align-items:center;font-weight:400}
+  .modal-body .form-website-none input{width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent-deep)}
+  .dtl-website{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--accent-deep);text-underline-offset:2px}
   .dtl-tellink{color:var(--accent-deep);text-decoration:none;font-variant-numeric:tabular-nums;}   /* 承辦區格內電話:綠色可撥號連結 */
   @media (hover:hover){ .dtl-tellink:hover{text-decoration:underline;} }
   .nseg-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
@@ -3683,6 +3688,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
           <label>電話<input id="f_tel" inputmode="tel"></label>
         </div>
         <label>公司<input id="f_store"></label>
+        <div class="form-website">
+          <div class="form-website-head"><label for="f_website">網址</label><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
+          <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="貼上網址或電腦檔案路徑">
+        </div>
         <div class="form-note-field" role="group" aria-labelledby="formNoteLabel">
           <span id="formNoteLabel">註</span>
         <div class="f-need3">
@@ -5100,7 +5109,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07I";
+const APP_VERSION = "2026.12.07J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9411,8 +9420,19 @@ document.addEventListener("keydown", e => {
 const modalBg = document.getElementById("modalBg");
 const FORM_INPUT_KEYS = T_FIELDS.filter(field => !["note","links","parkingType","parkingCount","parkingArea"].includes(field));
 const F = Object.fromEntries([...FORM_INPUT_KEYS,"note","note2","note3","t1","t2","t3"].map(k=>[k,document.getElementById("f_"+k)]));
+const propertyUrlKey = linkUrlField(COMMUNITY_PROPERTY_LINK_SLOT);
+const propertyNoneKey = "linkNone" + COMMUNITY_PROPERTY_LINK_SLOT;
+const websiteInput = document.getElementById("f_website");
+const websiteNone = document.getElementById("f_websiteNone");
+websiteNone.addEventListener("change", () => { websiteInput.disabled = websiteNone.checked; });
+function formWebsiteValues(){
+  return {[propertyUrlKey]:websiteInput.value.trim(), [propertyNoneKey]:websiteNone.checked};
+}
 let formCategoryKey = "";
 function fillFormInputs(record){
+  websiteInput.value = record?.[propertyUrlKey] ?? "";
+  websiteNone.checked = linkIsNone(record, COMMUNITY_PROPERTY_LINK_SLOT);
+  websiteInput.disabled = websiteNone.checked;
   for(const key of FORM_INPUT_KEYS) F[key].value = record?.[key] ?? "";
   for(const key of PropertyCore.areaTrio)F[key].setCustomValidity("");
   F.mainPlus.value=PropertyCore.areaValue(record,"mainPlus");
@@ -9858,7 +9878,7 @@ window.visualViewport?.addEventListener("resize", refreshOpenDetailInk);
 document.fonts?.addEventListener("loadingdone", refreshOpenDetailInk);
 function renderDetailBody(d, areaExpanded=false){
   const body = document.getElementById("detailBody");
-  const visible = new Set(tableFields().filter(field => field !== "links"));
+  const visible = new Set(tableFields());
   const name = visible.has("name") ? communityFieldValue(d,"name") : "";
   const status = visible.has("status") ? communityFieldValue(d,"status") : "";
   const title = document.getElementById("detailTitle");
@@ -9877,11 +9897,17 @@ function renderDetailBody(d, areaExpanded=false){
   const IC_EYE   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6.4 9.5-6.4 9.5 6.4 9.5 6.4-3.4 6.4-9.5 6.4S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   const IC_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.2 2.5 2.5 4.9-5.2"/></svg>';
   function cell(field, width = ""){
-    const raw = String(PropertyCore.areaValue(d,field) ?? "").trim() ? communityFieldValue(d,field) : "";
+    const raw = field === "links" ? String(d[propertyUrlKey] ?? "").trim() :
+      String(PropertyCore.areaValue(d,field) ?? "").trim() ? communityFieldValue(d,field) : "";
     const unit = communityFieldUnit(field);
     const shown = raw !== "" && unit ? raw + " " + unit : raw;
     let valueHTML = detailEmptyLine;
-    if (field === "addr" && shown !== ""){
+    if (field === "links"){
+      const href = communityTargetHref(raw);
+      if (linkIsNone(d, COMMUNITY_PROPERTY_LINK_SLOT)) valueHTML = '<span class="dtl-v">無連結</span>';
+      else if (href) valueHTML = '<a class="dtl-v dtl-website" title="'+esc(raw)+'" href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(raw)+'</a>';
+      else if (raw) valueHTML = '<span class="dtl-v">'+esc(raw)+'</span>';
+    } else if (field === "addr" && shown !== ""){
       valueHTML = `<span class="dtl-v dtl-copy dtl-address" tabindex="0" title="${esc(shown)}" data-copy="${esc(shown)}">${esc(shown)}</span>`;
     } else if (shown !== ""){
       valueHTML = field === "tel"
@@ -9914,11 +9940,11 @@ function renderDetailBody(d, areaExpanded=false){
   const measurements = section(rulerIcon, "坪數", grid([
     ["totalArea","mainPlus"], ["mainArea","ancillaryArea"]
   ]));
-  const agent = section(IC_USER, visible.has("agent") ? "承辦" : "聯絡資料", grid([["agent","tel"],["store"]]));
+  const agent = section(IC_USER, visible.has("agent") ? "承辦" : "聯絡資料", grid([["agent","tel"],["store"],["links"]]));
   // 備註三段(沿用展開內容框,唯讀)
   const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):detailEmptyLine)+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
-  const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-h">${IC_DOC}${esc(communityFieldLabel("note"))}</div><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
+  const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
   body.innerHTML = basic + measurements + agent + segHTML;
   alignDetailInk();
   if (segHTML){
@@ -9989,6 +10015,10 @@ detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === det
 detailBg.addEventListener("click", e => { if (e.target === detailBg && _dtlDownOnBg) closeDetail(); _dtlDownOnBg = false; });
 // 明細頁內點欄位值 → 複製
 detailBg.addEventListener("click", e => {
+  const site=e.target.closest("a.dtl-website");
+  if(site && localLinkPath(site.getAttribute("href"))){
+    e.preventDefault();openCommunityTarget(site.getAttribute("href"));return;
+  }
   const toggle=e.target.closest(".dtl-area-toggle");
   if(toggle){
     const panel=document.getElementById(toggle.getAttribute("aria-controls"));
@@ -10001,7 +10031,7 @@ detailBg.addEventListener("click", e => {
 
 function buildFormRec(){
   return {
-    ...Object.fromEntries(FORM_INPUT_KEYS.map(key=>[key,formInputValue(key)])),cat:formCategoryKey,
+    ...Object.fromEntries(FORM_INPUT_KEYS.map(key=>[key,formInputValue(key)])),...formWebsiteValues(),cat:formCategoryKey,
     note: normalizeNeedStorage(editToNeed(F.note)), note2: normalizeNeedStorage(editToNeed(F.note2)), note3: normalizeNeedStorage(editToNeed(F.note3)),
     t1: F.t1.value.trim(), t2: F.t2.value.trim(), t3: F.t3.value.trim(),
     ...formNeedFontSizes, noteOrder:formNeedOrder.slice(),
@@ -10027,7 +10057,7 @@ function draftKey(){
 }
 function legacyDraftKey(){return LEGACY_FORM_DRAFT_KEY+":"+(editingId||"new")}
 function readDraftRec(){
- const r={...formNeedFontSizes,noteOrder:formNeedOrder.slice(),cat:formCategoryKey};
+ const r={...formNeedFontSizes,...formWebsiteValues(),noteOrder:formNeedOrder.slice(),cat:formCategoryKey};
  for(const k of [...FORM_INPUT_KEYS,"t1","t2","t3"])r[k]=F[k].value;
  r.note=editToNeed(F.note);r.note2=editToNeed(F.note2);r.note3=editToNeed(F.note3);
  return r;
@@ -10068,7 +10098,7 @@ function loadFormDraft(){
    if(latest.items.some(item=>item.id===r.pendingNewId)){sessionStorage.removeItem(draftKey());return null;}
    if(latest.deleted[r.pendingNewId]){sessionStorage.setItem(draftKey()+":retained",raw);sessionStorage.removeItem(draftKey());return null;}
   }
-  const retired=Object.keys(values).some(k=>
+  const retired=Object.keys(values).some(k=>k!==propertyUrlKey && k!==propertyNoneKey &&
     ((k==="cat" && r.communitySelection!==true) || k==="due" || k.startsWith("url") || k.startsWith("link")) &&
     JSON.stringify(values[k])!==JSON.stringify(base[k]));
   if(retired)sessionStorage.setItem(draftKey()+":legacy-fields",raw);
