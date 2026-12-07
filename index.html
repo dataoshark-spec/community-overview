@@ -2864,6 +2864,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 .rd-footer .agent-info{display:grid;justify-items:start;overflow-wrap:anywhere}
 .rd-footer .agent-info [data-community-field="agent"]{color:var(--ink);font-weight:700}
 .rd-footer .agent-info [data-community-field="store"]{color:inherit;font-weight:400}
+.rd-footer .rd-empty-phone{margin-inline-start:auto}
 .rd-footer .tel{margin-inline-start:auto;max-width:100%}
 .rd-footer .tel span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:380px){#cards .rd-card .body{padding:12px}.rd-header .cp-price .num{font-size:21px}.rd-parts,.rd-prices{column-gap:10px}}
@@ -2876,6 +2877,10 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 .rd-price-stack .rd-prices{display:grid;justify-items:end;gap:2px;margin:0}
 .rd-price-stack .rd-prices>span{font-size:12px;line-height:1.4;white-space:nowrap}
 
+.rd-card .rd-empty-field{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--ink-soft)}
+.rd-card .rd-empty-field i{font-size:12px;white-space:nowrap}
+.rd-card .rd-empty{display:inline-grid;width:12px;height:1lh;align-items:center;vertical-align:middle;color:var(--text-faint)}
+.rd-card .rd-empty svg{display:block;width:12px;height:12px;fill:currentColor}
 .rd-area-emphasis .rd-status::before { content: none; }
 .rd-area-emphasis .rd-prices .cc-value small { display: none; }
 .rd-area-emphasis .body { container-type: inline-size; }
@@ -5110,7 +5115,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07O";
+const APP_VERSION = "2026.12.07P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5354,21 +5359,29 @@ const websiteHitCheck = '<svg class="website-hit-check" aria-hidden="true" focus
 function cardHTML(d){
   const visible=new Set(tableFields()),compact=density==="compact";
   const raw=key=>visible.has(key)?PropertyCore.areaValue(d,key):"";
-  const has=key=>raw(key)!==""&&raw(key)!=null;
+  const has=key=>String(raw(key)??"").trim()!=="";
+  function emptyMark(label){
+    return '<span class="rd-empty" role="img" aria-label="'+esc(label+'未填')+'"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><rect y="5.5" width="12" height="1" shape-rendering="crispEdges"/></svg></span>';
+  }
+  function missing(key, withLabel=false){
+    if (compact || !visible.has(key)) return "";
+    const label=communityFieldLabel(key), mark=emptyMark(label);
+    return withLabel ? '<span class="rd-empty-field"><i>'+esc(label)+'</i>'+mark+'</span>' : mark;
+  }
   const group=(cls,html)=>html?'<div class="'+cls+'">'+html+'</div>':"";
   function value(key,unit=communityFieldUnit(key)){
-    if(!has(key))return "";
+    if(!has(key))return missing(key,true);
     const content=esc(communityFieldValue(d,key)),full=esc(raw(key));
     const title=PropertyCore.areaRangeFields.includes(key)?' title="'+full+'"':"";
     return '<b class="cc-value" data-community-field="'+key+'" data-copy="'+full+'"'+title+'>'+content+(unit?'<small>'+esc(unit)+'</small>':'')+'</b>';
   }
   function fact(key,unit){
-    const v=value(key,unit);
+    const v=has(key)?value(key,unit):missing(key);
     return v?'<span data-fact="'+key+'"><i>'+esc(communityFieldLabel(key))+'</i>'+v+'</span>':"";
   }
-  const name=has("name")?'<h3 class="name" data-community-field="name">'+nameSegmentsHTML(d.name)+'</h3>':"";
+  const name=has("name")?'<h3 class="name" data-community-field="name">'+nameSegmentsHTML(d.name)+'</h3>':group("name",missing("name",true));
   const address=group("cp-address",value("addr"));
-  const price=group("cp-price",has("price")?'<span class="price-value" data-community-field="price" data-copy="'+esc(d.price)+'"><span class="num">'+esc(money(d.price))+'</span><span class="unit">萬</span></span>':"");
+  const price=group("cp-price",has("price")?'<span class="price-value" data-community-field="price" data-copy="'+esc(d.price)+'"><span class="num">'+esc(money(d.price))+'</span><span class="unit">萬</span></span>':missing("price",true));
   const websiteHit = matchesWebsiteLookup(d);
   let html;
   if(compact){
@@ -5382,18 +5395,20 @@ function cardHTML(d){
     const prices=group("rd-prices",fact("floorPrice","")+fact("cost",""));
     const parking=[has("parkingType")?esc(raw("parkingType")):"",has("parkingCount")?esc(raw("parkingCount"))+" 個":""].filter(Boolean).join(" ");
     const area=has("parkingArea")?'<small title="'+esc(raw("parkingArea"))+'">'+esc(communityFieldValue(d,"parkingArea"))+' 坪</small>':"";
-    const car=parking||area?'<span><i>車位</i><span class="rd-parking-value">'+(parking?'<b class="cc-value">'+parking+'</b>':"")+area+'</span></span>':"";
+    const showParking=["parkingType","parkingCount","parkingArea"].some(key=>visible.has(key));
+    const parkingValue=(parking?'<b class="cc-value">'+parking+'</b>':"")+area;
+    const car=showParking?'<span><i>車位</i><span class="rd-parking-value">'+(parkingValue||emptyMark("車位"))+'</span></span>':"";
     const metrics=group("rd-metrics",fact("totalArea")+fact("mainPlus")+car);
     const parts=group("rd-parts",["mainArea","ancillaryArea","layout","floor"].map(k=>fact(k)).join(""));
     const sg=visible.has("note")?needOrder(d).find(k=>needSeg(d,k).trim()):null;
-    const note=sg!=null?group("rd-note",'<i>備註</i><div class="cc-note-text">'+needToViewHTML(needDisplayText(needSeg(d,sg)).trim().split("\n",2).join("\n"))+'</div>'):"";
-    const phone=has("tel")?'<a class="tel" href="tel:'+esc(raw("tel"))+'"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg><span>'+esc(raw("tel"))+'</span></a>':"";
+    const note=sg!=null?group("rd-note",'<i>備註</i><div class="cc-note-text">'+needToViewHTML(needDisplayText(needSeg(d,sg)).trim().split("\n",2).join("\n"))+'</div>'):group("rd-note",visible.has("note")?'<i>備註</i>'+missing("note"):"");
+    const phone=has("tel")?'<a class="tel" href="tel:'+esc(raw("tel"))+'"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg><span>'+esc(raw("tel"))+'</span></a>':group("rd-empty-phone",missing("tel",true));
     const contacts=group("agent-info",value("agent")+value("store"));
     html=group("rd-header rd-split-header",identity+group("rd-price-stack",price+prices))+address+metrics+parts+note+group("rd-footer agent",contacts+phone);
   }
   return `<article class="card cp-card${compact?" compact-card":" rd-card rd-area-emphasis"}${selected.has(d.id)?" selected":""}" data-id="${esc(d.id)}"><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
     ${selMark(d)}
-<div class="body">${html||'<span class="cc-empty">—</span>'}</div></article>`;
+<div class="body">${html||(compact?'<span class="cc-empty">—</span>':'')}</div></article>`;
 }
 
 // ---- Storage (auto-saves on your own device; degrades to memory in preview) ----
