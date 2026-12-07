@@ -2478,13 +2478,14 @@ button.cl-district-bar{cursor:pointer;}
   .search-box.url-search-active .url-search-mode{display:inline-flex}
   #app .search-box.url-search-active #search{padding-left:82px}
   .url-search-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .cp-site.website-hit,#tableWrap .tchip.website-hit{position:relative}
-  .compact-website-hit{display:inline-flex;align-items:center;gap:4px;text-decoration:none;white-space:nowrap;flex:none;font-size:12px;font-weight:600;color:var(--accent-deep)}
-  .compact-hit-check,.cp-site.website-hit::after,#tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{
+  #tableWrap .tchip.website-hit{position:relative}
+  .compact-website-hit{display:inline-flex;align-self:center;align-items:center;gap:4px;margin-inline-start:auto;white-space:nowrap;flex:none;font-size:13px;font-weight:600;line-height:16px;color:var(--accent-deep)}
+  .compact-website-hit + .cp-status{margin-left:0}
+  #tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{
     display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:#466371;color:white;
     font:700 9px/1 system-ui,sans-serif;pointer-events:none}
-  .cp-site.website-hit::after,#tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{content:"✓";content:"✓" / ""}
-  .cp-site.website-hit::after{position:absolute;right:-7px;top:-4px;box-shadow:0 0 0 1px var(--card)}
+  #tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{content:"✓";content:"✓" / ""}
+  .website-hit-check{display:block;flex:none;width:16px;height:16px;color:#466371;pointer-events:none}
   #tableWrap .ptable .single-property-link .tchip.property-link.on.website-hit{padding-inline:0 9px}
   #tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{position:absolute;top:0;right:0;left:auto;bottom:auto;transform:none;width:9px;height:9px;font-size:7px}
   @media(max-width:600px){
@@ -2845,7 +2846,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   color:var(--site-ink);text-decoration:none;
 }
 .rd-title-line .cp-site span{padding-bottom:.15em;border-bottom:1px solid var(--site-line)}
-.rd-title-line .cp-site svg{
+.rd-title-line .cp-site.website-hit{gap:4px}
+.rd-title-line .cp-site svg:not(.website-hit-check){
   width:.86em;height:.86em;flex:none;transform:translateY(-.38em);
   fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;
 }
@@ -5096,7 +5098,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07G";
+const APP_VERSION = "2026.12.07H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5336,6 +5338,7 @@ function nameSegmentsHTML(name){
   }
   return html || esc(s);
 }
+const websiteHitCheck = '<svg class="website-hit-check" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="m4.4 8.2 2.4 2.4 4.8-5.2" fill="none" stroke="white" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function cardHTML(d){
   const visible=new Set(tableFields()),compact=density==="compact";
   const raw=key=>visible.has(key)?PropertyCore.areaValue(d,key):"";
@@ -5357,11 +5360,12 @@ function cardHTML(d){
   const websiteHit = matchesWebsiteLookup(d);
   let html;
   if(compact){
-    html='<div class="cp-head">'+name+(websiteHit ? '<span class="compact-website-hit"><span class="compact-hit-check" aria-hidden="true">✓</span>網址命中</span>' : '')+group("cp-status badge",value("status"))+'</div><div class="cp-bottom">'+address+price+'</div>';
+    html='<div class="cp-head">'+name+(websiteHit ? '<span class="compact-website-hit">'+websiteHitCheck+'<span>網址命中</span></span>' : '')+group("cp-status badge",value("status"))+'</div><div class="cp-bottom">'+address+price+'</div>';
   }else{
     const location=["area","planUnit"].map(k=>value(k)).filter(Boolean).join('<span aria-hidden="true"> · </span>');
     const href=visible.has("links")&&!linkIsNone(d,COMMUNITY_PROPERTY_LINK_SLOT)?communityTargetHref(d[linkUrlField(COMMUNITY_PROPERTY_LINK_SLOT)]):"";
-    const site=href?'<a class="cp-site'+(websiteHit?' website-hit" aria-description="符合查詢網址':'')+'" href="'+esc(href)+'" target="_blank" rel="noopener"><span>網站</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3.2 12.5 12.7 3M6.8 3h5.9v5.9"/></svg></a>':"";
+    const siteIcon=websiteHit ? websiteHitCheck : '<svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3.2 12.5 12.7 3M6.8 3h5.9v5.9"/></svg>';
+    const site=href ? '<a class="cp-site'+(websiteHit?' website-hit':'')+'"'+(websiteHit?' aria-description="符合查詢網址"':'')+' href="'+esc(href)+'" target="_blank" rel="noopener"><span>網站</span>'+siteIcon+'</a>' : "";
     const identity=group("rd-identity",group("rd-title-line",name+site)+group("rd-location",group("rd-status",value("status"))+group("rd-zone",location)));
     const prices=group("rd-prices",fact("floorPrice","")+fact("cost",""));
     const parking=[has("parkingType")?esc(raw("parkingType")):"",has("parkingCount")?esc(raw("parkingCount"))+" 個":""].filter(Boolean).join(" ");
