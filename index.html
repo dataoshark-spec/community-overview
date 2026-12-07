@@ -2944,6 +2944,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   justify-content: flex-end;
   text-align: right;
 }
+.rd-area-emphasis .rd-note:has(> .rd-empty) { align-items: center; }
+.rd-area-emphasis .rd-note > .rd-empty rect { y: 6px; }
 .rd-area-emphasis .rd-note > i { flex: none; }
 .rd-area-emphasis .rd-note .cc-note-text { min-width: 0; overflow-wrap: anywhere; }
 
@@ -5115,7 +5117,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07P";
+const APP_VERSION = "2026.12.07Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
