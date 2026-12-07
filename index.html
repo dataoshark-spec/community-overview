@@ -5118,7 +5118,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07T";
+const APP_VERSION = "2026.12.07U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5383,7 +5383,7 @@ function cardHTML(d){
     return v?'<span data-fact="'+key+'"><i>'+esc(communityFieldLabel(key))+'</i>'+v+'</span>':"";
   }
   let titleContent = has("name") ? nameSegmentsHTML(d.name) : "";
-  if (!compact && visible.has("name") && !namedCommunity(d)){
+  if (visible.has("name") && !namedCommunity(d)){
     titleContent = "（未填社區）" + titleContent;
   }
   const name = titleContent ? '<h3 class="name" data-community-field="name">'+titleContent+'</h3>' : "";
