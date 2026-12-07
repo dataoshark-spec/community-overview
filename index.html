@@ -3078,6 +3078,9 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
 #tableWrap .thead-wrap{border-start-start-radius:13px;border-start-end-radius:13px;}
 #tableWrap .tbody-wrap{margin-inline-start:calc(-1 * var(--mark-width));padding-inline-start:var(--mark-width);border-end-end-radius:13px;}
 #mark-outside,.mark-gutter-cover{position:sticky;left:calc(-1 * var(--mark-width));height:0;width:var(--mark-width);margin-inline-start:calc(-1 * var(--mark-width));pointer-events:none;z-index:20;}
+/* On touch screens the header is part of the data table, so one native pan moves both. */
+#tableWrap .ptable > thead.thead-wrap{position:sticky;top:0;z-index:16;overflow:visible;padding:0;}
+#tableWrap .tbody-wrap:has(thead.thead-wrap){border-start-end-radius:13px;}
 #mark-outside .mark-track{background:var(--paper);border-inline-end:1px solid var(--line);}
 .mark-gutter-cover{top:0;z-index:21;}
 #mark-outside.mark-disabled .mark-action{visibility:hidden;}
@@ -5111,7 +5114,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08H";
+const APP_VERSION = "2026.12.08I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6932,7 +6935,7 @@ function trowHTML(d){
   return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${tableDeleteCell}</tr>`;
 }
 function updateTableEditing(body,list){
-  const head=tableWrap.querySelector(".thead-wrap .ptable"),table=body.querySelector(".ptable");
+  const head=tableWrap.querySelector("thead")?.closest(".ptable"),table=body.querySelector(".ptable");
   if(!head||!table||!list.length)return false;
   const rows=table.querySelectorAll("tbody tr[data-id]");
   if(rows.length!==list.length||list.some((item,i)=>item.id!==rows[i].dataset.id))return false;
@@ -6941,7 +6944,7 @@ function updateTableEditing(body,list){
   const mw=Number.isFinite(previousWidth)
     ? (previousWidth+(Number(editMode)-Number(previousEdit))*DEL_W)+"px"
     : colSumMinWidth()+"px";
-  for(const element of [head,table]){
+  for(const element of new Set([head,table])){
     element.classList.toggle("ro",!editMode);
     element.style.minWidth=mw;
     const cols=element.querySelector("colgroup");
@@ -6985,10 +6988,13 @@ function renderTable(list, emptyText, modeBody=null){
   const cls = editMode ? "" : "ro";
   // 還原已展開的備註時，讓資料列從第一幀就維持原本的聚焦狀態。
   const noteClass = openNeedId && list.some(item => item.id === openNeedId) ? " note-open" : "";
-  // 表頭與表身分成上下兩層:表頭獨立固定(天生填滿到圓角),捲軸只長在表身層(只在資料列出現)。兩表共用同一份 colgroup 與 min-width,欄位才對齊
-  tableWrap.innerHTML =
-    `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead></table></div>`+
-    `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody>${rows}</tbody></table></div>`;
+  const touchScroll = matchMedia("(pointer:coarse)").matches;
+  const colgroup = `<colgroup>${cols}</colgroup>`;
+  const heading = `<thead${touchScroll ? ' class="thead-wrap"' : ''}><tr>${head}</tr></thead>`;
+  const separateHead = touchScroll ? "" :
+    `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px">${colgroup}${heading}</table></div>`;
+  tableWrap.innerHTML = separateHead +
+    `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px">${colgroup}${touchScroll ? heading : ""}<tbody>${rows}</tbody></table></div>`;
   const headWrap = tableWrap.querySelector(".thead-wrap");
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
   if (bodyWrap){ bodyWrap.scrollTop = sTop; bodyWrap.scrollLeft = sLeft; }
@@ -7030,7 +7036,7 @@ function _measText(text, srcEl){
   return m.getBoundingClientRect().width;
 }
 function colHeaderMin(idx){
-  const tbl = tableWrap.querySelector(".thead-wrap .ptable");
+  const tbl = tableWrap.querySelector("thead")?.closest(".ptable");
   const th = tbl && tbl.querySelectorAll("thead th")[idx];
   if (!th) return COLW_MIN;
   const label = th.querySelector(".th-label");
@@ -7052,7 +7058,7 @@ function naturalLinkColumnWidth(bodyTable){
 function autoFitColumn(field){
   if (field === tableFlexField()) return;                  // 彈性欄依容器寬度伸展
   const idx = tableFields().indexOf(field); if (idx < 0) return;
-  const headTbl = tableWrap.querySelector(".thead-wrap .ptable");
+  const headTbl = tableWrap.querySelector("thead")?.closest(".ptable");
   const bodyTbl = tableWrap.querySelector(".tbody-wrap .ptable");
   if (!headTbl || !bodyTbl) return;
   if(field==="links"){
@@ -7144,18 +7150,19 @@ function bindTableScrollSync(headWrap, bodyWrap){
     target.scrollLeft = left;
     mirrored.set(target,target.scrollLeft);
   }
+  const shared = bodyWrap.contains(headWrap);
   let previousLeft=bodyWrap.scrollLeft;
   function refreshEdges(){
     for(const td of bodyWrap.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,bodyWrap);
   }
   const resize=new ResizeObserver(refreshEdges);resize.observe(bodyWrap);
   const onBody=()=>{
-    follow(bodyWrap,headWrap);
+    if(!shared)follow(bodyWrap,headWrap);
     if(previousLeft!==bodyWrap.scrollLeft){previousLeft=bodyWrap.scrollLeft;refreshEdges();}
   };
   const onHead = () => follow(headWrap,bodyWrap);
   bodyWrap.addEventListener("scroll", onBody);
-  headWrap.addEventListener("scroll", onHead);
+  if(!shared)headWrap.addEventListener("scroll", onHead);
   tableWrap._scrollUnbind = () => { resize.disconnect(); bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
 }
 // 備註欄拖曳選字:關掉表頭/表身水平 overflow(勿用 scrollLeft 對拉,會震盪→標題狂晃)
@@ -7462,7 +7469,8 @@ function tScrollFieldIntoView(el){
   const bw = tableWrap.querySelector(".tbody-wrap");
   if (!bw || !el || !el.getBoundingClientRect) return;
   const er = el.getBoundingClientRect(), br = bw.getBoundingClientRect();
-  if (er.top < br.top + 4) bw.scrollTop -= (br.top - er.top) + 8;
+  const visibleTop = br.top + (bw.querySelector("thead")?.offsetHeight || 0);
+  if (er.top < visibleTop + 4) bw.scrollTop -= (visibleTop - er.top) + 8;
   else if (er.bottom > br.bottom - 4) bw.scrollTop += (er.bottom - br.bottom) + 8;
 }
 function tFocusFieldEl(el){
@@ -17498,7 +17506,7 @@ function paintPropertyState(state){
     const value=offset+'px';
     if(entry.cell.style.getPropertyValue('--cl-sticky-top')!==value)entry.cell.style.setProperty('--cl-sticky-top',value);
   }
-  let pinnedTop=null;
+  let pinnedTop=null,headerHeight=0;
   function update(scroll=body?.scrollTop,viewportHeight=body?.clientHeight){
     if(!body||!body.isConnected)return;
     pinnedTop=scroll;
@@ -17511,7 +17519,7 @@ function paintPropertyState(state){
     const districtTop=followingDistrict?Math.min(0,followingDistrict.top-scroll-districtHeight):0;
     if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);district?.cell.classList.add('cl-district-pinned');}
     activeDistrict=district;
-    if(district)setOffset(district,districtTop);
+    if(district)setOffset(district,headerHeight+districtTop);
     const levelTop=districtHeight+districtTop;
     let index=-1;
     for(let i=0;i<groups.length&&groups[i].top<=scroll+levelTop+.5;i++)index=i;
@@ -17524,10 +17532,10 @@ function paintPropertyState(state){
       // The next group can push this bar only after the final property is fully covered.
       const nextGroupTop=groups[index+1]?.top??Infinity;
       const offset=Math.min(levelTop,nextGroupTop-scroll-active.height);
-      setOffset(active,offset);
+      setOffset(active,headerHeight+offset);
       bottom=Math.max(bottom,offset+active.height);
     }
-    const top=Math.max(0,Math.min(bottom,viewportHeight-12))+'px';
+    const top=Math.max(0,Math.min(headerHeight+bottom,viewportHeight-12))+'px';
     const gutterCover=body.firstElementChild;
     if(gutterCover?.classList.contains('mark-gutter-cover')&&gutterCover.style.getPropertyValue('--mark-cover-height')!==top)gutterCover.style.setProperty('--mark-cover-height',top);
     if(!body.classList.contains('cl-community-scrollbar'))return;
@@ -17542,10 +17550,11 @@ function paintPropertyState(state){
     }
     groups=[];districts=[];
     if(!body||!table)return;
+    headerHeight=table.tHead?.offsetHeight||0;
     const scroll=body.scrollTop, viewportHeight=body.clientHeight;
     const groupRows=table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row');
     if(groupRows.length){
-      const origin=body.getBoundingClientRect().top+body.clientTop;
+      const origin=body.getBoundingClientRect().top+body.clientTop+headerHeight;
       const viewportWidth=tableViewportWidth(body)+'px';
       groups=Array.from(groupRows,row=>{
         const cell=row.firstElementChild,rect=row.getBoundingClientRect();
@@ -18211,9 +18220,11 @@ function paintPropertyState(state){
     if(!state?.label)return;
     if(!allowed()||!state.source.isConnected){finish(false);return;}
     const bounds=state.head.getBoundingClientRect();
+    const pane=state.head.closest(".tbody-wrap")||state.head;
+    const edges=pane.getBoundingClientRect();
     if(state.moved&&state.y>=bounds.top&&state.y<=bounds.bottom&&state.x>=bounds.left&&state.x<=bounds.right){
-      if(state.x<bounds.left+22)state.head.scrollLeft-=8;
-      else if(state.x>bounds.right-22)state.head.scrollLeft+=8;
+      if(state.x<edges.left+22)pane.scrollLeft-=8;
+      else if(state.x>edges.right-22)pane.scrollLeft+=8;
     }
     locate(state);
     state.label.style.left=Math.min(innerWidth-state.label.offsetWidth-4,state.x+8)+'px';
