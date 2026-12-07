@@ -5072,7 +5072,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.06L";
+const APP_VERSION = "2026.12.07A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10178,8 +10178,11 @@ function endPress(){
   cardsEl.querySelectorAll(".lp-run").forEach(el => el.classList.remove("lp-run"));
 }
 
+let rightPressedCard = null;
 cardsEl.addEventListener("pointerdown", e => {
-  const card = e.target.closest("[data-id]");
+  const card = e.target.closest(".card[data-id]");
+  rightPressedCard = e.pointerType === "mouse" && e.button === 2 ? card : null;
+  if (e.button !== 0) return;
   if (!card) return;
   if (!selectMode && isLink(e.target)) return;
   if (e.isPrimary === false){ endPress(); return; }   // 第二根手指(雙指縮放):取消長按,不另起新的
@@ -10270,7 +10273,18 @@ document.addEventListener("pointercancel", _cselDragEnd);
 // 拖曳連選進行中:擋掉瀏覽器的原生捲動手勢,拖曳才不會被中斷(平常的捲動完全不受影響)
 cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }, { passive:false });
 cardsEl.addEventListener("pointerleave", endPress);
-cardsEl.addEventListener("contextmenu", e => { if (longPressed) e.preventDefault(); });
+cardsEl.addEventListener("contextmenu", e => {
+  const card = e.target.closest(".card[data-id]");
+  const mouseRight = rightPressedCard && rightPressedCard === card && e.button === 2;
+  rightPressedCard = null;
+  if (!card || isLink(e.target)) return;
+  if (mouseRight && !editMode && !selectMode){
+    e.preventDefault();
+    toggleDensity(card.dataset.id);
+  } else if (longPressed || e.pointerType === "touch"){
+    e.preventDefault();
+  }
+});
 
 // ---- 表格:垃圾桶長按(600ms) → 批次刪除選取模式(與客戶總覽同款) ----
 // 進入後:點任一列切換選取(所有互動元素暫停命中,由 capture 處理器統一接管),
