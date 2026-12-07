@@ -2474,6 +2474,27 @@ button.cl-district-bar{cursor:pointer;}
   text-decoration:underline;text-underline-offset:2px;
 }
 #tableWrap .single-property-link .tchip.on:focus-visible{outline-offset:-2px;}
+  .url-search-mode{display:none;position:absolute;left:8px;top:50%;transform:translateY(-50%);padding:4px 7px;border-radius:999px;background:var(--surface-2);color:var(--accent-deep);font-size:.74rem;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none}
+  .search-box.url-search-active .url-search-mode{display:inline-flex}
+  #app .search-box.url-search-active #search{padding-left:82px}
+  .url-search-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .cp-site.website-hit,#tableWrap .tchip.website-hit{position:relative}
+  .compact-website-hit{display:inline-flex;align-items:center;gap:4px;text-decoration:none;white-space:nowrap;flex:none;font-size:12px;font-weight:600;color:var(--accent-deep)}
+  .compact-hit-check,.cp-site.website-hit::after,#tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{
+    display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:#466371;color:white;
+    font:700 9px/1 system-ui,sans-serif;pointer-events:none}
+  .cp-site.website-hit::after,#tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{content:"✓";content:"✓" / ""}
+  .cp-site.website-hit::after{position:absolute;right:-7px;top:-4px;box-shadow:0 0 0 1px var(--card)}
+  #tableWrap .ptable .single-property-link .tchip.property-link.on.website-hit{padding-inline:0 9px}
+  #tableWrap .ptable .single-property-link .tchip.property-link.website-hit::after{position:absolute;top:0;right:0;left:auto;bottom:auto;transform:none;width:9px;height:9px;font-size:7px}
+  @media(max-width:600px){
+    .url-search-mode{left:6px;padding-inline:5px;font-size:.69rem}
+    #app .search-box.url-search-active #search{padding-left:67px;padding-right:27px}
+    .search-box.url-search-active .search-clear{right:2px;width:24px}
+    .search:has(.url-search-active){gap:6px}
+    .search:has(.url-search-active) .search-help-btn{flex-basis:26px;width:26px}
+    .search:has(.url-search-active) .add-obj{padding-inline:9px}
+  }
 </style><style id="option-delete-style">
 /* Field option deletion with an explicit, reviewable confirmation. */
 #fieldOptionMenu{width:318px;}
@@ -3484,6 +3505,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <div class="search">
         <div class="search-box">
           <input id="search" type="search" placeholder="關鍵字搜尋" aria-label="搜尋重劃區、社區、案名、門牌、售價、格局、樓層" title="可用「／」分隔多個條件,全部符合才顯示。例:北屯／大樓／322">
+          <span class="url-search-mode" aria-hidden="true">網址查詢</span>
+          <span id="urlSearchStatus" class="url-search-status" role="status"></span>
           <button type="button" class="search-clear" id="searchClear" aria-label="清除搜尋" title="清除搜尋">✕</button>
         </div>
         <!-- search-help:start -->
@@ -3491,7 +3514,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="search-help-pop" id="searchHelpPop" role="region" aria-label="搜尋說明" hidden>
           <p>輸入部分文字即可搜尋；多個條件用 /（半形或全形都可） 隔開，而且必須全部符合。</p>
           <p class="search-help-fields"><strong>會搜尋：</strong><span>重劃區、案名、門牌、社區、格局、樓層、售價、承辦、公司、備註三欄的內容與標題。</span></p>
-          <p class="search-help-fields"><strong>不搜尋：</strong><span>電話、到期日、連結欄名稱、網址。</span></p>
+          <p class="search-help-fields"><strong>不搜尋：</strong><span>電話、到期日、連結欄名稱、網址欄的網址（僅支援獨立搜尋網址欄）、備註三欄內的網址。</span></p>
+          <p class="search-help-fields"><strong>查網址：</strong><span>單獨貼上完整網址，可查詢全部物件的「網址」欄。（限單一網頁網址，不可多條件搜尋）</span></p>
         </div>
         <!-- search-help:end -->
         <button class="add-obj" id="fab">＋ 新增物件</button>
@@ -5072,7 +5096,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07E";
+const APP_VERSION = "2026.12.07F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5124,6 +5148,20 @@ const LINK_COLORS=["#2c6fb0","#c6553f","#0c7d64","#e9b62d"];
 let linkPreferences={linkSlots:PropertyCore.linkSlots({}),deletedLinkSlots:[],renamedLinkColor:"#687f95",renamedLinkTextColor:"auto"};
 function linkSlotIds(){return linkPreferences.linkSlots.map(slot=>slot.id);}
 const COMMUNITY_PROPERTY_LINK_SLOT=900000000000001;
+let websiteLookup = "";
+function lookupWebUrl(value){
+  const text = String(value ?? "").trim();
+  if (!/^https?:\/\/[^/\s?#\\]+[^\s\\]*$/i.test(text)) return "";
+  try {
+    const href = new URL(text).href;
+    return href.startsWith(COMMUNITY_FILE_SERVICE) ? "" : href;
+  } catch { return ""; }
+}
+function matchesWebsiteLookup(item){
+  if (!websiteLookup || linkIsNone(item, COMMUNITY_PROPERTY_LINK_SLOT)) return false;
+  const raw = item[linkUrlField(COMMUNITY_PROPERTY_LINK_SLOT)];
+  return !localLinkPath(raw) && lookupWebUrl(safeUrl(raw)) === websiteLookup;
+}
 function linkSlotById(id){return id===COMMUNITY_PROPERTY_LINK_SLOT?{id,name:"網站",color:"#84949c",ink:"white"}:linkPreferences.linkSlots.find(slot=>slot.id===id);}
 function linkDefaultName(slot){return linkSlotById(slot)?.name||"";}
 function linkBaseName(d,slot){return d?.["linkBaseName"+slot]||LINK_NAMES[slot-1]||linkDefaultName(slot);}
@@ -5316,13 +5354,14 @@ function cardHTML(d){
   const name=has("name")?'<h3 class="name" data-community-field="name">'+nameSegmentsHTML(d.name)+'</h3>':"";
   const address=group("cp-address",value("addr"));
   const price=group("cp-price",has("price")?'<span class="price-value" data-community-field="price" data-copy="'+esc(d.price)+'"><span class="num">'+esc(money(d.price))+'</span><span class="unit">萬</span></span>':"");
+  const websiteHit = matchesWebsiteLookup(d);
   let html;
   if(compact){
-    html='<div class="cp-head">'+name+group("cp-status badge",value("status"))+'</div><div class="cp-bottom">'+address+price+'</div>';
+    html='<div class="cp-head">'+name+(websiteHit ? '<span class="compact-website-hit"><span class="compact-hit-check" aria-hidden="true">✓</span>網址命中</span>' : '')+group("cp-status badge",value("status"))+'</div><div class="cp-bottom">'+address+price+'</div>';
   }else{
     const location=["area","planUnit"].map(k=>value(k)).filter(Boolean).join('<span aria-hidden="true"> · </span>');
     const href=visible.has("links")&&!linkIsNone(d,COMMUNITY_PROPERTY_LINK_SLOT)?communityTargetHref(d[linkUrlField(COMMUNITY_PROPERTY_LINK_SLOT)]):"";
-    const site=href?'<a class="cp-site" href="'+esc(href)+'" target="_blank" rel="noopener"><span>網站</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3.2 12.5 12.7 3M6.8 3h5.9v5.9"/></svg></a>':"";
+    const site=href?'<a class="cp-site'+(websiteHit?' website-hit" aria-description="符合查詢網址':'')+'" href="'+esc(href)+'" target="_blank" rel="noopener"><span>網站</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3.2 12.5 12.7 3M6.8 3h5.9v5.9"/></svg></a>':"";
     const identity=group("rd-identity",group("rd-title-line",name+site)+group("rd-location",group("rd-status",value("status"))+group("rd-zone",location)));
     const prices=group("rd-prices",fact("floorPrice","")+fact("cost",""));
     const parking=[has("parkingType")?esc(raw("parkingType")):"",has("parkingCount")?esc(raw("parkingCount"))+" 個":""].filter(Boolean).join(" ");
@@ -5644,7 +5683,8 @@ function renderDistrictTabs(){
     }));
   }
   for(const button of host.parentElement.querySelectorAll('.tab')){
-    const on=!currentCat&&!unassignedOnly&&(button.dataset.communityTab||button.dataset.district||'')===(communityTab||activeDistrict);
+    const tab = button.dataset.communityTab || button.dataset.district || "";
+    const on = websiteLookup ? !tab : !currentCat && !unassignedOnly && tab === (communityTab || activeDistrict);
     if(on&&(layoutChanged||!button.classList.contains('active'))){
       requestAnimationFrame(()=>{
         if(button.parentElement!==host||!button.classList.contains('active')||!host.clientWidth)return;
@@ -6706,11 +6746,15 @@ const COLW_MIN = 24, COLW_MAX = 640, FLEX_MIN_FALLBACK = 36, DEL_W = 40;
 function loadColW(){ if (storageOK){ try { const s = JSON.parse(localStorage.getItem("community_table_v3_app_colw_v2") || "null"); if (s && typeof s === "object") return {...DEFAULT_COLW, ...s, note:64}; } catch(e){} } return {...DEFAULT_COLW}; }
 function saveColW(){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_colw_v2", JSON.stringify(colW)); } catch(e){} } }
 let colW = loadColW();
+function displayedColumnWidth(field, width = colW[field] || DEFAULT_COLW[field]){
+  // Reserve space for the corner mark only while the URL lookup is visible.
+  return websiteLookup && field === "links" ? Math.max(44, width) : width;
+}
 function tableFlexField(fields=tableFields()){ return fields.includes("note") ? "note" : fields[fields.length-1]; }
 function flexMinWidth(){
   const flex=tableFlexField();
   if(!flex)return 0;
-  if(flex!=="note")return colW[flex] || DEFAULT_COLW[flex];
+  if(flex!=="note")return displayedColumnWidth(flex);
   const th=tableWrap.querySelector('.thead-wrap th[data-col="note"]');
   const label=th && th.querySelector(".th-label");
   if(!th || !label)return FLEX_MIN_FALLBACK;
@@ -6722,11 +6766,11 @@ function flexMinWidth(){
 }
 function colSumMinWidth(){
   const fields=tableFields(),flex=tableFlexField(fields);
-  return fields.reduce((sum,f)=>sum+(f===flex ? 0 : (colW[f] || DEFAULT_COLW[f])),editMode ? DEL_W : 0)+flexMinWidth();
+  return fields.reduce((sum,f)=>sum+(f===flex ? 0 : displayedColumnWidth(f)),editMode ? DEL_W : 0)+flexMinWidth();
 }
 function colGroupHTML(){
   const fields=tableFields(),flex=tableFlexField(fields);
-  return fields.map(f=>f===flex ? `<col data-field="${f}">` : `<col data-field="${f}" style="width:${colW[f] || DEFAULT_COLW[f]}px">`).join("")
+  return fields.map(f=>f===flex ? `<col data-field="${f}">` : `<col data-field="${f}" style="width:${displayedColumnWidth(f)}px">`).join("")
     + (editMode ? `<col data-field="_del" style="width:${DEL_W}px">` : "");
 }
 // 彈性欄與刪除欄不放調整把手，其餘欄保留原本操作。
@@ -6747,7 +6791,7 @@ function tHeadHTML(){
 }
 // 同時把某欄寬度套到「表頭 table」與「表身 table」兩邊的 <col>,並同步兩表 min-width
 function setColWidth(field, w){
-  tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = w + "px");
+  tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = displayedColumnWidth(field, w) + "px");
   const mw = colSumMinWidth() + "px";
   tableWrap.querySelectorAll(".ptable").forEach(t => { t.style.minWidth = mw; });
   queueTableDueFit();
@@ -6839,9 +6883,10 @@ function tchip(d,slot,tab){
   const tip=label+(none?"：無連結":on?"："+url:"：尚未加入連結");
   const single=slot===COMMUNITY_PROPERTY_LINK_SLOT,emptyAdd=single&&tab&&!on;
   const display=single?(none?"—":on?"開啟":""):(none?"無":label);
+  const websiteHit = single && matchesWebsiteLookup(d);
   const singleAttrs=single?` aria-label="${esc(tip)}"`:"";
   const tabAttr=(tab?' role="button" tabindex="0"':on?' role="link" tabindex="0"':"")+singleAttrs;
-  return `<span class="tchip property-link ${on?'on':''}${none?' link-none':''}${emptyAdd?' single-link-empty':''}"${tabAttr} style="${linkStyle(d,slot)}" title="${esc(tip)}" data-slot="${slot}" data-label="${esc(label)}" data-none="${none}" data-url="${esc(url)}"><span class="link-text">${esc(display)}</span></span>`;
+  return `<span class="tchip property-link ${on?'on':''}${none?' link-none':''}${emptyAdd?' single-link-empty':''}${websiteHit?' website-hit':''}"${tabAttr}${websiteHit?' aria-description="符合查詢網址"':''} style="${linkStyle(d,slot)}" title="${esc(tip)}" data-slot="${slot}" data-label="${esc(label)}" data-none="${none}" data-url="${esc(url)}"><span class="link-text">${esc(display)}</span></span>`;
 }
 // All rows share a fixed-layout column. Observe one group's content width and only
 // update the other rows when a button actually fits or stops fitting.
@@ -8435,7 +8480,7 @@ function updateListSearchHelp(){
   lines[0].textContent=table
     ? "重劃區、區域、格局、狀態、案名、門牌、樓層、售價、底價、成本、總坪、主附、主建、附屬、車類、車數、車坪、承辦、公司、註（含三段內容與標題）。"
     : "重劃區、案名、門牌、社區、格局、樓層、售價、承辦、公司、備註三欄的內容與標題。";
-  lines[1].textContent=table ? "電話、備註內的網址。" : "電話、到期日、連結欄名稱、網址。";
+  lines[1].textContent=(table ? "電話、" : "電話、到期日、連結欄名稱、") + "網址欄的網址（僅支援獨立搜尋網址欄）、備註三欄內的網址。";
   searchEl.setAttribute("aria-label",table ? "搜尋社區表格欄位" : "搜尋重劃區、社區、案名、門牌、售價、格局、樓層");
   searchEl.title=table ? "可用「／」分隔多個條件，全部符合才顯示。例：北屯／在售" : "可用「／」分隔多個條件,全部符合才顯示。例:北屯／大樓／322";
   help.dataset.view=viewMode;
@@ -8453,6 +8498,7 @@ function itemsInCommunityScope(){
   return activeDistrict&&districtTabsVisible()?items.filter(row=>districtOf(row)===activeDistrict):items.slice();
 }
 function getFilteredItems(scope = itemsInCommunityScope(), skipField){
+  if (websiteLookup) return items.filter(matchesWebsiteLookup);
   // 多關鍵字搜尋:用「/」(半形或全形「／」皆可)分隔多個條件,「全部命中」才顯示(AND)。
   // 例:「北屯/大樓/322」= 同時符合這三個條件的物件;「/」本身只是分隔符,不參與比對。
   // 沒打「/」時行為與原本完全相同(單一關鍵字)。與客戶總覽同一套做法。
@@ -8487,18 +8533,20 @@ function applyFilter(resumeTable=null){
   // 先提交連結，再算結果；避免分類/搜尋切換用到提交前的篩選清單。
   if (lpTableTarget || (lpNeed && tableWrap.contains(lpNeed.ed))) commitLink(false);
   const currentViewport=[innerWidth,innerHeight];
+  websiteLookup = lookupWebUrl(searchEl.value);
+  searchEl.closest(".search-box").classList.toggle("url-search-active", !!websiteLookup);
   syncToggleUI();
   updateListSearchHelp();
   refreshVisibleSort();
   { const sc = document.getElementById("searchClear"); if (sc) sc.classList.toggle("show", !!searchEl.value); }   // 清除鈕:有字才顯示
-  tableWrap.classList.toggle("search-hint", !!searchEl.value || document.activeElement === searchEl);   // 搜尋中:點亮可搜尋的欄位標題
+  syncSearchHint();
   if (currentCat && !activeCommunity()){
     currentCat = "";
     if (document.getElementById("list").classList.contains("active")) saveNav("list", "");
   }
   renderDistrictTabs();
   const scope = itemsInCommunityScope();
-  if (isUnassignedCommunityFilterActive() && selected.size){
+  if (!websiteLookup && isUnassignedCommunityFilterActive() && selected.size){
     // Search can hide a checked row. Only discard it when it leaves the unassigned group.
     const eligible = new Set(scope.map(row => row.id));
     const before = selected.size;
@@ -8506,17 +8554,21 @@ function applyFilter(resumeTable=null){
     if (selected.size !== before) updateSelbar();
   }
   let list = getFilteredItems(scope);
+  const status = document.getElementById("urlSearchStatus");
+  const message = websiteLookup ? (list.length ? "網址查詢，找到 " + list.length + " 筆物件" : "找不到這個網址") : "";
+  if (status.textContent !== message) status.textContent = message;
   const fca = document.getElementById("fltClearAll"); if (fca) fca.classList.toggle("on", anyColFilter());   // 有篩選才顯示漏斗清除鈕
   list = sortList(list);
   list=applyRangeOrder(list);
   let emptyText = "";
   if (!list.length){
-    if (isUnassignedCommunityFilterActive() && !scope.length) emptyText = "目前沒有尚未指定社區的物件。";
+    if (websiteLookup) emptyText = "找不到這個網址";
+    else if (isUnassignedCommunityFilterActive() && !scope.length) emptyText = "目前沒有尚未指定社區的物件。";
     else if (currentCat && !scope.length) emptyText = "這個社區目前沒有在售物件。";
     else if (items.length) emptyText = "找不到符合的物件";
     else emptyText = viewMode === "table" ? "還沒有物件，點右上「＋ 新增物件」開始建立。" : "尚無物件，點右下角「＋ 新增物件」開始建立。";
   }
-  titleEl.textContent = currentCat || "全部物件";
+  titleEl.textContent = websiteLookup ? "全部物件" : currentCat || "全部物件";
   titleEl.title=titleEl.textContent;
   listCounter.refresh(list);
 
@@ -8725,6 +8777,7 @@ bindFilterTabScrolling(filterTabStrip);
 filterTabStrip.parentElement.addEventListener("click",event=>{
   const button=event.target.closest('.tab');if(!button)return;
   flushEditing();if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
+  if (websiteLookup) searchEl.value = "";
   communityTab=button.dataset.communityTab||'';
   activeDistrict=button.dataset.district||'';
   listCounter.firstPage();exitSelectMode();
@@ -8735,11 +8788,15 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
   applyFilter();
 });
 let _searchDeb = null;
-searchEl.addEventListener("input", () => { clearTimeout(_searchDeb); _searchDeb = setTimeout(applyFilter, 150); });
+searchEl.addEventListener("input", event => {
+  clearTimeout(_searchDeb);
+  if (!event.isComposing && (websiteLookup || lookupWebUrl(searchEl.value))) applyFilter();
+  else _searchDeb = setTimeout(applyFilter, 150);
+});
 // 自訂搜尋清除鈕:有字就顯示(不受聚焦影響);點了清空並更新列表
 document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter(); });
 // 搜尋提示:點進搜尋框就點亮可搜尋欄位;離開時若沒有文字才熄滅
-const syncSearchHint = () => tableWrap.classList.toggle("search-hint", !!searchEl.value || document.activeElement === searchEl);
+function syncSearchHint(){ tableWrap.classList.toggle("search-hint", !websiteLookup && (!!searchEl.value || document.activeElement === searchEl)); }
 searchEl.addEventListener("focus", syncSearchHint);
 searchEl.addEventListener("blur", syncSearchHint);
 /* search-help:start */
