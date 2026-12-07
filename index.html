@@ -5072,7 +5072,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07C";
+const APP_VERSION = "2026.12.07D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8542,6 +8542,7 @@ function applyFilter(resumeTable=null){
     if(!reuseCardView||!key||key!==lastCardKey||lastCardNode!==cardsEl.firstElementChild){
       cardsEl.innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty">${emptyText}</p>`;
     }
+    if (selectMode) alignCardSelectionMarks();
     lastCardNode=cardsEl.firstElementChild;lastCardKey=key;
   }
   syncTableMode();
@@ -10140,11 +10141,38 @@ function updateSelbar(){
   assign.hidden=!!currentCat;
   assign.disabled=selected.size===0;
 }
+// Read the first rendered line so a wrapped name still anchors to its first line.
+function alignCardSelectionMarks(){
+  if (!selectMode || viewMode !== "card") return;
+  const range = document.createRange();
+  const placements = [];
+  for (const card of cardsEl.querySelectorAll(".card")){
+    const mark = card.querySelector(".selbox");
+    const amount = card.classList.contains("compact-card") ? null : card.querySelector(".cp-price .num");
+    const anchor = amount || card.querySelector(".name") || card.querySelector(".cp-head .cp-status");
+    if (!mark || !anchor) continue;
+    const walker = document.createTreeWalker(anchor, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.textContent.trim()) text = walker.nextNode();
+    if (!text) continue;
+    range.selectNodeContents(text);
+    const line = range.getClientRects()[0];
+    if (!line || !line.height) continue;
+    const top = line.top + line.height / 2 - card.getBoundingClientRect().top - card.clientTop - mark.offsetHeight / 2;
+    placements.push([mark, top]);
+  }
+  for (const [mark, top] of placements) mark.style.top = top + "px";
+}
+if (window.ResizeObserver) new ResizeObserver(alignCardSelectionMarks).observe(cardsEl);
+else window.addEventListener("resize", alignCardSelectionMarks);
+document.fonts?.addEventListener("loadingdone", alignCardSelectionMarks);
+
 function enterSelectMode(){
   closeTableMoreLinks();
   selectMode = true;
   selected.clear();
   cardsEl.classList.add("selecting");
+  alignCardSelectionMarks();
   fabEl.style.display = "none";
   selbar.classList.add("show");
   updateSelbar();
