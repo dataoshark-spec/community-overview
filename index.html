@@ -2350,32 +2350,31 @@ button.cl-district-bar{cursor:pointer;}
 #rowHeightControl .prh-unit{font-family:inherit;font-size:11px;}
 @keyframes prh-slide-in{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
 @media(prefers-reduced-motion:reduce){#rowHeightControl .prh-panel{animation:none;}}
-@media(pointer:coarse){#rowHeightControl .prh-options button{min-width:36px;min-height:40px;}}
-#tableWrap[data-row-height="28"] { --object-row-height: 28px; --object-pad-top: 2px; --object-pad-bottom: 3px; }
-#tableWrap[data-row-height="26"] { --object-row-height: 26px; --object-pad-top: 1px; --object-pad-bottom: 2px; }
-#tableWrap[data-row-height="24"] { --object-row-height: 24px; --object-pad-top: 0px; --object-pad-bottom: 1px; }
-#tableWrap[data-row-height="22"] { --object-row-height: 22px; --object-pad-top: 0px; --object-pad-bottom: 1px; --object-line-height: 20px; }
-
-/* A data row has a 1px bottom grid border: 27/25/23/21px contents yield 28/26/24/22px.
-   No header, community-link row or expanded-note row matches these selectors. */
-#tableWrap[data-row-height] .tbody-wrap .ptable > tbody > tr[data-id]:not(.cl-community-row):not(.needexp) {
-  height: var(--object-row-height);
+@media(pointer:coarse){#rowHeightControl .prh-panel{animation:none;}#rowHeightControl .prh-options button{min-width:36px;min-height:40px;}}
+/* The row sets the height. Text cells fill it without recalculating their font metrics. */
+#tableWrap .tbody-wrap tr[data-id] > td{height:1px;}
+#tableWrap .tbody-wrap tr[data-id] > td > .tcell:not([contenteditable="true"]){
+  box-sizing:border-box;height:100%;min-height:0;padding-block:0 1px;line-height:20px;align-content:center;
 }
-#tableWrap[data-row-height] .tbody-wrap .ptable > tbody > tr[data-id]:not(.cl-community-row):not(.needexp) > td > .tcell {
-  box-sizing: border-box;
-  height: calc(var(--object-row-height) - 1px);
-  min-height: 0;
-  padding-top: var(--object-pad-top);
-  padding-bottom: var(--object-pad-bottom);
-  line-height: var(--object-line-height, 22px);
+#tableWrap[data-row-height="28"] .tbody-wrap tr[data-id]{height:28px;}
+#tableWrap[data-row-height="28"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:28px;}
+#tableWrap[data-row-height="26"] .tbody-wrap tr[data-id]{height:26px;}
+#tableWrap[data-row-height="26"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:26px;}
+#tableWrap[data-row-height="24"] .tbody-wrap tr[data-id]{height:24px;}
+#tableWrap[data-row-height="24"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:24px;}
+#tableWrap[data-row-height="22"] .tbody-wrap tr[data-id]{height:22px;}
+#tableWrap[data-row-height="22"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:22px;}
+#tableWrap[data-row-height] .tbody-wrap tr[data-id] > .tdel > button,
+#tableWrap[data-row-height] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{
+  box-sizing:border-box;height:calc(var(--object-row-height) - 1px);min-height:0;
+  padding-block:0;
 }
-#tableWrap[data-row-height] .tbody-wrap .ptable > tbody > tr[data-id]:not(.cl-community-row):not(.needexp) > td.tdel > button {
-  box-sizing: border-box;
-  height: calc(var(--object-row-height) - 1px);
-  min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-}
+#tableWrap .tbody-wrap tr[data-id] > td > .tcell.tneed{line-height:22px;}
+#tableWrap[data-row-height="22"] .tbody-wrap tr[data-id] > td > .tcell.tneed{line-height:20px;}
+#tableWrap[data-row-height="28"] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{padding-block:2px 3px;line-height:22px;}
+#tableWrap[data-row-height="26"] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{padding-block:1px 2px;line-height:22px;}
+#tableWrap[data-row-height="24"] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{padding-block:0px 1px;line-height:22px;}
+#tableWrap[data-row-height="22"] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{padding-block:0px 1px;line-height:20px;}
 /* The existing 18px selection checkbox fits both sizes. The filename button
    is already absolute top/bottom positioned, so it follows the cell height.
    Range inputs and field option controls live outside these rows and retain
@@ -5112,7 +5111,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08G";
+const APP_VERSION = "2026.12.08H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17222,7 +17221,7 @@ function paintPropertyState(state){
     if(rect.right>max)panel.style.left=(max-rect.right)+'px';
     const corrected=panel.getBoundingClientRect();if(corrected.left<8)panel.style.left=(parseFloat(panel.style.left)+8-corrected.left)+'px';
   }
-  function show(){opened=true;panel.hidden=false;control.classList.add('is-open');trigger.setAttribute('aria-expanded','true');position();}
+  function show(){if(opened)return;opened=true;panel.hidden=false;control.classList.add('is-open');trigger.setAttribute('aria-expanded','true');position();}
   function hide(){opened=false;pinned=false;panel.hidden=true;control.classList.remove('is-open');trigger.setAttribute('aria-expanded','false');}
   function closeToTrigger(){suppressFocus=true;trigger.focus({preventScroll:true});suppressFocus=false;ignoreHover=true;hide();}
   function apply(value){
@@ -17238,8 +17237,8 @@ function paintPropertyState(state){
   control.addEventListener('click',event=>{
     const button=event.target.closest('button[data-row-height]');if(!button||!options.contains(button))return;
     const next=normalize(button.dataset.rowHeight);
-    if(next!==height){apply(next);try{localStorage.setItem(storageKey,String(next));}catch(_){if(typeof toast==='function')toast('已切換列高，本機未能保存這次選擇。');}}
     closeToTrigger();
+    if(next!==height){apply(next);try{localStorage.setItem(storageKey,String(next));}catch(_){if(typeof toast==='function')toast('已切換列高，本機未能保存這次選擇。');}}
   });
   control.addEventListener('keydown',event=>{
     if(event.target===trigger&&['ArrowDown','ArrowUp'].includes(event.key)){
