@@ -810,19 +810,21 @@ async function openCommunityTarget(value){
   .lp-done .lp-tip{opacity:0;}
   @keyframes lpDoneGlow{0%{opacity:1;stroke-width:2.4;}100%{opacity:0;stroke-width:1.2;}}
   @media (prefers-reduced-motion: reduce){ .lp-run .lp-draw,.lp-done .lp-draw{animation:none;stroke-dashoffset:0;opacity:.7;} .lp-run .lp-tip,.lp-done .lp-tip{animation:none;opacity:0;} }
-  .selbox{position:absolute;top:13px;right:13px;z-index:4;width:22px;height:22px;border-radius:50%;
-    border:2px solid var(--border-2);background:rgba(255,255,255,.92);
-    display:none;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.14);
-    transition:background .12s ease,border-color .12s ease;}
+  .selbox{
+    display:none;flex:0 0 22px;width:22px;height:22px;align-self:flex-start;
+    margin:14px 0 0 12px;border:1.5px solid var(--ink-soft);border-radius:50%;
+    align-items:center;justify-content:center;background:var(--card);
+  }
   .cards.selecting .selbox{display:inline-flex;}
-  .selbox::after{content:"✓";font-size:.82rem;font-weight:900;color:#fff;line-height:1;opacity:0;transition:opacity .12s ease;}
-  .selbox.on{background:var(--accent);border-color:var(--accent);}
-  .selbox.on::after{opacity:1;}
-  .cards.selecting .card-head{padding-right:34px;}
+  .selbox.on{background:var(--ink);border-color:var(--ink);}
+  .selbox.on::after{
+    content:"";width:6px;height:11px;border:solid var(--card);border-width:0 2px 2px 0;
+    transform:translateY(-1px) rotate(45deg);
+  }
   .cards.selecting .card{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .cards.selecting .card.selected{border-color:var(--accent);
     box-shadow:0 0 0 2px rgba(78,98,109,.4),0 8px 20px rgba(78,98,109,.16);}
-  .cards.selecting .card:not(.selected){opacity:.72;}
+  .cards.selecting .card:not(.selected) .body{opacity:.85;}
 
   .selbar{position:fixed;z-index:41;left:50%;bottom:calc(18px + var(--safe-bottom));width:min(444px,calc(100% - 28px));
     --vvx:0px;--vvy:0px;--vvs:1;   /* 雙指放大時由 JS 校正:把工具列拉回實際看得到的範圍(見 visualViewport 段) */
@@ -5072,7 +5074,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07A";
+const APP_VERSION = "2026.12.07B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
