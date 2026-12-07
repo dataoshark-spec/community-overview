@@ -5110,7 +5110,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07N";
+const APP_VERSION = "2026.12.07O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9917,9 +9917,12 @@ function renderDetailBody(d, areaExpanded=false){
         ? `<a class="dtl-v dtl-tellink" href="tel:${esc(raw)}">${esc(shown)}</a>`
         : `<span class="dtl-v dtl-copy" data-copy="${esc(PropertyCore.areaRangeFields.includes(field)?PropertyCore.areaValue(d,field)+" "+unit:shown)}" ${PropertyCore.areaRangeFields.includes(field)?`title="${esc(PropertyCore.areaValue(d,field))}"`:""}>${esc(shown)}</span>`;
     }
-    const label = `<span class="dtl-k">${esc(field === "planUnit" ? "重劃" : communityFieldLabel(field))}</span>`;
-    const pair = valueHTML === detailEmptyLine ? `<span class="dtl-empty-pair">${label}${valueHTML}</span>` : label + valueHTML;
-    return `<div class="dtl-cell ${width}" data-community-field="${field}">${pair}</div>`;
+    let content = valueHTML;
+    if (field !== "links"){
+      const label = `<span class="dtl-k">${esc(field === "planUnit" ? "重劃" : communityFieldLabel(field))}</span>`;
+      content = valueHTML === detailEmptyLine ? `<span class="dtl-empty-pair">${label}${valueHTML}</span>` : label + valueHTML;
+    }
+    return `<div class="dtl-cell ${width}" data-community-field="${field}">${content}</div>`;
   }
   function grid(rows, extraClass = ""){
     const shown = rows.map(row => row.filter(field => visible.has(field))).filter(row => row.length);
@@ -9944,7 +9947,7 @@ function renderDetailBody(d, areaExpanded=false){
     ["totalArea","mainPlus"], ["mainArea","ancillaryArea"]
   ]));
   const agent = section(IC_USER, visible.has("agent") ? "承辦" : "聯絡資料", grid([["agent","tel"],["store"]]));
-  const links = section(linkIcon, "連結", grid([["links"]]));
+  const links = section(linkIcon, "網址", grid([["links"]]));
   // 備註三段(沿用展開內容框,唯讀)
   const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):detailEmptyLine)+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
