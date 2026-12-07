@@ -5110,7 +5110,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07L";
+const APP_VERSION = "2026.12.07M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10012,38 +10012,42 @@ function detailAddressCanScroll(target){
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && (Date.now() - st) < 600 && detailBg.classList.contains("open")){ closeDetail(); }
   }, { passive: true });
 })();
-// Copy on release so touch browsers can use the gesture to access the clipboard.
 let websitePress = null;
 let suppressWebsiteClick = null;
+function clearWebsitePress(){
+  if (!websitePress) return;
+  clearTimeout(websitePress.timer);
+  websitePress = null;
+}
 detailBg.addEventListener("pointerdown", e => {
+  clearWebsitePress();
   suppressWebsiteClick = null;
   const link = e.target.closest("a.dtl-website");
-  websitePress = link && e.isPrimary && e.button === 0
-    ? {link, id:e.pointerId, x:e.clientX, y:e.clientY, started:performance.now()} : null;
+  if (!link || !e.isPrimary || e.button !== 0) return;
+  const press = {link, id:e.pointerId, x:e.clientX, y:e.clientY};
+  websitePress = press;
+  press.timer = setTimeout(() => {
+    if (!link.isConnected || !link.contains(document.elementFromPoint(press.x, press.y))) return;
+    suppressWebsiteClick = link;
+    copyWebsiteText(localLinkPath(link.href) || link.href, link);
+  }, 500);
 });
 window.addEventListener("pointermove", e => {
   const press = websitePress;
-  if (press && press.id === e.pointerId && Math.hypot(e.clientX-press.x, e.clientY-press.y) > 9){
+  if (!press || press.id !== e.pointerId) return;
+  if (Math.hypot(e.clientX-press.x, e.clientY-press.y) > 9){
     suppressWebsiteClick = press.link;
-    websitePress = null;
+    clearWebsitePress();
   }
 }, {passive:true});
-window.addEventListener("pointercancel", e => {
-  if (websitePress?.id === e.pointerId) websitePress = null;
-});
-window.addEventListener("blur", () => { websitePress = null; });
+function finishWebsitePress(e){
+  if (websitePress?.id === e.pointerId) clearWebsitePress();
+}
+window.addEventListener("pointerup", finishWebsitePress);
+window.addEventListener("pointercancel", finishWebsitePress);
+window.addEventListener("blur", clearWebsitePress);
 detailBg.addEventListener("contextmenu", e => {
   if (websitePress && websitePress.link.contains(e.target)) e.preventDefault();
-});
-window.addEventListener("pointerup", e => {
-  const press = websitePress;
-  if (!press || press.id !== e.pointerId) return;
-  websitePress = null;
-  if (!press.link.isConnected || performance.now()-press.started < 500) return;
-  suppressWebsiteClick = press.link;
-  if (Math.hypot(e.clientX-press.x, e.clientY-press.y) > 9 ||
-      !press.link.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
-  copyWebsiteText(localLinkPath(press.link.href) || press.link.href, press.link);
 });
 let _dtlDownOnBg = false;
 detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === detailBg); });
