@@ -5106,7 +5106,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08B";
+const APP_VERSION = "2026.12.08C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5714,8 +5714,8 @@ let simpleGroupView=false;
 const SORTS = [
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
-  {key:"price_desc", label:"售價額 高→低", phoneLabel:"價 高>低"},
-  {key:"price_asc",  label:"售價額 低→高", phoneLabel:"價 低>高"},
+  {key:"price_desc", label:"售價 高→低", phoneLabel:"價 高>低"},
+  {key:"price_asc",  label:"售價 低→高", phoneLabel:"價 低>高"},
 ];
 function availableSortMode(key){return key==='custom'||key==='group_community'?'group_plan_unit':key;}
 function sortGrouping(key){ return key==="group_plan_unit" ? "planUnit" : key==="group_community" ? "community" : "none"; }
