@@ -1542,7 +1542,7 @@ async function openCommunityTarget(value){
   .modal-body .form-website-none{flex-direction:row;align-items:center;font-weight:400}
   .modal-body .form-website-none input{width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent-deep)}
   .dtl-cell[data-community-field="links"] > .dtl-v{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .dtl-website{color:var(--accent-deep);text-underline-offset:2px}
+  .dtl-website{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;color:var(--accent-deep);text-underline-offset:2px}
   .dtl-tellink{color:var(--accent-deep);text-decoration:none;font-variant-numeric:tabular-nums;}   /* 承辦區格內電話:綠色可撥號連結 */
   @media (hover:hover){ .dtl-tellink:hover{text-decoration:underline;} }
   .nseg-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
@@ -5110,7 +5110,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07K";
+const APP_VERSION = "2026.12.07L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8248,16 +8248,17 @@ document.getElementById("lpPaste").addEventListener("click", ()=>{
     }).catch(()=>{ if (current()) lpInput.focus(); });
   } else lpInput.focus();
 });
-lpCopyBtn.addEventListener("click", ()=>{
-  const text = lpInput.value.trim(); if (!text) return;
+function copyWebsiteText(text, fallbackFocus){
+  if (!text) return;
   const copied = () => toast("已複製網址");
   const fallback = () => {
-    const ok = legacyCopy(text); lpInput.focus();
+    const ok = legacyCopy(text); fallbackFocus?.focus({preventScroll:true});
     if (ok) copied(); else toast("無法複製網址", "請選取網址後手動複製。");
   };
   if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(copied).catch(fallback); }
   else fallback();
-});
+}
+lpCopyBtn.addEventListener("click", () => copyWebsiteText(lpInput.value.trim(), lpInput));
 lpOpenBtn.addEventListener("click", ()=>{ const u=lpInput.value.trim(); if(lpTableTarget?.slot===COMMUNITY_PROPERTY_LINK_SLOT)openCommunityTarget(u);else if (u) openExtUrl(normUrl(u)); });
 
 // ---- toggle handlers ----
@@ -9906,7 +9907,7 @@ function renderDetailBody(d, areaExpanded=false){
     if (field === "links"){
       const href = communityTargetHref(raw);
       if (linkIsNone(d, COMMUNITY_PROPERTY_LINK_SLOT)) valueHTML = '<span class="dtl-v">無連結</span>';
-      else if (href) valueHTML = '<a class="dtl-v dtl-website" title="'+esc(raw)+'" href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(raw)+'</a>';
+      else if (href) valueHTML = '<a class="dtl-v dtl-website" draggable="false" title="'+esc(raw)+'" href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(raw)+'</a>';
       else if (raw) valueHTML = '<span class="dtl-v">'+esc(raw)+'</span>';
     } else if (field === "addr" && shown !== ""){
       valueHTML = `<span class="dtl-v dtl-copy dtl-address" tabindex="0" title="${esc(shown)}" data-copy="${esc(shown)}">${esc(shown)}</span>`;
@@ -10011,12 +10012,50 @@ function detailAddressCanScroll(target){
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && (Date.now() - st) < 600 && detailBg.classList.contains("open")){ closeDetail(); }
   }, { passive: true });
 })();
+// Copy on release so touch browsers can use the gesture to access the clipboard.
+let websitePress = null;
+let suppressWebsiteClick = null;
+detailBg.addEventListener("pointerdown", e => {
+  suppressWebsiteClick = null;
+  const link = e.target.closest("a.dtl-website");
+  websitePress = link && e.isPrimary && e.button === 0
+    ? {link, id:e.pointerId, x:e.clientX, y:e.clientY, started:performance.now()} : null;
+});
+window.addEventListener("pointermove", e => {
+  const press = websitePress;
+  if (press && press.id === e.pointerId && Math.hypot(e.clientX-press.x, e.clientY-press.y) > 9){
+    suppressWebsiteClick = press.link;
+    websitePress = null;
+  }
+}, {passive:true});
+window.addEventListener("pointercancel", e => {
+  if (websitePress?.id === e.pointerId) websitePress = null;
+});
+window.addEventListener("blur", () => { websitePress = null; });
+detailBg.addEventListener("contextmenu", e => {
+  if (websitePress && websitePress.link.contains(e.target)) e.preventDefault();
+});
+window.addEventListener("pointerup", e => {
+  const press = websitePress;
+  if (!press || press.id !== e.pointerId) return;
+  websitePress = null;
+  if (!press.link.isConnected || performance.now()-press.started < 500) return;
+  suppressWebsiteClick = press.link;
+  if (Math.hypot(e.clientX-press.x, e.clientY-press.y) > 9 ||
+      !press.link.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
+  copyWebsiteText(localLinkPath(press.link.href) || press.link.href, press.link);
+});
 let _dtlDownOnBg = false;
 detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === detailBg); });
 detailBg.addEventListener("click", e => { if (e.target === detailBg && _dtlDownOnBg) closeDetail(); _dtlDownOnBg = false; });
 // 明細頁內點欄位值 → 複製
 detailBg.addEventListener("click", e => {
   const site=e.target.closest("a.dtl-website");
+  if (site && site === suppressWebsiteClick && e.detail !== 0){
+    suppressWebsiteClick = null;
+    e.preventDefault();
+    return;
+  }
   if(site && localLinkPath(site.getAttribute("href"))){
     e.preventDefault();openCommunityTarget(site.getAttribute("href"));return;
   }
