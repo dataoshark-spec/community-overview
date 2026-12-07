@@ -595,7 +595,6 @@ async function openCommunityTarget(value){
   #sortMenu .sort-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}
   #sortMenu .sort-group .nm{font-size:1.125rem;line-height:1.4;font-weight:700;}
   #sortMenu .sort-help{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
-  #sortTxt .sort-direction-symbol{font-family:system-ui,sans-serif;font-weight:300;}
   .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1;font-weight:700;}
   .sortsel #sortTxt .sort-label-suffix, #sortMenu .sort-label-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 
@@ -2767,17 +2766,30 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
  #app.table-mode .sort-primary{gap:4px;}
  #app.table-mode .history-tools button{width:30px;}
  #app.table-mode .ctrl-right:has(.flt-clear-btn.on)>button{width:30px;}
- #app.table-mode #sortBtn .sort-ic,#app.table-mode #sortBtn .sort-label-suffix{display:none;}
  #app.table-mode .table-setup-tools>button,#app.table-mode #rowHeightLabel{font-size:clamp(11px,3.3vw,13px);}
 }
 @media(max-width:440px){
  #app:not(.table-mode) .controls,#app.table-mode .controls{display:flex;flex-wrap:wrap;row-gap:6px;}
- #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 max-content;min-width:min(148px,100%);}
+ #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 1 9.875rem;min-width:min(9.875rem,100%);}
  #app.table-mode .ctrl-right{margin-left:auto;}
  #app.table-mode .table-setup-tools{order:1;flex:0 0 100%;}
 }
-@media(max-width:440px){
- #app #sortBtn .sort-ic,#app #sortBtn .sort-label-suffix{display:none}
+/* The sort slot contracts when neighboring tools need space. Its menu keeps its own width. */
+#app #sortSel{container:sort-slot / inline-size;flex:0 1 8.6rem;width:8.6rem;min-width:4.875rem;}
+#app #sortBtn{max-width:100%;white-space:nowrap;}
+#sortTxt .sort-short{display:none;}
+@container sort-slot (max-width:7.75rem){
+  #app #sortSel #sortBtn{padding-inline:5px;gap:3px;}
+}
+@container sort-slot (max-width:7rem){
+  #sortTxt .sort-full,#sortTxt .sort-label-suffix{display:none;}
+  #sortTxt .sort-short{display:inline;}
+}
+@container sort-slot (max-width:5.4rem){
+  #app #sortSel #sortBtn{padding-inline:3px;gap:2px;}
+  #sortBtn .sort-ic{font-size:.85rem;}
+  #sortBtn .cselect-chev{width:.5rem;flex:none;text-align:center;}
+  #app #sortTxt.sort-keyword{font-size:1rem;}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -3543,7 +3555,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="sort-primary">
         <div class="cselect sortsel" id="sortSel">
           <button type="button" class="cselect-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="sort-ic">⇅</span>
+            <span class="sort-ic" aria-hidden="true">⇅</span>
             <span class="cselect-txt" id="sortTxt">詳細</span>
             <span class="cselect-chev">▾</span>
           </button>
@@ -5106,7 +5118,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08C";
+const APP_VERSION = "2026.12.08D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5714,8 +5726,8 @@ let simpleGroupView=false;
 const SORTS = [
   {key:"group_plan_unit", label:"詳細", suffix:"排序", description:"依重劃區、社區排列，顯示橫桿"},
   {key:"group_plan_simple", label:"簡易", suffix:"排序", description:"相同順序，隱藏重劃區與社區橫桿"},
-  {key:"price_desc", label:"售價 高→低", phoneLabel:"價 高>低"},
-  {key:"price_asc",  label:"售價 低→高", phoneLabel:"價 低>高"},
+  {key:"price_desc", label:"售價 高→低", shortLabel:"售價↓"},
+  {key:"price_asc",  label:"售價 低→高", shortLabel:"售價↑"},
 ];
 function availableSortMode(key){return key==='custom'||key==='group_community'?'group_plan_unit':key;}
 function sortGrouping(key){ return key==="group_plan_unit" ? "planUnit" : key==="group_community" ? "community" : "none"; }
@@ -8860,15 +8872,19 @@ function refreshVisibleSort(){
   if(menu.dataset.view!==viewMode || menu.dataset.selected!==visibleSortOption() || menu.dataset.rangeOrder!==rangeOrderKey())renderSortOptions();
 }
 function setSortButtonText(label, option){
-  if (!option.phoneLabel || !isCommunityPhone()){
-    label.textContent=option.label;
-    return;
-  }
-  const [from,to]=option.phoneLabel.split(">");
-  const symbol=document.createElement("span");
-  symbol.className="sort-direction-symbol";
-  symbol.textContent=">";
-  label.replaceChildren(from,symbol,to);
+  const full = option.label + (option.suffix ? " " + option.suffix : "");
+  const button = document.getElementById("sortBtn");
+  button.setAttribute("aria-label", "排序：" + full);
+  button.title = full;
+  label.textContent = option.label;
+  if (!option.shortLabel) return;
+  const longText = document.createElement("span");
+  longText.className = "sort-full";
+  longText.textContent = option.label;
+  const shortText = document.createElement("span");
+  shortText.className = "sort-short";
+  shortText.textContent = option.shortLabel;
+  label.replaceChildren(longText, shortText);
 }
 function updateSortLabel(){
   // Rendering also runs before the sort control constants are initialized.
