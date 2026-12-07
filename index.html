@@ -841,19 +841,6 @@ async function openCommunityTarget(value){
   .sel-cancel{background:rgba(255,255,255,.15);color:#fff;}
   .sel-cancel:hover{background:rgba(255,255,255,.24);}
   .sel-delete{background:var(--danger);color:#fff;}
-  .sel-community{background:var(--accent);color:#27353d;white-space:nowrap;}
-  .sel-community:disabled,#bulkCommunityApply:disabled{opacity:.45;cursor:default;}
-  .selbar .sel-community[hidden]{display:none;}
-  #bulkCommunityDialog{align-items:center;padding:14px;}
-  #bulkCommunityDialog .modal{width:min(100%,375px);height:auto;max-height:calc(100dvh - 28px);border-radius:16px;padding:0;}
-  #bulkCommunityDialog p{margin:0;color:var(--ink-soft);font-size:.9rem;}
-  #bulkCommunityNotice:empty{display:none;}
-  #bulkCommunitySelect{text-overflow:ellipsis;}
-  @media(max-width:400px){
-    .selbar:has(.sel-community:not([hidden])){gap:6px;padding:8px;}
-    .selbar:has(.sel-community:not([hidden])) button{padding:10px 9px;min-height:42px;}
-    .selbar:has(.sel-community:not([hidden])) .sel-count{min-width:0;line-height:1.25;}
-  }
   .sel-delete:hover{filter:brightness(1.07);}
   .sel-delete:disabled{opacity:.4;cursor:default;}
 
@@ -3570,7 +3557,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     <div class="selbar" id="selbar">
       <span class="sel-count" id="selCount">已選 0 筆</span>
       <button type="button" class="sel-cancel" id="selCancel">取消</button>
-      <button type="button" class="sel-community" id="selCommunity" aria-haspopup="dialog" aria-controls="bulkCommunityDialog" hidden>指定社區</button>
       <button type="button" class="sel-delete" id="selDelete">刪除</button>
     </div>
   </section>
@@ -3731,21 +3717,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     </div>
   </div>
 
-  <div class="modal-bg" id="bulkCommunityDialog" role="dialog" aria-modal="true" aria-labelledby="bulkCommunityTitle" aria-describedby="bulkCommunityCount">
-    <div class="modal">
-      <div class="modal-head"><h2 id="bulkCommunityTitle">指定社區</h2></div>
-      <div class="modal-body">
-        <p id="bulkCommunityCount"></p>
-        <label>目標社區<select id="bulkCommunitySelect"></select></label>
-        <p id="bulkCommunityNotice" role="status" aria-live="polite"></p>
-      </div>
-      <div class="modal-foot">
-        <span class="spacer"></span>
-        <button type="button" class="btn-ghost" id="bulkCommunityCancel">取消</button>
-        <button type="button" class="btn-primary" id="bulkCommunityApply" disabled>確定</button>
-      </div>
-    </div>
-  </div>
   <!-- ===== Manage categories dialog ===== -->
   <div class="modal-bg center" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
@@ -5118,7 +5089,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07U";
+const APP_VERSION = "2026.12.07V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5560,85 +5531,6 @@ function homeCommunities(){
 }
 function managedCommunityKey(name){
   return name?communityGroups().find(c=>communityLabel(c.key).trim()===name)?.key||"":"";
-}
-const communityMovePlans = new WeakMap();
-function communityMoveError(code,message){
-  return Object.assign(new Error(message),{moveCode:code});
-}
-function checkCommunityMoveScope(ids, mode){
-  const table=mode==="table";
-  if(!listView.classList.contains("active") || currentCat!=="" || viewMode!==mode ||
-     !(table ? tselMode : selectMode) || !ids.length ||
-     ids.length!==selected.size || ids.some(id=>!selected.has(id))){
-    throw communityMoveError("stale","請回到「全部」重新選取要指定社區的物件。");
-  }
-}
-function beginCommunityMove(ids){
-  if(window._saveBlocked)throw communityMoveError("storage","請先完成目前尚未儲存的修改。");
-  const list=Array.from(new Set(ids));
-  checkCommunityMoveScope(list,viewMode);
-  const currentRows=new Map(items.map(r=>[r.id,r]));
-  const sources=list.map(id=>{
-    const row=currentRows.get(id);
-    if(!row)throw communityMoveError("stale","所選物件已變更，請重新選取。");
-    return {id,cat:row.cat,clock:row._fieldUpdatedAt.cat};
-  });
-  const latest=PropertyCore.local().readLatest();
-  const targets=communityGroups(latest.cats).map(c=>({key:c.key,label:communityLabel(c.key,latest.cats)}));
-  const plan={count:sources.length,targets};
-  communityMovePlans.set(plan,{mode:viewMode,resetAt:window._resetAt||0,sources,ids:list});
-  return plan;
-}
-async function applyCommunityMove(plan,targetKey){
-  const draft=communityMovePlans.get(plan);
-  if(!draft)return {ok:false,code:"stale",message:"請重新選取物件後再指定社區。"};
-  if(draft.completed){
-    return draft.completed.key===targetKey ? draft.completed.result : {ok:false,code:"stale",message:"這次指定已完成，請重新選取物件。"};
-  }
-  if(draft.saving)return {ok:false,code:"busy",message:"正在儲存，請稍候。"};
-  draft.saving=true;
-  function run(){
-    checkCommunityMoveScope(draft.ids,draft.mode);
-    if(window._saveBlocked)throw communityMoveError("storage","請先完成目前尚未儲存的修改。");
-    let moved=0;
-    const store=PropertyCore.local();
-    const state=store.commit(null,{history:true,updateLatest:latest=>{
-      if(latest.resetAt!==draft.resetAt)throw communityMoveError("stale","資料已重新匯入或還原，請重新選取物件。");
-      const assigned = assignedCommunityKeys(latest.cats);
-      if(!assigned.has(targetKey)){
-        throw communityMoveError("target","目標社區已不存在，請重新選擇社區。");
-      }
-      const rows=new Map(latest.items.map(r=>[r.id,r]));
-      for(const source of draft.sources){
-        const row=rows.get(source.id);
-        if(isUnassignedCommunityFilterActive() && row && namedCommunity(row)){
-          throw communityMoveError("stale","所選物件已有社區歸屬，請重新確認未指定清單。");
-        }
-        if(!row || row.cat!==source.cat || row._fieldUpdatedAt.cat!==source.clock){
-          throw communityMoveError("stale","所選物件已被刪除或更改社區，請重新選取。");
-        }
-        if(row.cat!==targetKey){row.cat=targetKey;moved++;}
-      }
-      return moved ? latest : null;
-    }});
-    const result={ok:true,moved,unchanged:draft.sources.length-moved};
-    draft.completed={key:targetKey,result};
-    paintPropertyState(state);
-    if(moved)window.scheduleSync?.();
-    return result;
-  }
-  try{
-    // Serialize B8 assignments with the same-origin community manager, including removals.
-    return navigator.locks?.request
-      ? await navigator.locks.request("community-table-v3-community-manager",run) : run();
-  }catch(error){
-    if(draft.completed)return draft.completed.result;
-    if(error.moveCode==="stale" || error.moveCode==="target"){
-      try{paintPropertyState(PropertyCore.local().readLatest());}
-      catch(readError){return {ok:false,code:"storage",message:"無法更新本機資料："+readError.message};}
-    }
-    return {ok:false,code:error.moveCode||"storage",message:error.moveCode ? error.message : "批次指定尚未儲存，請重試。"+error.message};
-  }finally{draft.saving=false;}
 }
 function activeCommunity(key = currentCat){ return key && homeCommunities().has(key) ? key : ""; }
 
@@ -7283,7 +7175,7 @@ function isNeedExpEditing(){
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function({includeCategoryManager=true}={}){
   if(customOrderOpen())return true;
-  if (bulkCommunityOpen() || document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
+  if (document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
   const a = document.activeElement;
@@ -8524,9 +8416,6 @@ function updateListSearchHelp(){
   searchEl.title=table ? "可用「／」分隔多個條件，全部符合才顯示。例：北屯／在售" : "可用「／」分隔多個條件,全部符合才顯示。例:北屯／大樓／322";
   help.dataset.view=viewMode;
 }
-function assignedCommunityKeys(groups){
-  return new Set(communityGroups(groups).map(group => group.key));
-}
 function unassignedCommunityItems(){
   return items.filter(row => !namedCommunity(row));
 }
@@ -8713,7 +8602,6 @@ function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut
   requestAnimationFrame(updateLH);
 }
 function showCover(){
-  if (bulkCommunityOpen()){closeBulkCommunity();return;}
   closeTableMoreLinks();
   /* search-help:start */ closeSearchHelp(); /* search-help:end */
   exitSelectMode();
@@ -9304,7 +9192,6 @@ function tabTrapTarget(){
   const colorDialog=document.querySelector("#miniColorDialog[open]");if(colorDialog)return colorDialog;
   const columnText=document.querySelector('#columnTypeDialog.open .cl-dialog');if(columnText)return columnText;
   if(customOrderOpen())return document.querySelector("#customOrderBg .modal");
-  if (bulkCommunityOpen()) return document.getElementById("bulkCommunityDialog");
   if (statusHideDialog.open) return statusHideDialog;
   if (discreetDialog.open) return discreetDialog;
   const linkDialog=document.getElementById("linkDeleteDialog");if(linkDialog.open)return linkDialog;
@@ -9357,7 +9244,7 @@ confirmBg.addEventListener("click", e => { if (e.target === confirmBg && _confir
    其餘情況(封面、設定頁、表單、日曆、選單…)與 Shift+TAB 一律維持原本的欄位切換 */
 function tabModeToggleAllowed(){
   if(document.activeElement?.closest('#tabs,#allListTab'))return false;
-  if (bulkCommunityOpen() || (!currentCat && (selectMode || tselMode) && document.activeElement?.closest("#selbar"))) return false;
+  if (!currentCat && (selectMode || tselMode) && document.activeElement?.closest("#selbar")) return false;
   if (discreetDialog.open || statusHideDialog.open) return false;
   /* search-help:start */ if (!document.getElementById("searchHelpPop").hidden || document.activeElement === document.getElementById("searchHelpBtn")) return false; /* search-help:end */
   if (needOrderBusy) return false;
@@ -9400,12 +9287,6 @@ document.addEventListener("keydown", e => {
 }, true);
 document.addEventListener("keydown", e => {
   if(customOrderOpen())return;
-  if (bulkCommunityOpen()){
-    if(e.key==="Escape" && !document.getElementById("dataSafetyPanel")){
-      e.preventDefault(); closeBulkCommunity();
-    }
-    return;
-  }
   if (discreetDialog.open || statusHideDialog.open) return;
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
@@ -10301,9 +10182,6 @@ const isLink = t => t.closest("a, .chip, .more-links, .tel, .community-card .nee
 function updateSelbar(){
   selCount.textContent = `已選 ${selected.size} 筆`;
   selDelete.disabled = selected.size === 0;
-  const assign=document.getElementById("selCommunity");
-  assign.hidden=!tselMode || !!currentCat;
-  assign.disabled=selected.size===0;
 }
 // Read the first rendered line so a wrapped name still anchors to its first line.
 function alignCardSelectionMarks(){
@@ -12797,106 +12675,6 @@ cardsEl.addEventListener("click", e => {
   }
 });
 
-function bulkCommunityOpen(){
-  return document.getElementById("bulkCommunityDialog").classList.contains("open");
-}
-const bulkCommunityUI={
-  dialog:document.getElementById("bulkCommunityDialog"),trigger:document.getElementById("selCommunity"),
-  count:document.getElementById("bulkCommunityCount"),notice:document.getElementById("bulkCommunityNotice"),
-  select:document.getElementById("bulkCommunitySelect"),cancel:document.getElementById("bulkCommunityCancel"),
-  apply:document.getElementById("bulkCommunityApply")
-};
-let communityMovePlan=null,communityMoveBusy=false,communityBackdropDown=false,communityCloseWatcher=null;
-const noCommunityMessage="尚未建立社區，請回首頁點「社區／重劃區管理」新增。";
-function fillBulkTargets(targets){
-  const select=bulkCommunityUI.select;
-  select.replaceChildren(new Option("請選擇社區",""),...targets.map(c=>new Option(c.label,c.key)));
-  select.value=""; select.disabled=!targets.length;
-}
-function closeBulkCommunity(){
-  if(!bulkCommunityOpen() || communityMoveBusy || document.getElementById("dataSafetyPanel"))return;
-  if(communityCloseWatcher){communityCloseWatcher.destroy();communityCloseWatcher=null;}
-  communityMovePlan=null;communityBackdropDown=false;
-  const ui=bulkCommunityUI;
-  ui.dialog.classList.remove("open");
-  ui.select.replaceChildren();ui.count.textContent="";ui.notice.textContent="";
-  unlockOverlay();
-  if(ui.trigger.isConnected && !ui.trigger.hidden && !ui.trigger.disabled)ui.trigger.focus({preventScroll:true});
-  applyPendingMergeIfAny();
-}
-function openBulkCommunity(){
-  if(currentCat || !selected.size || !tselMode || bulkCommunityOpen() || window._saveBlocked)return;
-  closeOtherOverlays("");
-  if(window._saveBlocked || document.getElementById("dataSafetyPanel"))return;
-  const ui=bulkCommunityUI;
-  ui.notice.textContent="";ui.apply.disabled=true;ui.cancel.disabled=false;
-  try{
-    communityMovePlan=beginCommunityMove(Array.from(selected));
-    fillBulkTargets(communityMovePlan.targets);
-    if(!communityMovePlan.targets.length)ui.notice.textContent=noCommunityMessage;
-  }catch(e){
-    communityMovePlan=null;fillBulkTargets([]);
-    ui.notice.textContent=e.message || "無法取得所選物件，請取消後重新選取。";
-  }
-  ui.count.textContent=`已選 ${communityMovePlan?.count ?? selected.size} 筆物件`;
-  ui.dialog.classList.add("open");lockOverlay(ui.trigger);
-  (ui.select.disabled ? ui.cancel : ui.select).focus({preventScroll:true});
-  if(typeof window.CloseWatcher==="function"){
-    communityCloseWatcher=new CloseWatcher();
-    communityCloseWatcher.addEventListener("cancel",e=>{
-      if(communityMoveBusy || document.getElementById("dataSafetyPanel"))e.preventDefault();
-    });
-    communityCloseWatcher.addEventListener("close",closeBulkCommunity);
-  }
-}
-async function confirmBulkCommunity(){
-  const ui=bulkCommunityUI,plan=communityMovePlan,key=ui.select.value;
-  if(!plan || !key || communityMoveBusy || !bulkCommunityOpen())return;
-  communityMoveBusy=true;
-  ui.apply.disabled=true;ui.select.disabled=true;ui.cancel.disabled=true;
-  ui.notice.textContent="";
-  let result;
-  try{result=await applyCommunityMove(plan,key);}
-  catch(e){result={ok:false,code:"storage",message:e.message || "無法儲存，請重試。"};}
-  communityMoveBusy=false;ui.cancel.disabled=false;
-  if(result.ok){
-    const name=communityLabel(key) || ui.select.selectedOptions[0]?.text || "";
-    closeBulkCommunity();exitSelectMode();renderCover();applyFilter();
-    document.getElementById("modeBtn").focus({preventScroll:true});
-    toast(result.moved ? `已指定 ${result.moved} 筆物件` : "社區未變更",
-      name + (result.unchanged ? `\n${result.unchanged} 筆物件原已在此社區` : ""));
-    return;
-  }
-  ui.notice.textContent=result.message || "未能指定社區，請重試。";
-  if(result.code==="stale"){
-    communityMovePlan=null;ui.cancel.focus({preventScroll:true});
-  }else if(result.code==="target"){
-    try{
-      // Only refresh destinations. Keep the original membership/version snapshot for every retry.
-      const targets=beginCommunityMove(Array.from(selected)).targets;
-      fillBulkTargets(targets);
-      if(!targets.length)ui.notice.textContent+=" "+noCommunityMessage;
-    }catch(e){
-      communityMovePlan=null;fillBulkTargets([]);ui.notice.textContent=e.message;
-    }
-    (ui.select.disabled ? ui.cancel : ui.select).focus({preventScroll:true});
-  }else{
-    ui.select.disabled=false;ui.apply.disabled=false;
-    if(!document.getElementById("dataSafetyPanel"))ui.apply.focus({preventScroll:true});
-  }
-}
-bulkCommunityUI.trigger.addEventListener("click",openBulkCommunity);
-bulkCommunityUI.cancel.addEventListener("click",closeBulkCommunity);
-bulkCommunityUI.apply.addEventListener("click",confirmBulkCommunity);
-bulkCommunityUI.select.addEventListener("change",()=>{
-  bulkCommunityUI.apply.disabled=!communityMovePlan || !bulkCommunityUI.select.value || communityMoveBusy;
-  if(!bulkCommunityUI.apply.disabled)bulkCommunityUI.notice.textContent="";
-});
-bulkCommunityUI.dialog.addEventListener("pointerdown",e=>{communityBackdropDown=e.target===bulkCommunityUI.dialog;});
-bulkCommunityUI.dialog.addEventListener("click",e=>{
-  if(communityBackdropDown && e.target===bulkCommunityUI.dialog)closeBulkCommunity();
-  communityBackdropDown=false;
-});
 selCancel.addEventListener("click", exitSelectMode);
 // ---- 底部「已選 N 筆/刪除」工具列:跟著「視覺視窗」走 ----
 // 手機雙指放大後,position:fixed 貼的是「版面視窗」而不是你看到的那塊,工具列會被推到畫面外,
@@ -14263,11 +14041,6 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
     if (horizontalBackSwipe(dx,dy,dt)){
-      if (bulkCommunityOpen()){
-        e.preventDefault(); suppressClick=true;
-        setTimeout(()=>{suppressClick=false;},500);
-        closeBulkCommunity(); return;
-      }
       // 詳情頁開啟時橫滑 = 只關閉詳情,留在列表(避免連帶觸發 goBack 跳回封面)
       if (detailWasOpen){
         e.preventDefault();
