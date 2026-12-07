@@ -5118,7 +5118,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.07R";
+const APP_VERSION = "2026.12.07S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5382,7 +5382,11 @@ function cardHTML(d){
     const v=has(key)?value(key,unit):missing(key);
     return v?'<span data-fact="'+key+'"><i>'+esc(communityFieldLabel(key))+'</i>'+v+'</span>':"";
   }
-  const name=has("name")?'<h3 class="name" data-community-field="name">'+nameSegmentsHTML(d.name)+'</h3>':group("name",missing("name",true));
+  let titleContent = has("name") ? nameSegmentsHTML(d.name) : "";
+  if (!compact && visible.has("name") && !namedCommunity(d)){
+    titleContent = "（未填社區）" + titleContent;
+  }
+  const name = titleContent ? '<h3 class="name" data-community-field="name">'+titleContent+'</h3>' : "";
   const address=group("cp-address",value("addr"));
   const price=group("cp-price",has("price")?'<span class="price-value" data-community-field="price" data-copy="'+esc(d.price)+'"><span class="num">'+esc(money(d.price))+'</span><span class="unit">萬</span></span>':missing("price",true));
   const websiteHit = matchesWebsiteLookup(d);
