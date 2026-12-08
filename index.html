@@ -2834,21 +2834,19 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   #app:not(.table-mode) .ctrl-right{flex:0 1 auto;min-width:0;gap:8px;}
   #app:not(.table-mode) .ctrl-right>button{flex:0 1 auto;min-width:24px;}
 }
-/* Keep the history group anchored; share remaining space between tools in both views. */
+/* Anchor both toolbars at the right edge with the same responsive spacing. */
 @media(max-width:819px){
   #app #list .controls{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1px;}
   #app #list .ctrl-right{
-    width:100%;min-width:0;margin:0;justify-content:space-between;
-    gap:clamp(1px,calc(3vw - 8.6px),4px);
+    --tool-gap:clamp(2px,calc(3vw - 7.6px),5px);
+    width:100%;min-width:0;margin:0;justify-content:flex-end;gap:var(--tool-gap);
   }
   #app #list .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
-  /* Include the space before the first tool in the same distribution as the button gaps. */
-  #app.table-mode #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
-  /* Six visible actions need six gaps and at least 24px per action. */
-  #app.table-mode #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){gap:clamp(1px,calc(100% / 6 - 24px),4px);}
-  #app:not(.table-mode) #list .ctrl-right{
-    --card-tool-gap:clamp(2px,calc(3vw - 7.6px),5px);
-    justify-content:flex-end;gap:var(--card-tool-gap);padding-inline-start:var(--card-tool-gap);box-sizing:border-box;
+  /* Keep at least one gap between history and the first action. */
+  #app #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
+  /* When either view uses a filter, allow six 24px actions at the same spacing in both views. */
+  #app #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){
+    gap:clamp(1px,calc(100% / 6 - 24px),var(--tool-gap));
   }
 }
 @media(max-width:380px){
@@ -5221,7 +5219,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08T";
+const APP_VERSION = "2026.12.08U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8631,7 +8629,7 @@ function applyFilter(resumeTable=null){
   if(fca){
     const active=anyColFilter();
     fca.classList.toggle("on",active);
-    fca.classList.toggle("reserve-slot",viewMode==="table" && !active && anyColFilter("card"));
+    fca.classList.toggle("reserve-slot",!active && anyColFilter(viewMode==="table" ? "card" : "table"));
   }
   list = sortList(list);
   list=applyRangeOrder(list);
