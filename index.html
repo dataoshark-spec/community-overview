@@ -2825,18 +2825,28 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:360px){
   #app #sortSel #sortBtn{padding-inline:8px;}
 }
-/* Keep the history group anchored; share remaining space between table tools. */
+/* Keep unavailable actions out of the tab order while preserving their column. */
+#app:not(.table-mode) .ctrl-right :where(#expFocusBtn),
+#app .ctrl-right :where(.flt-clear-btn.reserve-slot){
+  display:inline-flex;visibility:hidden;pointer-events:none;width:34px;height:34px;padding:0;border:1px solid transparent;
+}
+@media(min-width:820px){
+  #app:not(.table-mode) .sort-controls{flex:0 0 max-content;}
+  #app:not(.table-mode) .ctrl-right{flex:0 1 auto;min-width:0;gap:8px;}
+  #app:not(.table-mode) .ctrl-right>button{flex:0 1 auto;min-width:24px;}
+}
+/* Keep the history group anchored; share remaining space between tools in both views. */
 @media(max-width:819px){
-  #app.table-mode .controls{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1px;}
-  #app.table-mode .ctrl-right{
+  #app #list .controls{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1px;}
+  #app #list .ctrl-right{
     width:100%;min-width:0;margin:0;justify-content:space-between;
     gap:clamp(1px,calc(3vw - 8.6px),4px);
   }
-  #app.table-mode .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
+  #app #list .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
   /* Include the space before the first tool in the same distribution as the button gaps. */
-  #app.table-mode .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
+  #app #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
   /* Six visible actions need six gaps and at least 24px per action. */
-  #app.table-mode .ctrl-right:has(.flt-clear-btn.on){gap:clamp(1px,calc(100% / 6 - 24px),4px);}
+  #app #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){gap:clamp(1px,calc(100% / 6 - 24px),4px);}
 }
 @media(max-width:380px){
   #app.table-mode .history-tools button,#app:not(.table-mode) .history-tools button{
@@ -5208,7 +5218,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08R";
+const APP_VERSION = "2026.12.08S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6284,8 +6294,8 @@ const regularFilters = createListFilters();
 // 首頁捷徑每次從空白條件開始，暫選的條件只在這次清單內使用。
 let shortcutFilters = null;
 function listFilters(){return shortcutFilters ?? regularFilters;}
-function currentColumns(filters = listFilters()){return viewMode==="table" ? filters.tableColFilter : filters.colFilter;}
-function currentRange(filters = listFilters()){return viewMode==="table" ? filters.tableFltP : filters.fltP;}
+function currentColumns(filters = listFilters(), mode = viewMode){return mode==="table" ? filters.tableColFilter : filters.colFilter;}
+function currentRange(filters = listFilters(), mode = viewMode){return mode==="table" ? filters.tableFltP : filters.fltP;}
 const DUE_FILTER_LABELS = {dated:"有時間", unknown:"不確定", blank:"空白"};
 function filterOptionKey(item, field){
   if (field === "due") return item.due ? "dated" : item.dueUnknown === true ? "unknown" : "blank";
@@ -6299,10 +6309,10 @@ function matchesDueFilter(item){
 let fltField = null;
 const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃區", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價（萬）", agent:"承辦", store:"門市" };
 const numOrNull = v => { try { const n = PropertyCore.price(v); return n === "" ? null : n; } catch(_){ return NaN; } };
-function anyColFilter(){
-  const range=currentRange();
-  return range.lo!=null || range.hi!=null || (viewMode==="table" && (listFilters().tableNumericOrder || activeAreaRanges().length>0 || FloorRangePreview.has(listFilters().tableFloorRanges))) || Object.values(currentColumns()).some(set=>set?.size)
-    || (viewMode!=="table" && listFilters().due.size>0);
+function anyColFilter(mode=viewMode){
+  const filters=listFilters(),range=currentRange(filters,mode);
+  return range.lo!=null || range.hi!=null || Object.values(currentColumns(filters,mode)).some(set=>set?.size)
+    || (mode==="table" ? !!filters.tableNumericOrder || activeAreaRanges(filters).length>0 || FloorRangePreview.has(filters.tableFloorRanges) : filters.due.size>0);
 }
 function clearAllColFilters(allViews=false, filters=listFilters()){
   const {colFilter,fltP,tableColFilter,tableFltP} = filters;
@@ -8614,7 +8624,12 @@ function applyFilter(resumeTable=null){
   const status = document.getElementById("urlSearchStatus");
   const message = websiteLookup ? (list.length ? "網址查詢，找到 " + list.length + " 筆物件" : "找不到這個網址") : "";
   if (status.textContent !== message) status.textContent = message;
-  const fca = document.getElementById("fltClearAll"); if (fca) fca.classList.toggle("on", anyColFilter());   // 有篩選才顯示漏斗清除鈕
+  const fca=document.getElementById("fltClearAll");
+  if(fca){
+    const active=anyColFilter();
+    fca.classList.toggle("on",active);
+    fca.classList.toggle("reserve-slot",!active && anyColFilter(viewMode==="table" ? "card" : "table"));
+  }
   list = sortList(list);
   list=applyRangeOrder(list);
   let emptyText = "";
