@@ -2250,6 +2250,13 @@ button.cl-district-bar{cursor:pointer;}
 #customOrderBtn>span[aria-hidden="true"]{display:none;}
 
 /* Color only the reserved scrollbar strip; preserve table and scrollbar geometry. */
+/* Scrollbar geometry and colors belong to the scrollport. Keep their frequent
+   changes from invalidating inherited styles in every table cell. */
+#tableWrap .tbody-wrap > .ptable{
+  --cl-community-scrollbar-top:initial;
+  --cl-gutter-paint:initial;
+  --cl-gutter-width:initial;
+}
 #tableWrap .tbody-wrap.cl-gutter-painted{
   background-image:var(--cl-gutter-paint);
   background-position:right top;
@@ -5169,7 +5176,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08N";
+const APP_VERSION = "2026.12.08O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15031,7 +15038,12 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   });
 })();
 // Background convergence follows the customer app: receive now, repaint after editing.
+let lastCardScroll=-Infinity;
+window.addEventListener("scroll",()=>{
+  if(viewMode==="card" && listView.classList.contains("active"))lastCardScroll=performance.now();
+},{passive:true});
 function propertyViewBusy(ignoreSaveError=false){
+ if(viewMode==="card" && listView.classList.contains("active") && performance.now()-lastCardScroll<180)return true;
  return !!(window.isTableBusy?.() || detailBg.classList.contains("open") || (!ignoreSaveError && document.getElementById("dataSafetyPanel")));
 }
 function showFormConflict(message){
@@ -17475,7 +17487,7 @@ function paintPropertyState(state){
   const transparent=color=>!color||color==='transparent'||/^rgba\([^)]*,\s*0(?:\.0*)?\s*\)$/.test(color);
   const px=value=>Math.round(value*1000)/1000+'px';
   function clear(target){
-    if(!target)return;
+    if(!target?.classList.contains('cl-gutter-painted'))return;
     target.classList.remove('cl-gutter-painted');
     target.style.removeProperty('--cl-gutter-paint');
     target.style.removeProperty('--cl-gutter-width');
@@ -17530,9 +17542,10 @@ function paintPropertyState(state){
     }
     if(!hasBand){clear(body);return;}
     stops.push(`transparent ${px(bottom)}`);
-    body.style.setProperty('--cl-gutter-width',width+'px');
-    body.style.setProperty('--cl-gutter-paint',`linear-gradient(to bottom,${stops.join(',')})`);
-    body.classList.add('cl-gutter-painted');
+    const gradient=`linear-gradient(to bottom,${stops.join(',')})`;
+    if(body.style.getPropertyValue('--cl-gutter-paint')!==gradient)body.style.setProperty('--cl-gutter-paint',gradient);
+    if(body.style.getPropertyValue('--cl-gutter-width')!==width+'px')body.style.setProperty('--cl-gutter-width',width+'px');
+    if(!body.classList.contains('cl-gutter-painted'))body.classList.add('cl-gutter-painted');
   }
   // Paint stays on the scroller, underneath its transparent native scrollbar track.
   // Recompute viewport-relative bands; content, hit areas and scroll dimensions never move.
