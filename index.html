@@ -2825,9 +2825,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:360px){
   #app #sortSel #sortBtn{padding-inline:8px;}
 }
-/* Keep unavailable actions out of the tab order while preserving their column. */
-#app:not(.table-mode) .ctrl-right :where(#expFocusBtn),
-#app .ctrl-right :where(.flt-clear-btn.reserve-slot){
+/* Preserve the optional leading filter position in the table toolbar. */
+#app.table-mode .ctrl-right :where(.flt-clear-btn.reserve-slot){
   display:inline-flex;visibility:hidden;pointer-events:none;width:34px;height:34px;padding:0;border:1px solid transparent;
 }
 @media(min-width:820px){
@@ -2844,9 +2843,13 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   }
   #app #list .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
   /* Include the space before the first tool in the same distribution as the button gaps. */
-  #app #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
+  #app.table-mode #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
   /* Six visible actions need six gaps and at least 24px per action. */
-  #app #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){gap:clamp(1px,calc(100% / 6 - 24px),4px);}
+  #app.table-mode #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){gap:clamp(1px,calc(100% / 6 - 24px),4px);}
+  #app:not(.table-mode) #list .ctrl-right{
+    --card-tool-gap:clamp(2px,calc(3vw - 7.6px),5px);
+    justify-content:flex-end;gap:var(--card-tool-gap);padding-inline-start:var(--card-tool-gap);box-sizing:border-box;
+  }
 }
 @media(max-width:380px){
   #app.table-mode .history-tools button,#app:not(.table-mode) .history-tools button{
@@ -5218,7 +5221,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08S";
+const APP_VERSION = "2026.12.08T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8628,7 +8631,7 @@ function applyFilter(resumeTable=null){
   if(fca){
     const active=anyColFilter();
     fca.classList.toggle("on",active);
-    fca.classList.toggle("reserve-slot",!active && anyColFilter(viewMode==="table" ? "card" : "table"));
+    fca.classList.toggle("reserve-slot",viewMode==="table" && !active && anyColFilter("card"));
   }
   list = sortList(list);
   list=applyRangeOrder(list);
