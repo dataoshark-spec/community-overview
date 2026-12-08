@@ -2776,9 +2776,20 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   /* Keep the current toolbar row when the full sort direction just fits. */
   #app.table-mode .history-tools button{width:32px;}
 }
-/* Size the selection to its text so changing views only reflows the surrounding tools. */
+/* Reserve the widest menu title; only the selected text is visible or announced. */
+.sort-title-stack{display:inline-grid;align-items:center;white-space:nowrap;}
+.sort-title-stack>span{grid-area:1/1;justify-self:start;}
+.sort-title-sizer{visibility:hidden;pointer-events:none;font-size:1.125rem;font-weight:700;}
+.sort-title-sizer .sort-direction{margin-inline-start:6px;font-size:.75rem;font-weight:400;}
+.sort-title-sizer .sort-label-suffix{margin-inline-start:6px;font-weight:400;}
+@media(max-width:360px){
+  .sort-title-sizer{font-size:1rem;}
+  .sort-title-sizer .sort-direction{font-size:.6875rem;}
+  .sort-title-sizer .sort-direction,.sort-title-sizer .sort-label-suffix{margin-inline-start:4px;}
+}
 #app #sortSel{flex:none;width:max-content;min-width:0;}
 #app #sortSel #sortBtn{width:max-content;max-width:none;gap:3px;padding-inline:5px;white-space:nowrap;}
+.sortsel #sortBtn #sortTxt .sort-label-suffix{font-size:inherit;}
 #sortTxt:has(.sort-direction){font-size:1.125rem;font-weight:700;line-height:1.2;color:var(--ink);}
 #sortTxt .sort-direction{margin-inline-start:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 @media(max-width:360px){
@@ -3552,7 +3563,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
         <div class="sort-primary">
         <div class="cselect sortsel" id="sortSel">
           <button type="button" class="cselect-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="cselect-txt" id="sortTxt">詳細</span>
+            <span class="sort-title-stack"><span class="cselect-txt" id="sortTxt">詳細</span></span>
             <span class="cselect-chev">▾</span>
           </button>
           <div class="cselect-menu" id="sortMenu" role="listbox"></div>
@@ -5114,7 +5125,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08I";
+const APP_VERSION = "2026.12.08J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8873,6 +8884,23 @@ function refreshVisibleSort(){
   if(menu.dataset.view!==viewMode || menu.dataset.selected!==visibleSortOption() || menu.dataset.rangeOrder!==rangeOrderKey())renderSortOptions();
 }
 function setSortButtonText(label, option){
+  const stack = label.parentElement;
+  if (stack.childElementCount === 1) {
+    for (const choice of SORTS) {
+      const size = document.createElement("span");
+      size.className = "sort-title-sizer";
+      size.setAttribute("aria-hidden","true");
+      const [name, direction] = choice.label.split(" ");
+      size.textContent = name;
+      if (choice.suffix || direction) {
+        const suffix = document.createElement("span");
+        suffix.className = choice.suffix ? "sort-label-suffix" : "sort-direction";
+        suffix.textContent = choice.suffix || direction;
+        size.append(suffix);
+      }
+      stack.append(size);
+    }
+  }
   const full = option.label + (option.suffix ? " " + option.suffix : "");
   const button = document.getElementById("sortBtn");
   button.setAttribute("aria-label", "排序：" + full);
