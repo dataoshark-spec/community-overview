@@ -5219,7 +5219,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08U";
+const APP_VERSION = "2026.12.08V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12923,7 +12923,7 @@ function backupData(){
 
 function backupFileName(){
   const d = new Date(), p = n => String(n).padStart(2,"0");
-  return "社區總覽備份_第十一批_" + d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate())
+  return "社區總覽備份_" + d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate())
     + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".json";
 }
 function latestBackupData(){
