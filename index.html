@@ -2825,6 +2825,29 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:360px){
   #app #sortSel #sortBtn{padding-inline:8px;}
 }
+/* Keep the history group anchored; share remaining space between table tools. */
+@media(max-width:819px){
+  #app.table-mode .controls{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:4px;}
+  #app.table-mode .ctrl-right{
+    width:100%;min-width:0;margin:0;justify-content:space-between;
+    gap:clamp(1px,calc(3vw - 8.6px),4px);
+  }
+  #app.table-mode .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
+  /* With six actions, reserve at least 24px per button before allocating gaps. */
+  #app.table-mode .ctrl-right:has(.flt-clear-btn.on){gap:clamp(1px,calc(20% - 28.8px),4px);}
+}
+@media(max-width:380px){
+  #app.table-mode .history-tools button,#app:not(.table-mode) .history-tools button{
+    width:clamp(24px,calc(15vw - 24px),30px);
+  }
+}
+@media(max-width:340px){
+  #app .controls{padding-inline:clamp(4px,calc(20vw - 60px),8px);}
+  #app.table-mode .controls,#app.table-mode .sort-primary,#app:not(.table-mode) .sort-controls{column-gap:2px;}
+}
+@media(max-width:420px){
+  #app #sortSel #sortBtn{padding-inline:clamp(2px,calc(12vw - 2.05rem),12px);}
+}
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
 <style>
@@ -5183,7 +5206,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08P";
+const APP_VERSION = "2026.12.08Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
