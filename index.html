@@ -2805,19 +2805,26 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   #sortTxt .sort-direction,.sortsel #sortTxt .sort-label-suffix{margin-inline-start:4px;font-size:.6875rem;}
 }
 
-/* Wrap at the compact width; let available space fill the two button gutters. */
+/* Use the same leading controls in both mobile views. */
 @media(max-width:540px){
-  #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 0 min-content;min-width:min-content;}
-  #app #sortSel{flex:0 1 auto;min-width:min-content;max-width:max-content;width:auto;}
-  #app #sortSel #sortBtn{
-    --sort-gutter:7px;
-    display:grid;grid-template-columns:minmax(0,1fr) max-content max-content minmax(0,1fr);
-    width:100%;max-width:100%;gap:0;padding-inline:5px;
-  }
-  #sortBtn::before,#sortBtn::after{content:"";width:var(--sort-gutter);}
-  #sortBtn .sort-title-stack{margin-inline-end:3px;}
+  #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 0 max-content;min-width:max-content;gap:6px;}
+  #app #sortSel{flex:none;width:max-content;}
+  #app #sortSel #sortBtn{padding-inline:12px;}
+  #app:not(.table-mode) .history-tools button,#app.table-mode .history-tools button{width:32px;}
+  #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{gap:4px;}
+  #app:not(.table-mode) .ctrl-right,#app.table-mode .ctrl-right{gap:3px;}
+  #app .controls .ctrl-right>button{width:32px;}
 }
-@media(max-width:360px){#app #sortSel #sortBtn{--sort-gutter:3px;}}
+@media(max-width:400px){
+  #app .controls{padding-inline:clamp(8px,calc((100vw - 370px)/2),18px);}
+}
+@media(max-width:380px){
+  #app:not(.table-mode) .history-tools button,#app.table-mode .history-tools button{width:30px;}
+  #app .controls .ctrl-right>button{width:30px;}
+}
+@media(max-width:360px){
+  #app #sortSel #sortBtn{padding-inline:8px;}
+}
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
 <style>
@@ -5176,7 +5183,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08O";
+const APP_VERSION = "2026.12.08P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
