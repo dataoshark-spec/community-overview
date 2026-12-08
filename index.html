@@ -2797,6 +2797,20 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   #sortTxt:has(.sort-direction),.sortsel #sortTxt.sort-keyword{font-size:1rem;}
   #sortTxt .sort-direction,.sortsel #sortTxt .sort-label-suffix{margin-inline-start:4px;font-size:.6875rem;}
 }
+
+/* Wrap at the compact width; let available space fill the two button gutters. */
+@media(max-width:540px){
+  #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 0 min-content;min-width:min-content;}
+  #app #sortSel{flex:0 1 auto;min-width:min-content;max-width:max-content;width:auto;}
+  #app #sortSel #sortBtn{
+    --sort-gutter:7px;
+    display:grid;grid-template-columns:minmax(0,1fr) max-content max-content minmax(0,1fr);
+    width:100%;max-width:100%;gap:0;padding-inline:5px;
+  }
+  #sortBtn::before,#sortBtn::after{content:"";width:var(--sort-gutter);}
+  #sortBtn .sort-title-stack{margin-inline-end:3px;}
+}
+@media(max-width:360px){#app #sortSel #sortBtn{--sort-gutter:3px;}}
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
 <style>
@@ -5155,7 +5169,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08L";
+const APP_VERSION = "2026.12.08M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
