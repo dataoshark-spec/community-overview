@@ -594,7 +594,7 @@ async function openCommunityTarget(value){
   #sortMenu .sort-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}
   #sortMenu .sort-group .nm{font-size:1.125rem;line-height:1.4;font-weight:700;}
   #sortMenu .sort-help{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
-  .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1;font-weight:700;}
+  .sortsel #sortTxt.sort-keyword{font-size:1.125rem;line-height:1.2;font-weight:700;}
   .sortsel #sortTxt .sort-label-suffix, #sortMenu .sort-label-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 
   .tabs-row{display:flex;align-items:center;gap:8px;padding:12px 18px 0;}
@@ -2766,7 +2766,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
  #app.table-mode .ctrl-right:has(.flt-clear-btn.on)>button{width:30px;}
  #app.table-mode .table-setup-tools>button,#app.table-mode #rowHeightLabel{font-size:clamp(11px,3.3vw,13px);}
 }
-@media(max-width:440px){
+@media(max-width:540px){
  #app:not(.table-mode) .controls,#app.table-mode .controls{display:flex;flex-wrap:wrap;row-gap:6px;}
  #app:not(.table-mode) .sort-controls,#app.table-mode .sort-primary{flex:1 0 auto;min-width:max-content;}
  #app.table-mode .ctrl-right{margin-left:auto;}
@@ -2779,7 +2779,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 /* Reserve the widest menu title; only the selected text is visible or announced. */
 .sort-title-stack{display:inline-grid;align-items:center;white-space:nowrap;}
 .sort-title-stack>span{grid-area:1/1;justify-self:start;}
-.sort-title-sizer{visibility:hidden;pointer-events:none;font-size:1.125rem;font-weight:700;}
+.sort-title-sizer{visibility:hidden;pointer-events:none;line-height:1.2;font-size:1.125rem;font-weight:700;}
 .sort-title-sizer .sort-direction{margin-inline-start:6px;font-size:.75rem;font-weight:400;}
 .sort-title-sizer .sort-label-suffix{margin-inline-start:6px;font-weight:400;}
 @media(max-width:360px){
@@ -2788,11 +2788,12 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   .sort-title-sizer .sort-direction,.sort-title-sizer .sort-label-suffix{margin-inline-start:4px;}
 }
 #app #sortSel{flex:none;width:max-content;min-width:0;}
-#app #sortSel #sortBtn{width:max-content;max-width:none;gap:3px;padding-inline:5px;white-space:nowrap;}
+#app #sortSel #sortBtn{width:max-content;max-width:none;gap:3px;padding-inline:12px;white-space:nowrap;}
 .sortsel #sortBtn #sortTxt .sort-label-suffix{font-size:inherit;}
 #sortTxt:has(.sort-direction){font-size:1.125rem;font-weight:700;line-height:1.2;color:var(--ink);}
 #sortTxt .sort-direction{margin-inline-start:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
 @media(max-width:360px){
+  #app #sortSel #sortBtn{padding-inline:8px;}
   #sortTxt:has(.sort-direction),.sortsel #sortTxt.sort-keyword{font-size:1rem;}
   #sortTxt .sort-direction,.sortsel #sortTxt .sort-label-suffix{margin-inline-start:4px;font-size:.6875rem;}
 }
@@ -5154,7 +5155,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08K";
+const APP_VERSION = "2026.12.08L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
