@@ -2861,6 +2861,32 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media(max-width:420px){
   #app #sortSel #sortBtn{padding-inline:clamp(2px,calc(12vw - 2.05rem),12px);}
 }
+/* Give sort, history and actions the same mobile group spacing as Customer Overview. */
+@media (min-width:320px) and (max-width:819px){
+  #app #list .controls{
+    --tool-gap:clamp(2px,calc(3vw - 7.6px),5px);
+    --action-group-width:calc(170px + 4 * var(--tool-gap));
+    grid-template-columns:max-content max-content minmax(0,var(--action-group-width));
+    justify-content:space-between;
+    column-gap:clamp(3px,1vw,4px);
+    padding-inline:clamp(4px,calc(15vw - 44px),18px);
+  }
+  #app #list .controls:has(.flt-clear-btn:is(.on,.reserve-slot)){
+    --action-group-width:calc(204px + 5 * var(--tool-gap));
+  }
+  #app #list .sort-controls,#app #list .sort-primary{display:contents}
+  #app #list #sortSel{grid-area:1/1}
+  #app #list .history-tools{grid-area:1/2}
+  #app #list .ctrl-right{grid-area:1/3;justify-self:stretch}
+  #app #list .ctrl-right::before{display:none}
+  #app #list .table-setup-tools{grid-column:1/-1;contain:inline-size}
+}
+@media (min-width:381px) and (max-width:430px){
+  #app #list #sortSel #sortBtn{gap:2px}
+}
+@media (min-width:431px) and (max-width:819px){
+  #app #list #sortSel #sortBtn{gap:6px}
+}
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
 <style>
@@ -5219,7 +5245,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08V";
+const APP_VERSION = "2026.12.09A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
