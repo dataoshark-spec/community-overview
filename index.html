@@ -5239,7 +5239,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09B";
+const APP_VERSION = "2026.12.09C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9082,7 +9082,7 @@ function setSort(key){
 function openSortSel(){ if (typeof closeOtherOverlays === "function") closeOtherOverlays("sort"); sortSel.classList.add("open"); sortBtn.setAttribute("aria-expanded","true"); }
 function closeSortSel(){ sortSel.classList.remove("open"); sortBtn.setAttribute("aria-expanded","false"); }
 sortBtn.addEventListener("click", e => { e.stopPropagation(); sortSel.classList.contains("open") ? closeSortSel() : openSortSel(); });
-sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ setSort(o.dataset.key); closeSortSel(); } });
+sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ closeSortSel(); setSort(o.dataset.key); } });
 document.addEventListener("click", e => { if (!sortSel.contains(e.target)) closeSortSel(); });
 renderSortOptions();
 updateSortLabel();
@@ -15181,7 +15181,7 @@ function paintPropertyState(state){
  let lastError='',lastSignature='',scheduled=false,pending=null;
  function current(){return core.local().current;}
  function snapshot(){return clone(current().settings.communityFeatures?.values||{});}
- function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=current().settings.communityFeatures?.values;return clone(values&&Object.hasOwn(values,section)?values[section]:fallback);}
+ function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=core.local().currentSettings.communityFeatures?.values;return values&&Object.hasOwn(values,section)?values[section]:clone(fallback);}
  function refresh(reason='apply'){
   const state=current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
   if(reason!=='commit'&&signature===lastSignature)return;
@@ -17098,7 +17098,7 @@ function paintPropertyState(state){
   const clone=value=>JSON.parse(JSON.stringify(value));
   const resetAt=()=>window._resetAt||0;
   const firstMode=currentSort,firstEpoch=resetAt();
-  const legacyProfile=(epoch=resetAt())=>model.legacy(PropertyCore.local().current.settings,epoch,epoch===firstEpoch?firstMode:'group_plan_unit');
+  const legacyProfile=(epoch=resetAt())=>model.legacy(PropertyCore.local().currentSettings,epoch,epoch===firstEpoch?firstMode:'group_plan_unit');
   let profiles=legacyProfile();
   function readProfiles(epoch=resetAt()){
     return model.read(window.CommunityData.read('orders',null),epoch,legacyProfile(epoch));
@@ -17176,6 +17176,8 @@ function paintPropertyState(state){
     const mode=choice==='group_plan_simple'?'group_plan_unit':choice;
     flushEditing();if(window._saveBlocked)return false;
     const epoch=resetAt();
+    // A legacy-only selection still needs its first durable order profile.
+    if(choice===visibleSortOption() && !tableRangeOrder() && CommunityData.read('orders',null)?.resetAt===epoch)return true;
     const saved=window.CommunityData.transaction(features=>{
       const next=model.read(features.orders,epoch,legacyProfile(epoch));next.mode=mode;
       if(choice==='group_plan_simple')next.hideGroupBars=true;else delete next.hideGroupBars;
@@ -17187,7 +17189,8 @@ function paintPropertyState(state){
       delete listFilters().tableFloorRanges.order;
       saveColFilterState();persistColumnFilterEdit();
     }
-    refreshProfiles();saveSort();renderSortOptions();applyFilter();return true;
+    // The successful transaction notifies the sort subscriber once after this event.
+    refreshProfiles();saveSort();return true;
   };
   // Reuse the existing renderer, move buttons, drag handling, focus trap and cancel path.
   customOrderUI.bg.classList.add('community-sort-profiles');
