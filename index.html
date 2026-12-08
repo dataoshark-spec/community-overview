@@ -3104,7 +3104,7 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
 #tableWrap .thead-wrap{border-start-start-radius:13px;border-start-end-radius:13px;}
 #tableWrap .tbody-wrap{margin-inline-start:calc(-1 * var(--mark-width));padding-inline-start:var(--mark-width);border-end-end-radius:13px;}
 #mark-outside,.mark-gutter-cover{position:sticky;left:calc(-1 * var(--mark-width));height:0;width:var(--mark-width);margin-inline-start:calc(-1 * var(--mark-width));pointer-events:none;z-index:20;}
-/* On touch screens the header is part of the data table, so one native pan moves both. */
+/* The sticky header travels with the data in the same native scrollport. */
 #tableWrap .ptable > thead.thead-wrap{position:sticky;top:0;z-index:16;overflow:visible;padding:0;}
 #tableWrap .tbody-wrap:has(thead.thead-wrap){border-start-end-radius:13px;}
 #mark-outside .mark-track{background:var(--paper);border-inline-end:1px solid var(--line);}
@@ -5169,7 +5169,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.08M";
+const APP_VERSION = "2026.12.08N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6801,8 +6801,8 @@ function tHeadHTML(){
 }
 // 同時把某欄寬度套到「表頭 table」與「表身 table」兩邊的 <col>,並同步兩表 min-width
 function setColWidth(field, w){
-  tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = displayedColumnWidth(field, w) + "px");
   const mw = colSumMinWidth() + "px";
+  tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = displayedColumnWidth(field, w) + "px");
   tableWrap.querySelectorAll(".ptable").forEach(t => { t.style.minWidth = mw; });
   queueTableDueFit();
   if(!tableLinkObserver)queueTableLinkFit();
@@ -7043,18 +7043,12 @@ function renderTable(list, emptyText, modeBody=null){
   const cls = editMode ? "" : "ro";
   // 還原已展開的備註時，讓資料列從第一幀就維持原本的聚焦狀態。
   const noteClass = openNeedId && list.some(item => item.id === openNeedId) ? " note-open" : "";
-  const touchScroll = matchMedia("(pointer:coarse)").matches;
-  const colgroup = `<colgroup>${cols}</colgroup>`;
-  const heading = `<thead${touchScroll ? ' class="thead-wrap"' : ''}><tr>${head}</tr></thead>`;
-  const separateHead = touchScroll ? "" :
-    `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px">${colgroup}${heading}</table></div>`;
-  tableWrap.innerHTML = separateHead +
-    `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px">${colgroup}${touchScroll ? heading : ""}<tbody>${rows}</tbody></table></div>`;
-  const headWrap = tableWrap.querySelector(".thead-wrap");
+  // One scrollport keeps the column headings and their data on the same frame.
+  tableWrap.innerHTML = `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead class="thead-wrap"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
-  if (bodyWrap){ bodyWrap.scrollTop = sTop; bodyWrap.scrollLeft = sLeft; }
-  if (headWrap) headWrap.scrollLeft = sLeft;
-  if (headWrap && bodyWrap) bindTableScrollSync(headWrap, bodyWrap);
+  bodyWrap.scrollTop = sTop;
+  bodyWrap.scrollLeft = sLeft;
+  observeTableEdges(bodyWrap);
   // 重繪後還原展開中的備註列(搜尋/同步/切換造成重繪時,展開狀態不消失)
   if (openNeedId){
     const otr = tableWrap.querySelector(`tr[data-id="${openNeedId}"]`);
@@ -7159,20 +7153,39 @@ tableWrap.addEventListener("pointerdown", e => {
   if (field === _lastRzField && (now - _lastRzTime) < 500){ _lastRzTime = 0; _lastRzField = null; autoFitColumn(field); return; }  // 350ms 內同欄再按=雙擊自適應
   _lastRzField = field; _lastRzTime = now;
   const th = h.closest("th"), idx = tableFields().indexOf(field);
-  _rz = { field, startX: e.clientX, startW: th.offsetWidth, hMin: colHeaderMin(idx), h, moved: false };
+  _rz = { field, pointerId:e.pointerId, frame:0, pending:null, startX: e.clientX, startW: th.offsetWidth, hMin: colHeaderMin(idx), h, moved: false };
   h.classList.add("dragging"); document.body.classList.add("col-resizing");
 });
 tableWrap.addEventListener("dblclick", e => {
   const h = e.target.closest(".col-resize");
   if (h && h.dataset.field){ e.preventDefault(); e.stopPropagation(); autoFitColumn(h.dataset.field); }
 });
+function applyResize(){
+  const drag=_rz;
+  if(!drag||drag.pending==null)return;
+  drag.frame=0;
+  const width=drag.pending;
+  drag.pending=null;
+  if(colW[drag.field]===width)return;
+  colW[drag.field]=width;
+  setColWidth(drag.field,width);
+}
 window.addEventListener("pointermove", e => {
-  if (!_rz) return;
-  _rz.moved = true;
-  const w = Math.max(_rz.hMin, Math.min(COLW_MAX, _rz.startW + (e.clientX - _rz.startX)));  // 下限=欄名寬
-  colW[_rz.field] = w; setColWidth(_rz.field, w);
+  if (!_rz || e.pointerId!==_rz.pointerId) return;
+  _rz.moved=true;
+  _rz.pending=Math.max(_rz.hMin,Math.min(COLW_MAX,_rz.startW+e.clientX-_rz.startX));
+  if(!_rz.frame)_rz.frame=requestAnimationFrame(applyResize);
 });
-function _rzEnd(){ if (!_rz) return; const moved = _rz.moved; _rz.h.classList.remove("dragging"); document.body.classList.remove("col-resizing"); _rz = null; if (moved){ saveColW(); onLocalChange("settings"); } }
+function _rzEnd(e){
+  if(!_rz || e.pointerId!==_rz.pointerId)return;
+  cancelAnimationFrame(_rz.frame);
+  applyResize();
+  const moved=_rz.moved;
+  _rz.h.classList.remove("dragging");
+  document.body.classList.remove("col-resizing");
+  _rz=null;
+  if(moved){saveColW();onLocalChange("settings");}
+}
 window.addEventListener("pointerup", _rzEnd);
 window.addEventListener("pointercancel", _rzEnd);
 // Match cell feedback to the part visible between the marker gutter and scrollbar.
@@ -7193,32 +7206,23 @@ for(const type of ['pointerover','focusin']){
     const body=td.closest('.tbody-wrap');if(body)updateCellEdges(td,body);
   });
 }
-function bindTableScrollSync(headWrap, bodyWrap){
-  if (tableWrap._scrollUnbind){ tableWrap._scrollUnbind(); tableWrap._scrollUnbind = null; }
-  // Programmatic scroll events arrive later, after the originating handler returns.
-  // Consume those echoes so the follower cannot rewind the finger's next movement.
-  const mirrored = new Map();
-  function follow(source, target){
-    const left = source.scrollLeft, expected = mirrored.get(source);
-    mirrored.delete(source);
-    if(left === expected || target.scrollLeft === left) return;
-    target.scrollLeft = left;
-    mirrored.set(target,target.scrollLeft);
+let lastTableScroll=-Infinity;
+function observeTableEdges(body){
+  tableWrap._scrollUnbind?.();
+  let previousLeft=body.scrollLeft;
+  function refresh(){
+    for(const td of body.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,body);
   }
-  const shared = bodyWrap.contains(headWrap);
-  let previousLeft=bodyWrap.scrollLeft;
-  function refreshEdges(){
-    for(const td of bodyWrap.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,bodyWrap);
+  function onScroll(){
+    lastTableScroll=performance.now();
+    if(body.scrollLeft===previousLeft)return;
+    previousLeft=body.scrollLeft;
+    refresh();
   }
-  const resize=new ResizeObserver(refreshEdges);resize.observe(bodyWrap);
-  const onBody=()=>{
-    if(!shared)follow(bodyWrap,headWrap);
-    if(previousLeft!==bodyWrap.scrollLeft){previousLeft=bodyWrap.scrollLeft;refreshEdges();}
-  };
-  const onHead = () => follow(headWrap,bodyWrap);
-  bodyWrap.addEventListener("scroll", onBody);
-  if(!shared)headWrap.addEventListener("scroll", onHead);
-  tableWrap._scrollUnbind = () => { resize.disconnect(); bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
+  const resize=new ResizeObserver(refresh);
+  resize.observe(body);
+  body.addEventListener("scroll",onScroll,{passive:true});
+  tableWrap._scrollUnbind=()=>{resize.disconnect();body.removeEventListener("scroll",onScroll);};
 }
 // 備註欄拖曳選字:關掉表頭/表身水平 overflow(勿用 scrollLeft 對拉,會震盪→標題狂晃)
 (function(){
@@ -7259,6 +7263,7 @@ function isNeedExpEditing(){
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function({includeCategoryManager=true}={}){
   if(customOrderOpen())return true;
+  if(viewMode==="table" && (performance.now()-lastTableScroll<180 || document.body.classList.contains("col-resizing") || tableWrap.hasAttribute("data-column-press")))return true;
   if (document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
@@ -17653,7 +17658,7 @@ function paintPropertyState(state){
       if(Math.abs(top-wheelStop.top)>1||now>=wheelStop.until)wheelStop=null;
       else {event.preventDefault();return;}
     }
-    const line=table.querySelector('tr[data-id]')?.getBoundingClientRect().height||26;
+    const line=event.deltaMode===1 && table.querySelector('tr[data-id]')?.getBoundingClientRect().height||26;
     const delta=event.deltaY*(event.deltaMode===1?line:event.deltaMode===2?body.clientHeight:1);
     const maximum=body.scrollHeight-body.clientHeight;
     let boundaryTop=null;
@@ -18291,21 +18296,26 @@ function paintPropertyState(state){
     const state=drag;
     if(!state?.label)return;
     if(!allowed()||!state.source.isConnected){finish(false);return;}
+    state.frame=0;
     const bounds=state.head.getBoundingClientRect();
     const pane=state.head.closest(".tbody-wrap")||state.head;
     const edges=pane.getBoundingClientRect();
-    if(state.moved&&state.y>=bounds.top&&state.y<=bounds.bottom&&state.x>=bounds.left&&state.x<=bounds.right){
+    const left=pane.scrollLeft;
+    if(state.moved&&state.y>=bounds.top&&state.y<=bounds.bottom&&state.x>=edges.left&&state.x<=edges.right){
       if(state.x<edges.left+22)pane.scrollLeft-=8;
       else if(state.x>edges.right-22)pane.scrollLeft+=8;
     }
+    const scrolled=pane.scrollLeft!==left;
     locate(state);
     state.label.style.left=Math.min(innerWidth-state.label.offsetWidth-4,state.x+8)+'px';
     state.label.style.top=(bounds.bottom+4)+'px';
-    state.frame=requestAnimationFrame(frame);
+    if(scrolled)queueFrame(state);
   }
+  function queueFrame(state){if(!state.frame)state.frame=requestAnimationFrame(frame);}
+  tableWrap.addEventListener('scroll',()=>{if(drag?.label)queueFrame(drag);},{capture:true,passive:true});
   function finish(drop){
     const state=drag;if(!state)return;
-    drag=null;clearTimeout(state.timer);cancelAnimationFrame(state.frame);
+    drag=null;tableWrap.removeAttribute("data-column-press");clearTimeout(state.timer);cancelAnimationFrame(state.frame);
     const target=state.target?.dataset.col,after=state.after;
     mark(state,null);state.label?.remove();document.body.classList.remove('column-moving');
     if(tableWrap.hasPointerCapture(state.id))tableWrap.releasePointerCapture(state.id);
@@ -18324,6 +18334,7 @@ function paintPropertyState(state){
     if(e.pointerType!=='mouse'||e.button!==0||!allowed())return;
     const label=e.target.closest('.th-label'),source=label?.closest('.thead-wrap th[data-col]');
     if(!source)return;
+    tableWrap.setAttribute("data-column-press","");
     const state=drag={id:e.pointerId,key:source.dataset.col,source,head:source.closest('.thead-wrap'),x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,order:columnOrder.slice(),resetAt:window._resetAt||0};
     state.timer=setTimeout(()=>{
       if(drag!==state||!source.isConnected||!allowed()){finish(false);return;}
@@ -18337,7 +18348,7 @@ function paintPropertyState(state){
     drag.x=e.clientX;drag.y=e.clientY;
     if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>5){
       if(!drag.label){finish(false);return;}
-      drag.moved=true;locate(drag);
+      drag.moved=true;queueFrame(drag);
     }
   },true);
   document.addEventListener('pointerup',e=>{
