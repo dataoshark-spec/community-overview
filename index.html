@@ -568,11 +568,12 @@ async function openCommunityTarget(value){
   .search input::placeholder{color:var(--text-faint);}
   .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(78,98,109,.12);}
   /* search-help:start */
-  .search-help-btn{flex:0 0 32px;width:32px;height:36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink-soft);cursor:pointer;}
+  .search-help-btn{--search-help-ink:#80898e;flex:0 0 32px;width:32px;height:36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;color:var(--search-help-ink);cursor:pointer;}
+  [data-theme="dark"] .search-help-btn{--search-help-ink:#98a0a5;}
   .search-help-btn svg{width:17px;height:17px;}
-  .search-help-btn[aria-expanded="true"]{color:var(--accent-deep);background:var(--surface-2);}
+  .search-help-btn[aria-expanded="true"]{background:var(--surface-2);}
   .search-help-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  @media(hover:hover){.search-help-btn:hover{color:var(--accent-deep);background:var(--surface-2);}}
+  @media(hover:hover){.search-help-btn:hover{background:var(--surface-2);}}
   .search-help-pop{position:fixed;z-index:205;box-sizing:border-box;width:506px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:15px 17px;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--ink-soft);box-shadow:0 8px 24px rgba(12,39,45,.14);font-size:.82rem;line-height:1.8;}
   .search-help-pop[hidden]{display:none;}
   .search-help-pop p{margin:0;}
@@ -1988,7 +1989,6 @@ async function openCommunityTarget(value){
 .fo-full-name-row{display:flex;align-items:center;gap:6px;}
 .fo-full-name-row .fo-input{flex:1;min-width:0;height:40px;padding:8px;font-size:14px;}
 .fo-full-name-row .fo-primary{flex:none;min-height:40px;padding:7px 9px;font-size:13px;}
-.fo-full-name-hint{display:block;font-size:11px;line-height:1.5;color:var(--text-faint,var(--ink-soft));margin-top:5px;}
 @media(pointer:coarse){.fo-full-name-row .fo-input{font-size:16px;height:44px;}.fo-full-name-row .fo-primary{min-height:44px;}}
 .fo-text-choices{display:flex;gap:8px;}
 .fo-text-choice{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:44px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
@@ -2112,9 +2112,9 @@ button.cl-district-bar{cursor:pointer;}
 @media(hover:hover){.cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(0,0,0,.075);}[data-theme="dark"] .cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(255,255,255,.10);}}
 .ptable .cl-community-row .cl-unnamed{height:calc(var(--cl-row-height,32px) - 2px);line-height:calc(var(--cl-row-height,32px) - 2px);}
 .cl-dialog.cl-settings-dialog{display:flex;flex-direction:column;max-width:610px;overflow:hidden;}
-.cl-settings-dialog>.cl-editor-head,.cl-settings-dialog>.cl-settings-help,.cl-settings-dialog>.cl-preview-section,.cl-settings-dialog>.cl-editor-footer{flex:0 0 auto;}
+.cl-settings-dialog>.cl-editor-head,.cl-settings-dialog>.cl-preview-section,.cl-settings-dialog>.cl-editor-footer{flex:0 0 auto;}
 .cl-settings-dialog>.cl-editor-head{margin-bottom:4px;}
-.cl-settings-help{margin:4px 0 10px;font-size:12px;}
+
 .cl-height-control{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink-soft);font-size:13px;font-weight:600;}
 .cl-height-control select,.cl-size-control select{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;min-height:34px;padding:5px 8px;}
 .cl-preview-section{margin:10px 0 12px;}
@@ -2303,14 +2303,14 @@ button.cl-district-bar{cursor:pointer;}
 .caf-candidates{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}.caf-candidates button{padding:5px 9px;font-size:12px;min-height:30px;}
 
 /* Distinct groups for size, ink and weight, all still shared across five links. */
-.cl-shared-appearance .cl-shared-settings-controls{display:grid;grid-template-columns:minmax(70px,.75fr) minmax(112px,1.05fr) minmax(144px,1.45fr);gap:12px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+.cl-shared-appearance .cl-shared-settings-controls{display:grid;grid-template-columns:minmax(100px,.75fr) minmax(112px,1.05fr) minmax(144px,1.45fr);gap:12px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
 .cl-shared-appearance .cl-setting-block{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;min-width:0;padding:9px;border:1px solid var(--border-2);border-radius:9px;background:var(--surface-2);}
 .cl-setting-label{font-size:12px;font-weight:600;color:var(--ink-soft);line-height:1.3;}
 .cl-setting-block .cl-ink-controls,.cl-setting-block .cl-weight-controls{width:100%;box-sizing:border-box;min-height:34px;}
 .cl-setting-block .cl-ink-controls button,.cl-setting-block .cl-weight-controls button{flex:1;min-width:0;padding-inline:6px;white-space:nowrap;}
 .cl-setting-block select{width:100%;box-sizing:border-box;}
 @media(max-width:480px){
-  .cl-shared-appearance .cl-shared-settings-controls{grid-template-columns:minmax(66px,.65fr) minmax(0,1.65fr);gap:8px;}
+  .cl-shared-appearance .cl-shared-settings-controls{grid-template-columns:minmax(98px,.65fr) minmax(0,1.65fr);gap:8px;}
   .cl-shared-appearance .cl-setting-block{padding:8px;gap:5px;}
   .cl-shared-appearance .cl-setting-block:last-child{grid-column:1/-1;display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;}
 }
@@ -2618,7 +2618,10 @@ button.cl-district-bar{cursor:pointer;}
 @media(hover:hover){.cl-shared-appearance select:hover{border-color:var(--border-2);}}
 @media(forced-colors:active){.cl-shared-appearance select:focus-visible:not([data-pointer-focus]){outline-color:Highlight;}}
 .cl-title-color{display:flex;align-items:end;gap:4px;min-width:0;}.cl-title-color label{flex:1;}
-.cl-title-color .mini-color-control{width:32px;height:36px;flex:none;}
+.cl-title-color{--cl-color-height:36px;}
+.cl-title-color .cl-title-field select{height:var(--cl-color-height);}
+.cl-title-color .mini-color-control{flex:0 0 20%;width:20%;height:var(--cl-color-height);}
+@media(max-width:480px){.cl-title-color{--cl-color-height:44px;}}
 @media(max-width:480px){.cl-title-fields{grid-template-columns:1fr 1fr;}.cl-title-color{grid-column:1/-1;grid-row:2;}.cl-title-field select{min-height:44px;}.cl-title-field::after{bottom:20px;}}
 .cl-link-name-fields.is-reordering .cl-name-row:not(.cl-moving){transition:transform .14s ease;}
 .cl-link-name-fields .cl-moving{z-index:2;background:var(--surface-2);box-shadow:0 2px 8px #20344026;}
@@ -5349,7 +5352,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10S";
+const APP_VERSION = "2026.12.10T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15641,7 +15644,7 @@ function paintPropertyState(state){
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
-    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
       `</div><div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
@@ -16618,7 +16621,7 @@ function paintPropertyState(state){
     return `<fieldset class="cl-shared-appearance"><legend>${district?'全部重劃區橫桿共用':'六格共用'}</legend>
       <div class="cl-height-control"><span>整列高度</span><select data-cl-height aria-label="${scope}整列高度">${heights.map(height=>`<option value="${height}"${look.height===height?' selected':''}>${height} px</option>`).join('')}</select></div>
       <div class="cl-shared-settings-controls">
-        <label class="cl-size-control cl-setting-block"><span class="cl-setting-label">字級</span><select data-cl-size aria-label="${scope}字級">${fontSizes.map(size=>`<option value="${size}"${look.fontSize===size?' selected':''}>${size}</option>`).join('')}</select></label>
+        <label class="cl-size-control cl-setting-block"><span class="cl-setting-label">字級</span><span class="cl-title-field cl-size-select"><select data-cl-size aria-label="${scope}字級">${fontSizes.map(size=>`<option value="${size}"${look.fontSize===size?' selected':''}>${size} px</option>`).join('')}</select></span></label>
         <div class="cl-setting-block"><span class="cl-setting-label">字體粗細</span><div class="cl-weight-controls" role="group" aria-label="${scope}字體粗細">${[[400,'細'],[600,'中'],[700,'粗']].map(([weight,label])=>`<button type="button" data-cl-weight="${weight}" aria-pressed="${look.fontWeight===weight}">${label}</button>`).join('')}</div></div>
         <div class="cl-setting-block"><span class="cl-setting-label">文字顏色</span>${district?'<div class="cl-district-ink-picker">':''}<div class="cl-ink-controls" role="group" aria-label="${scope}文字顏色">${inks.map(([ink,label])=>`<button type="button" data-cl-ink="${ink}" aria-pressed="${look.ink===ink}">${label}</button>`).join('')}</div>${district?`<button type="button" class="mini-color-control" data-district-text aria-label="自訂全部橫桿字色" aria-haspopup="dialog" aria-expanded="false" value="${look.inkColor}" style="--mini-ink:${look.inkColor}"${look.ink==='custom'?'':' hidden' }></button></div>`:''}</div>
       </div></fieldset>`;
@@ -16667,7 +16670,7 @@ function paintPropertyState(state){
       editor.previewCommunity=sourceRow?.dataset.community||'社區名稱';
       editor.previewCount=sourceRow?.dataset.groupCount??12;
       editor.names=names.slice();editor.order=displayOrder.slice();editor.draft=normalizeAppearance(appearance);
-      dialog.innerHTML=header('六格連結設定')+'<p class="cl-help cl-settings-help">拖曳格號可調整順序，儲存後套用到所有社區，網址會跟著名稱移動。</p>'+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}${titleSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
+      dialog.innerHTML=header('六格連結設定')+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}${titleSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
       renderNameRows();bindNameOrder();updatePreview();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
