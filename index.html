@@ -946,7 +946,6 @@ async function openCommunityTarget(value){
   .link-group.collapsed .link-f input{text-overflow:ellipsis;font-size:.85em;}   /* 收合時窄框:文字縮小、過長網址尾端省略;展開恢復原大小 */
   #modalBg .name-floor-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr);}
   #modalBg .form-note-field{display:flex;flex-direction:column;gap:5px;}
-  #formNoteLabel{font-size:.8rem;font-weight:600;color:var(--ink-soft);}
   .row2.tel-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);}            /* 承辦:電話 = 1:2 */
 
   /* Custom category dropdown */
@@ -1493,7 +1492,8 @@ async function openCommunityTarget(value){
   #detailBody .dtl-basic .dtl-cell{gap:8px;padding:10px 12px;align-items:baseline}
   .dtl-basic .dtl-k{min-width:3em;letter-spacing:.02em;color:var(--ink-soft)}
   #detailBody .dtl-basic .dtl-third{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
-  .dtl-basic .dtl-third .dtl-k{min-width:0}
+  .dtl-basic .dtl-third .dtl-k,
+  .dtl-basic [data-community-field="addr"] > .dtl-k{min-width:0}
   #detailTitle .dtl-copy{margin:0;padding:0}
   #detailTitle .dtl-name{overflow-wrap:anywhere}
   #detailTitle .dtl-cat{padding:2px 8px;max-width:40%;overflow-wrap:anywhere}
@@ -3837,8 +3837,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
           <div class="form-website-head"><label for="f_website">網址</label><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
           <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案路徑">
         </div>
-        <div class="form-note-field" role="group" aria-labelledby="formNoteLabel">
-          <span id="formNoteLabel">註</span>
+        <div class="form-note-field" role="group" aria-label="物件備註">
         <div class="f-need3">
           <div class="fneed-seg" data-need-font-seg="1"><div class="nseg-head fneed-head"><input class="fneed-t" id="f_t1" placeholder="標題"><span class="nseg-btns"></span></div><div class="fneed-c fneed-ed" id="f_note" contenteditable="true" tabindex="0" spellcheck="false"></div></div>
           <div class="fneed-seg" data-need-font-seg="2"><div class="nseg-head fneed-head"><input class="fneed-t" id="f_t2" placeholder="標題"><span class="nseg-btns"></span></div><div class="fneed-c fneed-ed" id="f_note2" contenteditable="true" tabindex="0" spellcheck="false"></div></div>
@@ -5239,7 +5238,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09C";
+const APP_VERSION = "2026.12.09D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
