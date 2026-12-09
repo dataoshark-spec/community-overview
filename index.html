@@ -3540,7 +3540,17 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview .ix-options{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px 12px;margin-inline-start:auto;max-width:100%}#imageExportPreview .ix-tools select:focus{outline:none}
 #imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline:2px solid #46777b;outline-offset:2px}
 @media(forced-colors:active){#imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
-#imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px;min-height:34px;width:auto}
+#imageExportPreview .ix-options label{position:relative;}
+#imageExportPreview .ix-options select{appearance:none;}
+#imageExportPreview .ix-options label::after{
+  content:"";position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
+  width:10px;height:6px;background:currentColor;pointer-events:none;
+  clip-path:polygon(0 15%,10% 0,50% 72%,90% 0,100% 15%,50% 100%);
+}
+@media(forced-colors:active){
+  #imageExportPreview .ix-options label::after{background:ButtonText;forced-color-adjust:none;}
+}
+#imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px 24px 6px 6px;min-height:34px;width:auto}
 @media(max-width:540px){#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{padding:8px 12px;gap:8px}#imageExportPreview .ix-head{padding:6px 12px}#imageExportPreview .ix-stage{min-height:0}}.ix-tools{border-top:1px solid #d8e2e3}.ix-title{font:inherit;color:#203940;padding:6px 9px;border:1px solid #bdcfd2;border-radius:7px;width:min(300px,47vw)}.ix-stage{overflow:auto;min-height:60px;background:#e8eeee;padding:12px;max-height:65dvh}.ix-stage .ix-sheet{display:block;width:min(100%,var(--ix-width));height:auto;margin:0 auto;background:white;box-shadow:0 1px 6px #173b3f1a}/* Keep wide lists readable at layout width and enlarge lists that already fit. */
 .ix-stage.ix-large .ix-sheet{width:max(var(--ix-width),min(150%,calc(var(--ix-width) * 1.5)));max-width:none}
 #imageExportPreview .ix-summary{
@@ -5237,7 +5247,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09G";
+const APP_VERSION = "2026.12.09H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
