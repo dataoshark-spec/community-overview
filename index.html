@@ -3187,6 +3187,23 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
 /* The sticky header travels with the data in the same native scrollport. */
 #tableWrap .ptable > thead.thead-wrap{position:sticky;top:0;z-index:16;overflow:visible;padding:0;}
 #tableWrap .tbody-wrap:has(thead.thead-wrap){border-start-end-radius:13px;}
+@media(max-width:819px){
+  #tableWrap{--frame-radius:12px;--inner-radius:calc(var(--frame-radius) - 1px);position:relative;border-radius:var(--frame-radius);border-color:transparent;}
+  #tableWrap::after{content:"";position:absolute;inset:-1px;z-index:22;border:1px solid var(--line);border-radius:inherit;pointer-events:none;}
+  /* The scrollport includes the marker gutter. Keep it visible beside the frame,
+     and let the frame's own border paint the straight edge and the four arcs. */
+  #tableWrap .tbody-wrap:has(thead.thead-wrap){
+    border-radius:0 var(--inner-radius) var(--inner-radius) 0;
+    --corner-size:var(--inner-radius) var(--inner-radius);
+    --corner-stops:#000 calc(var(--inner-radius) - .5px),transparent calc(var(--inner-radius) + .5px);
+    mask:
+      linear-gradient(#000 0 0) left / calc(var(--mark-width) - 1px) 100% no-repeat,
+      linear-gradient(#000 0 0) right / calc(100% - var(--mark-width) - var(--inner-radius)) 100% no-repeat,
+      linear-gradient(#000 0 0) right center / calc(100% - var(--mark-width)) calc(100% - var(--inner-radius) - var(--inner-radius)) no-repeat,
+      radial-gradient(circle at right bottom,var(--corner-stops)) var(--mark-width) top / var(--corner-size) no-repeat,
+      radial-gradient(circle at right top,var(--corner-stops)) var(--mark-width) bottom / var(--corner-size) no-repeat;
+  }
+}
 #mark-outside .mark-track{background:var(--paper);border-inline-end:1px solid var(--line);}
 .mark-gutter-cover{top:0;z-index:21;}
 #mark-outside.mark-disabled .mark-action{visibility:hidden;}
@@ -5286,7 +5303,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10D";
+const APP_VERSION = "2026.12.10E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
