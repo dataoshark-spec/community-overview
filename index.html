@@ -3133,7 +3133,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.ix-options,.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('#imageExportPreview .ix-tools,.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -3541,18 +3541,20 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview .ix-head strong{grid-column:2;text-align:center;font-size:19px;}#imageExportPreview .ix-close{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border-radius:10px;background:#eff4f4;color:#29464d;font:400 30px/1 Arial,sans-serif}
 #imageExportPreview .ix-close:hover{background:#e1eaeb}
 #imageExportPreview .ix-close:focus-visible{outline:2px solid #46777b;outline-offset:2px}
-#imageExportPreview .ix-options{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px 12px;margin-inline-start:auto;max-width:100%}#imageExportPreview .ix-tools select:focus{outline:none}
+#imageExportPreview .ix-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+#imageExportPreview .ix-tools label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;position:relative;}
+#imageExportPreview .ix-tools :is(.ix-title,select){width:100%;min-width:0;box-sizing:border-box;}
+#imageExportPreview .ix-tools select:focus{outline:none}
 #imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline:2px solid #46777b;outline-offset:2px}
 @media(forced-colors:active){#imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
-#imageExportPreview .ix-options label{position:relative;}
-#imageExportPreview .ix-options select{appearance:none;}
-#imageExportPreview .ix-options label::after{
+#imageExportPreview .ix-tools select{appearance:none;}
+#imageExportPreview .ix-tools label:not(.ix-title-label)::after{
   content:"";position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
   width:10px;height:6px;background:currentColor;pointer-events:none;
   clip-path:polygon(0 15%,10% 0,50% 72%,90% 0,100% 15%,50% 100%);
 }
 @media(forced-colors:active){
-  #imageExportPreview .ix-options label::after{background:ButtonText;forced-color-adjust:none;}
+  #imageExportPreview .ix-tools label:not(.ix-title-label)::after{background:ButtonText;forced-color-adjust:none;}
 }
 #imageExportPreview .ix-tools select{font:inherit;color:#203940;background:#fff;border:1px solid #bdcfd2;border-radius:7px;padding:6px 24px 6px 6px;min-height:34px;width:auto}
 @media(max-width:540px){#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{padding:8px 12px;gap:8px}#imageExportPreview .ix-head{padding:6px 12px}#imageExportPreview .ix-stage{min-height:0}}.ix-tools{border-top:1px solid #d8e2e3}.ix-title{font:inherit;color:#203940;padding:6px 9px;border:1px solid #bdcfd2;border-radius:7px;width:min(300px,47vw)}.ix-stage{overflow:auto;min-height:60px;background:#e8eeee;padding:12px;max-height:65dvh}.ix-stage .ix-sheet{display:block;width:min(100%,var(--ix-width));height:auto;margin:0 auto;background:white;box-shadow:0 1px 6px #173b3f1a}/* Keep wide lists readable at layout width and enlarge lists that already fit. */
@@ -3565,26 +3567,24 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 .ix-summary>*{flex:none;}
 .ix-summary strong{font-size:15px;font-weight:700;color:#23363e;}
 .ix-summary .ix-dimensions{font-size:12px;color:#596b73;}
+@media(max-width:370px){
+  #imageExportPreview .ix-tools{font-size:13px;column-gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);}
+}
 @media(max-width:620px){
   #imageExportPreview .ix-summary{flex-basis:100%;gap:9px;}
   #imageExportPreview .ix-foot{justify-content:flex-end;}
 }
-#imageExportPreview .ix-download:disabled{opacity:.5;cursor:default}.ix-tools label{display:flex;align-items:center;gap:6px}#imageExportPreview .ix-group input{width:auto} #imageExportPreview{color-scheme:light} #imageExportPreview .ix-title{background:#fff}
+#imageExportPreview .ix-download:disabled{opacity:.5;cursor:default}.ix-tools label{display:flex;align-items:center;gap:6px} #imageExportPreview{color-scheme:light} #imageExportPreview .ix-title{background:#fff}
 
 @media(max-width:620px){
   #imageExportPreview .ix-tools,#imageExportPreview .ix-foot{
     display:grid;align-items:center;gap:8px 12px;padding:12px 14px;
   }
-  #imageExportPreview .ix-tools{grid-template-columns:minmax(0,1fr) auto;}
   #imageExportPreview .ix-tools label{white-space:nowrap;min-width:0;}
-  #imageExportPreview .ix-title{width:0;min-width:0;flex:1;height:44px;box-sizing:border-box;}
-  #imageExportPreview .ix-group{min-height:44px;gap:5px;}
-  #imageExportPreview .ix-group input{margin:0;width:17px;height:17px;}
-  #imageExportPreview .ix-options,#imageExportPreview .ix-foot{
+  #imageExportPreview .ix-title{height:44px;}
+  #imageExportPreview .ix-foot{
     grid-template-columns:repeat(2,minmax(0,1fr));
   }
-  #imageExportPreview .ix-options{grid-column:1/-1;display:grid;gap:12px;margin:0;}
-  #imageExportPreview .ix-options label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;}
   #imageExportPreview .ix-tools select{width:100%;min-width:0;height:44px;box-sizing:border-box;}
   #imageExportPreview .ix-foot button{align-self:stretch;width:100%;min-width:0;min-height:44px;box-sizing:border-box;}
   #imageExportPreview .ix-summary{
@@ -3592,7 +3592,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
   }
   [data-theme="dark"] #imageExportPreview{color-scheme:dark;color:var(--ink);background:var(--card);border-color:var(--border-2);}
   [data-theme="dark"] #imageExportPreview .ix-tools{border-color:var(--line);}
-  [data-theme="dark"] #imageExportPreview :is(.ix-title,.ix-options select,.ix-close){background:var(--surface-2);color:var(--ink);border-color:var(--border-2);}
+  [data-theme="dark"] #imageExportPreview :is(.ix-title,.ix-tools select,.ix-close){background:var(--surface-2);color:var(--ink);border-color:var(--border-2);}
   [data-theme="dark"] #imageExportPreview .ix-stage{background:var(--paper);}
   [data-theme="dark"] #imageExportPreview .ix-summary,[data-theme="dark"] #imageExportPreview .ix-summary span{color:var(--ink-soft);}
   [data-theme="dark"] #imageExportPreview .ix-summary strong{color:var(--ink);}
@@ -5250,7 +5250,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09P";
+const APP_VERSION = "2026.12.09Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16012,7 +16012,7 @@ function paintPropertyState(state){
   // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
   tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
   CommunityData.subscribe(()=>{refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
-  window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
+  window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
     if(document.getElementById('communityDefaultsBg')?.classList.contains('open'))return false;
@@ -19528,9 +19528,9 @@ menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=document.createElement('button');
 exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy-image]').after(exportBtn);
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label class="ix-group"><input type="checkbox"> 依社區分組</label><div class="ix-options"><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分組</option><option value="community">依社區分組</option><option value="district">依重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
-const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupBox=dialog.querySelector('[type=checkbox]'),stage=dialog.querySelector('.ix-stage');
+const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupSelect=dialog.querySelector('.ix-group'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
 const ink=dialog.querySelector('.ix-ink'),density=dialog.querySelector('.ix-density');
 const exportPrefsKey='community_table_v3_export_image_style_v1';
@@ -19545,7 +19545,7 @@ function changeExportStyle(){
  renderPreview();
 }
 ink.onchange=density.onchange=changeExportStyle;
-for(const control of [ink,density])control.addEventListener('blur',()=>control.removeAttribute('data-pointer-focus'));
+for(const control of [ink,density,groupSelect])control.addEventListener('blur',()=>control.removeAttribute('data-pointer-focus'));
 let shot;
 function snapshot(){
  paint();
@@ -19573,7 +19573,7 @@ function snapshot(){
      return content.innerText.trim();
    });
    const districtKey=String(record?.planUnit||'').trim();
-   return {community,districtKey,tint:CommunityLinks.districtTint(districtKey),cells,styles,rowBackground:tr.hasAttribute('data-row-ink')?getComputedStyle(tr).getPropertyValue('--status-row-bg').trim():''};
+   return {community,districtKey,cells,styles,rowBackground:tr.hasAttribute('data-row-ink')?getComputedStyle(tr).getPropertyValue('--status-row-bg').trim():''};
  });
  return {fs:chosen.map(c=>c.field),headers:chosen.map(c=>c.label),headerStyles:chosen.map(c=>c.style),counts:chosen.map(c=>c.count),rows:projected};
 }
@@ -19628,24 +19628,33 @@ function drawImageSheet(shot,cv,options,sheet=null){
    }
    return Math.max(compact?48:66,Math.ceil(widest)+(compact?16:28));
  });
- const groupLabel=row=>row.community||'未指定社區';
+ const group=options.group!=='none',byDistrict=options.group==='district';
+ const buckets=new Map();
+ for(const row of ds){
+   const key=group?(byDistrict?row.districtKey:row.community):'';
+   if(!buckets.has(key))buckets.set(key,[]);
+   buckets.get(key).push(row);
+ }
+ const groupLabel=key=>key||(byDistrict?'未填重劃區':'未指定社區');
  font(700,headSize+2);
- const minGroupWidth=options.group?ds.reduce((w,row)=>Math.max(w,Math.ceil(ctx.measureText(groupLabel(row)).width)+80),0):0;
+ let minGroupWidth=0;
+ if(group)for(const key of buckets.keys())minGroupWidth=Math.max(minGroupWidth,Math.ceil(ctx.measureText(groupLabel(key)).width)+80);
  const total=widths.reduce((a,b)=>a+b,0),width=Math.max(450,(Math.max(total,minGroupWidth))+2*margin);
  widths.forEach((v,i)=>widths[i]=v*(width-2*margin)/total);
  function wrap(s,limit){const out=[''];for(const ch of String(s)){if(ch==='\n'){out.push('');continue}let i=out.length-1;if(out[i]&&ctx.measureText(out[i]+ch).width>limit)out.push(ch);else out[i]+=ch;}return out;}
  font(700,27);const titleLines=wrap(options.title.trim()||'物件清單',width-2*margin);
- const top=(compact?32:48)+titleLines.length*35,head=compact?30:40,group=options.group;
- let h=top+head;const layouts=[];let previous=null,previousDistrict=null;
- for(const row of ds){
- const label=group?groupLabel(row):'';
- if(label&&(label!==previous||row.districtKey!==previousDistrict)){
-   layouts.push({group:label,palette:CommunityFields.printBandPalette(row.tint,black),y:h,h:groupHeight});
-   h+=groupHeight;
- }
- previous=label;previousDistrict=row.districtKey;
- const lines=row.cells.map(s=>[singleLine(s)]);
- layouts.push({lines,styles:row.styles,rowBackground:row.rowBackground,y:h,h:rowHeight});h+=rowHeight;
+ const top=(compact?32:48)+titleLines.length*35,head=compact?30:40;
+ let h=top+head;const layouts=[];
+ for(const [key,rows] of buckets){
+   if(group){
+     const tint=CommunityFields.option(byDistrict?'planUnit':'name',key);
+     layouts.push({group:groupLabel(key),palette:CommunityFields.printBandPalette(tint,black),y:h,h:groupHeight});
+     h+=groupHeight;
+   }
+   for(const row of rows){
+     const lines=row.cells.map(s=>[singleLine(s)]);
+     layouts.push({lines,styles:row.styles,rowBackground:row.rowBackground,y:h,h:rowHeight});h+=rowHeight;
+   }
  }
  const height=h+margin;const scale=Math.min(3,Math.floor(14000/Math.max(width,height)),Math.floor(Math.sqrt(54000000/(width*height))));
  if(scale<1){throw Error('圖片太大，請縮小選取範圍')}
@@ -19689,7 +19698,7 @@ function drawImageSheet(shot,cv,options,sheet=null){
  if(sheet)sheet.replaceChildren(vector);
 }
 function draw(){
- drawImageSheet(shot,cv,{title:field.value,group:groupBox.checked,ink:ink.value,density:density.value},sheet);
+ drawImageSheet(shot,cv,{title:field.value,group:groupSelect.value,ink:ink.value,density:density.value},sheet);
  const ds=shot.rows,fs=shot.fs;
  const summary=dialog.querySelector('.ix-summary');
  const count=document.createElement('strong');
@@ -19704,12 +19713,12 @@ function draw(){
 function imageDefaults(shot){
  const names=new Set(shot.rows.map(r=>r.community));const named=shot.counts[shot.fs.indexOf('name')]===shot.rows.length&&!names.has('');
  const title=named&&names.size===1?[...names][0]+'｜物件清單':'物件清單';
- return {...readExportStyle(),title,group:named&&names.size>1};
+ return {...readExportStyle(),title,group:'none'};
 }
 function openExport(){
  shot=snapshot();if(!shot.fs.length)return;hideMenu(false);
  const options=imageDefaults(shot);
- field.value=options.title;groupBox.checked=options.group;ink.value=options.ink;density.value=options.density;
+ field.value=options.title;groupSelect.value=options.group;ink.value=options.ink;density.value=options.density;
  stage.classList.remove('ix-large');dialog.querySelector('.ix-zoom').textContent='放大檢視';if(!renderPreview())return;dialog.showModal();dialog.querySelector('.ix-close').focus();
 }
 function renderPreview(){
@@ -19751,7 +19760,7 @@ copyImage.onclick=async()=>{
    canvas.width=canvas.height=1;copyImage.disabled=false;
  }
 };
-exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupBox.onchange=renderPreview;
+exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupSelect.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
 dialog.querySelector('.ix-download').onclick=async()=>{
  if(!field.value.trim()){field.value='物件清單';draw();}
