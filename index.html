@@ -3308,7 +3308,17 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #bulkMenu button:disabled{opacity:.45;cursor:default}
 #bulkMenu form{width:min(235px,75vw);padding:5px}
 #bulkMenu input{box-sizing:border-box;width:100%;margin:6px 0;border:1px solid var(--line);border-radius:7px;background:var(--card);padding:7px}
-#bulkMenu .bulk-choices{max-height:135px;overflow:auto}
+#bulkFillPicker{box-sizing:border-box;width:min(390px,calc(100% - 24px));max-height:min(80dvh,650px);padding:0;border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--ink);font:inherit;overflow:auto;}
+#bulkFillPicker::backdrop{background:rgba(22,35,44,.44);}
+#bulkFillPicker form{display:flex;flex-direction:column;max-height:inherit;padding:12px;box-sizing:border-box;}
+#bulkFillPicker .fo-head{padding:0 0 8px;border-bottom:1px solid var(--line);}
+#bulkFillPicker .bulk-values{overflow:auto;min-height:48px;overscroll-behavior:contain;}
+#bulkFillPicker .bulk-value{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 6px;cursor:pointer;overflow-wrap:anywhere;}
+#bulkFillPicker .bulk-value input{flex:none;margin:0;accent-color:var(--accent-deep);}
+#bulkFillPicker .fo-dot{flex:none;margin-inline-start:auto;}
+#bulkFillPicker .fo-add{margin-bottom:0;}
+#bulkFillPicker .fo-actions{margin:0;}
+#bulkFillPicker .fo-primary:disabled{opacity:.5;cursor:default;}
 #bulkMenu footer{display:flex;gap:6px;padding-top:5px}
 #bulkMenu footer button{text-align:center;background:var(--surface-2)}
 #bulkMenu [role=alert]{color:var(--danger);font-size:.8rem}
@@ -5254,7 +5264,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09S";
+const APP_VERSION = "2026.12.09T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16031,7 +16041,7 @@ function paintPropertyState(state){
     }
     if(active.quickPendingChoice){const pending=active.quickPendingChoice;return choose(pending.name,pending.nextCatalogs);}
     close();return true;
-  },getOptions(field){refreshCatalogs();return fields.includes(field)?options(field):[];}};
+  },getLabel(field){return labels[field];},getOptions(field){refreshCatalogs();return fields.includes(field)?options(field):[];}};
   paint();
 })();
 
@@ -19341,7 +19351,7 @@ exitButton.textContent='多選關閉';exitButton.title='點擊退出多選';
 document.getElementById('communityRowDrag').after(exitButton);
 exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
-menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
+menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
 document.body.append(menu);
 const actions=menu.firstElementChild,form=menu.querySelector('form'),input=form.querySelector('input'),error=form.querySelector('[role=alert]');
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
@@ -19782,16 +19792,66 @@ dialog.querySelector('.ix-download').onclick=async()=>{
 };
 
 
+const bulkPicker=document.createElement('dialog');
+bulkPicker.id='bulkFillPicker';
+bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
+bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
+ <p class="fo-note" data-scope></p><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
+ <div class="fo-add"><input class="fo-input" autocomplete="off"><p class="fo-error" role="alert"></p>
+ <div class="fo-actions"><button type="button" class="fo-secondary" data-dismiss>取消</button><button type="submit" class="fo-primary">套用</button></div></div></form>`;
+document.body.append(bulkPicker);
+const choices=bulkPicker.querySelector('.bulk-values'),custom=bulkPicker.querySelector('.fo-input');
+const applyChoice=bulkPicker.querySelector('[type=submit]'),choiceError=bulkPicker.querySelector('[role=alert]');
+function openBulkChoices(f,label){
+ const title=label+'（批次填入）';
+ bulkPicker.querySelector('#bulkFillTitle').textContent=title;
+ const shared=['planUnit','area'].includes(f);
+ const hint=shared?'，同社區的物件會同步更新':f==='name'?'，保留每筆原有戶別':'';
+ bulkPicker.querySelector('[data-scope]').textContent='已選 '+fillKeys.length+' 格'+hint;
+ const isLink=f==='links';
+ const values=isLink?[{name:'無連結'}]:CommunityFields.getOptions(f);
+ const byId=new Map(fillBase.map(it=>[it.id,it]));
+ const current=new Set(fillKeys.map(k=>{
+   const item=byId.get(JSON.parse(k)[0]);
+   return f==='name'?namedCommunity(item):plain(item,f);
+ }));
+ choices.replaceChildren();
+ for(const opt of [{name:''},...values]){
+   const line=document.createElement('label');line.className='bulk-value';
+   const radio=document.createElement('input');radio.type='radio';radio.name='bulk-choice';
+   radio.value=opt.name;radio.checked=current.size===1&&current.has(opt.name);
+   line.append(radio,document.createTextNode(opt.name||'留白'));
+   if(opt.hex&&opt.alpha){const dot=document.createElement('span');dot.className='fo-dot';dot.setAttribute('aria-hidden','true');dot.style.setProperty('--dot',opt.hex);line.append(dot);}
+   choices.append(line);
+ }
+ custom.value='';custom.inputMode=f==='parkingCount'?'numeric':'text';
+ custom.placeholder=isLink?'輸入網址／檔案路徑':'自訂…';custom.setAttribute('aria-label',isLink?custom.placeholder:'自訂'+label);
+ custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
+ choiceError.textContent='';applyChoice.disabled=!choices.querySelector(':checked');
+ bulkPicker.showModal();
+}
+choices.onchange=()=>{custom.value='';choiceError.textContent='';applyChoice.disabled=false;};
+custom.oninput=()=>{
+ const selected=choices.querySelector(':checked');if(selected)selected.checked=false;
+ choiceError.textContent='';applyChoice.disabled=!custom.value.trim();
+};
+bulkPicker.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>bulkPicker.close());
+bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open&&menu.hidden)hideMenu(true);});
+bulkPicker.querySelector('form').onsubmit=e=>{
+ e.preventDefault();if(applyChoice.disabled)return;
+ try{applyFill(choices.querySelector(':checked')?.value??custom.value);bulkPicker.close();}
+ catch(err){choiceError.textContent=err.message;}
+};
 menu.querySelector('[data-cancel]').onclick=()=>hideMenu(true);
 menu.querySelector('[data-fill]').onclick=()=>{
  if(!on()||fieldsSelected().size!==1)return;
- const f=[...fieldsSelected()][0];fillBase=structuredClone(items);fillEpoch=window._resetAt||0;fillFeatures=CommunityData.snapshot();fillKeys=[...selection];
+ const f=[...fieldsSelected()][0];
+ const label=CommunityFields.getLabel(f)||(f==='links'?'網址':'');
+ if(label)hideMenu();
+ fillBase=structuredClone(items);fillEpoch=window._resetAt||0;fillFeatures=CommunityData.snapshot();fillKeys=[...selection];
+ if(label){openBulkChoices(f,label);return;}
  actions.hidden=true;form.hidden=false;input.value='';error.textContent='';
- form.querySelector('[data-label]').textContent=f==='name'?'批次填入社區名稱':'批次填入'+T_COLS[T_FIELDS.indexOf(f)];
- const list=form.querySelector('.bulk-choices');list.replaceChildren();
- if(f==='name')for(const name of new Set(items.map(namedCommunity).filter(Boolean))){
-  const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{input.value=name;form.requestSubmit();};list.append(b);
- }
+ form.querySelector('[data-label]').textContent=T_COLS[T_FIELDS.indexOf(f)]+'（批次填入）';
  fitMenu();input.focus({preventScroll:true});
 };
 window.addEventListener('resize',()=>{if(!menu.hidden)fitMenu();});
@@ -19921,7 +19981,11 @@ window.addEventListener('keydown',e=>{
   if(!CommunityData.transaction(features=>{if(shared)features.locations=locations},changed,{baseFeatures,baseItems:base,resetAt:epoch,batchGroup:crypto.randomUUID()}))throw Error(CommunityData.lastError||'未能儲存，請檢查後再試');
   report(clearing?'已清空所選內容，可一次還原':'已更新 '+changed.length+' 筆物件，可一次還原');redraw();
  }
- menu.querySelector('form').onsubmit=e=>{e.preventDefault();if(!on()||form.hidden||!fillBase)return;try{if(fillKeys.length!==selection.size||fillKeys.some(k=>!selection.has(k)))throw Error('選取範圍已變更，請重新選取');write(fillKeys.map(k=>[k,input.value]),'fill',fillBase,fillEpoch,fillFeatures);hideMenu(true)}catch(err){error.textContent=err.message}};
+ function applyFill(value){
+  if(!on()||!fillBase||fillKeys.length!==selection.size||fillKeys.some(k=>!selection.has(k)))throw Error('選取範圍已變更，請重新選取');
+  write(fillKeys.map(k=>[k,value]),'fill',fillBase,fillEpoch,fillFeatures);
+ }
+ form.onsubmit=e=>{e.preventDefault();if(form.hidden)return;try{applyFill(input.value);hideMenu(true)}catch(err){error.textContent=err.message}};
  function clearSelectedCells(){
   if(!on()||!selection.size)return;
   const count=selection.size;
