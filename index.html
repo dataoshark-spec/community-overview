@@ -5251,7 +5251,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09L";
+const APP_VERSION = "2026.12.09M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19616,7 +19616,7 @@ function drawImageSheet(shot,cv,options,sheet=null){
  }
  const headers=shot.headers,black=options.ink==='black',compact=options.density==='compact';
  const headSize=compact?14:16,bodySize=compact?16:17;
- const inset=compact?7:11,rowHeight=compact?26:35,margin=compact?18:28;
+ const inset=compact?7:11,rowHeight=compact?26:35,groupHeight=compact?20:26,margin=compact?18:28;
  const long=new Set(['addr','store','note','name','tel']);
  const singleLine=value=>String(value).replace(/[\r\n\u2028\u2029]+/g,' ');
  const widths=fs.map((f,j)=>{
@@ -19641,8 +19641,8 @@ function drawImageSheet(shot,cv,options,sheet=null){
  for(const row of ds){
  const label=group?groupLabel(row):'';
  if(label&&(label!==previous||row.districtKey!==previousDistrict)){
-   layouts.push({group:label,palette:CommunityFields.printBandPalette(row.tint,black),y:h,h:rowHeight+5});
-   h+=rowHeight+5;
+   layouts.push({group:label,palette:CommunityFields.printBandPalette(row.tint,black),y:h,h:groupHeight});
+   h+=groupHeight;
  }
  previous=label;previousDistrict=row.districtKey;
  const lines=row.cells.map(s=>[singleLine(s)]);
@@ -19656,8 +19656,9 @@ function drawImageSheet(shot,cv,options,sheet=null){
    sheet.setAttribute('font-family',family);
    sheet.style.setProperty('--ix-width',width+'px');
  }
- ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#a8b8c2';rect(0,0,width,2);
- ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);
+ ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);
+ ctx.fillStyle=group?'#000':'#a8b8c2';rect(0,0,width,group?top:2);
+ ctx.textBaseline='alphabetic';ctx.fillStyle=group?'#fff':black?'#000':'#17363a';font(700,27);
  ctx.textAlign='center';titleLines.forEach((s,i)=>text(s,width/2,(compact?32:42)+i*35));
  const gridColor='#e1e6e8',tableWidth=width-2*margin;
  function horizontal(y){
