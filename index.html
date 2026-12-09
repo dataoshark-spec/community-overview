@@ -2711,6 +2711,16 @@ button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
     border-width:2px;
   }
 }
+/* Desktop keeps a single native gutter from the header to the last row. */
+@media(min-width:820px){
+  #tableWrap > .tbody-wrap{scrollbar-gutter:auto;}
+  @supports selector(::-webkit-scrollbar-thumb){
+    #tableWrap > .tbody-wrap{scrollbar-width:auto;scrollbar-color:auto;}
+    #tableWrap > .tbody-wrap::-webkit-scrollbar{width:10px;height:10px;}
+    #tableWrap > .tbody-wrap::-webkit-scrollbar-track:horizontal{margin:0 6px 0 calc(var(--mark-width) + 6px);}
+    #tableWrap > .tbody-wrap::-webkit-scrollbar-thumb{border-width:2px;}
+  }
+}
 </style>
 <style id="community-history-style">
 .history-tools{display:flex;align-items:center;margin:0 auto 0 0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card);flex-shrink:0}
@@ -5302,7 +5312,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10F";
+const APP_VERSION = "2026.12.10G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17666,6 +17676,7 @@ function paintPropertyState(state){
     const nextBody=wrap.querySelector('.tbody-wrap');
     bind(nextBody,nextBody?.querySelector('.ptable')||null);
     if(!body||!table)return;
+    if(matchMedia('(min-width:820px)').matches){clear(body);return;}
     paintedTop=body.scrollTop;
     const width=Math.max(0,body.offsetWidth-body.clientWidth);
     const scrolling=body.scrollHeight>body.clientHeight;
@@ -17710,7 +17721,7 @@ function paintPropertyState(state){
   }
   // Paint stays on the scroller, underneath its transparent native scrollbar track.
   // Recompute viewport-relative bands; content, hit areas and scroll dimensions never move.
-  wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==paintedTop)schedule();},{capture:true,passive:true});
+  wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==paintedTop&&!matchMedia('(min-width:820px)').matches)schedule();},{capture:true,passive:true});
   new MutationObserver(schedule).observe(wrap,{childList:true,subtree:true,attributes:true,attributeFilter:['data-row-height']});
   new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   window.addEventListener('resize',schedule,{passive:true});
@@ -17739,7 +17750,7 @@ function paintPropertyState(state){
   }
   function configureScrollbar(){
     if(!nativeTrackSupported||!body)return;
-    if(!groups.some(entry=>entry.row.dataset.community)){clearScrollbar(body);return;}
+    if(matchMedia('(min-width:820px)').matches||!groups.some(entry=>entry.row.dataset.community)){clearScrollbar(body);return;}
     if(!body.classList.contains('cl-community-scrollbar')){
       // Capture the existing thin gutter before enabling native track styling.
       const width=Math.max(0,body.offsetWidth-body.clientWidth);
