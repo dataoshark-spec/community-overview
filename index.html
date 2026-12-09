@@ -2037,8 +2037,8 @@ button.cl-district-bar{cursor:pointer;}
 .cl-link-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));height:30px;width:100%;}
 .cl-link-slot{display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;height:30px;min-width:0;width:100%;padding:0 8px;border:0;border-right:1px solid var(--border-2);background:transparent;color:var(--ink-soft);font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;}
 .cl-link-slot:last-child{border-right:0;}.cl-link-slot:hover{background:var(--accent-tint);}.cl-link-slot:focus-visible{box-shadow:var(--focus-ring-inset);}
-.cl-slot-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.cl-slot-mark{flex:none;font-size:13px;opacity:.65;}.cl-link-slot.has-link{color:var(--accent-deep);font-weight:700;}.cl-link-slot.has-link .cl-slot-name{text-decoration:underline;text-underline-offset:3px;}
-.cl-link-slot.is-blank{gap:0;color:var(--ink-soft);font-weight:400;}.cl-link-slot.is-blank .cl-slot-name{opacity:.65;text-decoration:none;}.cl-link-slot.is-blank .cl-slot-mark{display:none;}
+.cl-slot-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.cl-link-slot.has-link{color:var(--accent-deep);font-weight:700;}.cl-link-slot.has-link .cl-slot-name{text-decoration:underline;text-underline-offset:3px;}
+.cl-link-slot.is-blank{gap:0;color:var(--ink-soft);font-weight:400;}.cl-link-slot.is-blank .cl-slot-name{opacity:.65;text-decoration:none;}
 .ptable .cl-unnamed{text-align:center;color:var(--ink-soft);font-size:12px;line-height:30px;}
 .table-wrap.tsel-on .cl-link-slot{pointer-events:none;opacity:.65;}
 .cl-backdrop{position:fixed;inset:0;z-index:13000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.35);box-sizing:border-box;}
@@ -2098,11 +2098,8 @@ button.cl-district-bar{cursor:pointer;}
   font-size:var(--cl-slot-size,13px);font-weight:var(--cl-slot-weight,700);background:var(--cl-slot-bg,transparent);color:var(--cl-slot-ink,var(--ink-soft));
 }
 .cl-community-row .cl-link-slot.has-link:not(.is-blank),.cl-appearance-preview .cl-link-slot.has-link:not(.is-blank){color:var(--cl-slot-ink,var(--accent-deep));}
-.cl-community-row .cl-link-slot .cl-slot-mark,.cl-appearance-preview .cl-link-slot .cl-slot-mark{font-size:inherit;}
 .cl-community-row .cl-link-slot[data-cl-ink] .cl-slot-name,.cl-appearance-preview .cl-link-slot[data-cl-ink] .cl-slot-name{opacity:1;}
 /* Unset link hints stay quiet; filled destinations retain their existing emphasis. */
-.cl-community-row .cl-link-slot:not(.has-link) .cl-slot-mark,
-.cl-appearance-preview .cl-link-slot:not(.has-link) .cl-slot-mark{opacity:.35;}
 .cl-community-row .cl-link-slot.is-blank:not(.has-link) .cl-slot-name,
 .cl-appearance-preview .cl-link-slot.is-blank:not(.has-link) .cl-slot-name{opacity:.35;}
 
@@ -2186,8 +2183,6 @@ button.cl-district-bar{cursor:pointer;}
   padding-inline-end:clamp(0px,100% - var(--table-viewport-width,100%),var(--cl-delete-width));
   background:var(--cl-slot-bg);
 }
-.cl-community-row .cl-slot-mark{position:absolute;inset-inline-end:5px;pointer-events:none;}
-.cl-community-row button.cl-link-slot:has(.cl-slot-mark){padding-inline:min(20px,20%);}
 .cl-community-row .cl-link-edit{position:absolute;inset-block-start:0;inset-inline-end:0;width:min(38px,30%);}
 @media(hover:hover) and (pointer:fine){
   .cl-community-row .cl-link-filled:has(.cl-link-edit) :is(.cl-link-open,.cl-community-name-text){
@@ -5350,7 +5345,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10L";
+const APP_VERSION = "2026.12.10M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16417,10 +16412,6 @@ function paintPropertyState(state){
         }
       }else{
         link.appendChild(text);
-        if(!url&&name&&(editable||preview)){
-          const mark=document.createElement('span');mark.className='cl-slot-mark';mark.setAttribute('aria-hidden','true');mark.textContent='＋';
-          link.appendChild(mark);
-        }
       }
       bar.appendChild(link);
     });
