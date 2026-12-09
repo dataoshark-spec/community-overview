@@ -5251,7 +5251,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09J";
+const APP_VERSION = "2026.12.09K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15400,6 +15400,15 @@ function paintPropertyState(state){
     const result={bg:spec.alpha?`rgb(${mixed.join(',')})`:'transparent',ink:spec.text==='black'?blackInk:spec.text==='white'?'#ffffff':autoInk};
     return forRow?Object.assign(result,trashColors(spec,mixed,theme)):result;
   }
+  function printBandPalette(tint,black){
+    const white=[255,255,255],dark=[22,34,42],paper=[237,240,242];
+    let fill=tint?.hex&&tint.alpha>0?mix(white,rgb(tint.hex),tint.alpha/100):paper;
+    if(black&&contrastRatio(0,luminance(fill))<4.5)fill=mix(fill,white,.5);
+    const light=luminance(fill);
+    const ink=black?[0,0,0]:contrastRatio(luminance(dark),light)>=4.5?dark:contrastRatio(1,light)>=4.5?white:[0,0,0];
+    const css=channels=>'rgb('+channels.join(',')+')';
+    return {fill:css(fill),ink:css(ink),line:css(mix(fill,ink,.70)),border:css(mix(fill,ink,.38))};
+  }
   function paintFilterButton(button,entry){
     const color=entry?.alpha>0?appearance(entry):null;
     const ink=entry?.tabInk==='white'?'#ffffff':entry?.tabInk==='black'?'#000000':color?.ink;
@@ -16004,7 +16013,7 @@ function paintPropertyState(state){
   // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
   tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
   CommunityData.subscribe(()=>{refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
-  window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},appearance,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
+  window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
     if(document.getElementById('communityDefaultsBg')?.classList.contains('open'))return false;
@@ -16175,8 +16184,11 @@ function paintPropertyState(state){
     districtShared=settings.shared;districtLooks=new Map(settings.backgrounds.map(entry=>[entry.name,entry]));
     districtTints=new Map((CommunityData.read('catalogs',{}).planUnit||[]).map(entry=>[entry.name,entry]));
   }
+  function districtTint(name,look=districtLooks.get(name)||defaultDistrictColor()){
+    return look.mode==='follow'?districtTints.get(name):{hex:look.background,alpha:100};
+  }
   function paintDistrict(element,name,look){
-    const tint=look.mode==='follow'?districtTints.get(name):{hex:look.background,alpha:100};
+    const tint=districtTint(name,look);
     const resolved=tint?.hex&&tint.alpha>0?CommunityFields.appearance({hex:tint.hex,alpha:tint.alpha}):null;
     const ink={auto:resolved?.ink||'var(--ink)',black:'#000000',white:'#FFFFFF',custom:look.inkColor};
     const source=resolved?.bg||'var(--surface-2)';
@@ -16717,7 +16729,7 @@ function paintPropertyState(state){
     else open('url',cell.dataset.community,Number(cell.dataset.slot),trigger,true);
     return true;
   }
-  window.CommunityLinks={renameFeatures,refresh:drawGroups,openTemporaryBar,get temporary(){return !!editor?.temporary;}};
+  window.CommunityLinks={renameFeatures,districtTint,refresh:drawGroups,openTemporaryBar,get temporary(){return !!editor?.temporary;}};
   drawGroups();
 })();
 
@@ -19563,7 +19575,8 @@ function snapshot(){
      styles[j]=textStyle(content.querySelector('.link-text,.cv,.tneed-ph')||content);
      return content.innerText.trim();
    });
-   return {community,district,cells,styles,rowBackground:tr.hasAttribute('data-row-ink')?getComputedStyle(tr).getPropertyValue('--status-row-bg').trim():''};
+   const districtKey=String(record?.planUnit||'').trim();
+   return {community,district,districtKey,tint:CommunityLinks.districtTint(districtKey),cells,styles,rowBackground:tr.hasAttribute('data-row-ink')?getComputedStyle(tr).getPropertyValue('--status-row-bg').trim():''};
  });
  return {fs:chosen.map(c=>c.field),headers:chosen.map(c=>c.label),headerStyles:chosen.map(c=>c.style),counts:chosen.map(c=>c.count),rows:projected};
 }
@@ -19624,10 +19637,14 @@ function drawImageSheet(shot,cv,options,sheet=null){
  function wrap(s,limit){const out=[''];for(const ch of String(s)){if(ch==='\n'){out.push('');continue}let i=out.length-1;if(out[i]&&ctx.measureText(out[i]+ch).width>limit)out.push(ch);else out[i]+=ch;}return out;}
  font(700,27);const titleLines=wrap(options.title.trim()||'物件清單',width-2*margin);
  const top=(compact?32:48)+titleLines.length*35,head=compact?30:40,group=options.group;
- let h=top+head;const layouts=[];let previous=null;
+ let h=top+head;const layouts=[];let previous=null,previousDistrict=null;
  for(const row of ds){
  const label=group?groupLabel(row):'';
- if(label&&label!==previous){layouts.push({group:label,y:h,h:rowHeight+5});h+=rowHeight+5}previous=label;
+ if(label&&(label!==previous||row.districtKey!==previousDistrict)){
+   layouts.push({group:label,palette:CommunityFields.printBandPalette(row.tint,black),y:h,h:rowHeight+5});
+   h+=rowHeight+5;
+ }
+ previous=label;previousDistrict=row.districtKey;
  const lines=row.cells.map(s=>[singleLine(s)]);
  layouts.push({lines,styles:row.styles,rowBackground:row.rowBackground,y:h,h:rowHeight});h+=rowHeight;
  }
@@ -19650,12 +19667,12 @@ function drawImageSheet(shot,cv,options,sheet=null){
  ctx.fillStyle='#becbd7';rect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerStyles,top,head,true);
  let idx=0;for(const row of layouts){if(row.group){
    const midX=width/2,midY=row.y+row.h/2;
-   ctx.fillStyle='#fff0cd';rect(margin,row.y,width-2*margin,row.h);
-   ctx.fillStyle='#e2c783';rect(margin,row.y+row.h-1,width-2*margin,1);
+   ctx.fillStyle=row.palette.fill;rect(margin,row.y,width-2*margin,row.h);
+   ctx.fillStyle=row.palette.border;rect(margin,row.y+row.h-1,width-2*margin,1);
    font(700,headSize+2);
    const gap=ctx.measureText(row.group).width/2+10;
-   ctx.fillStyle='#bb9344';rect(midX-gap-22,midY,22,1);rect(midX+gap,midY,22,1);
-   ctx.textAlign='center';ctx.fillStyle=black?'#000':'#4e3919';text(row.group,midX,midY);ctx.textAlign='left';
+   ctx.fillStyle=row.palette.line;rect(midX-gap-22,midY,22,1);rect(midX+gap,midY,22,1);
+   ctx.textAlign='center';ctx.fillStyle=row.palette.ink;text(row.group,midX,midY);ctx.textAlign='left';
    idx=0;continue}
  const background=(!black&&row.rowBackground)||(idx%2?'#f7f9f9':'');idx++;
  if(background){ctx.fillStyle=background;rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.styles,row.y,row.h);ctx.fillStyle='#dbe4e5';rect(margin,row.y+row.h-1,width-2*margin,1);}
