@@ -1957,8 +1957,9 @@ async function openCommunityTarget(value){
 .fo-option{flex:1;min-width:0;min-height:38px;padding:8px 9px;display:flex;align-items:center;justify-content:flex-start;gap:6px;}
 .fo-option span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fo-option[aria-pressed="true"],.fo-option:hover{background:var(--surface-2);}
-.field-choice-ring::before{content:"";box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%;}
-.field-choice-ring:is([aria-selected="true"],[aria-pressed="true"])::before{border:4px solid var(--accent-deep);}
+.field-choice-ring::before{content:"";}
+.field-choice-ring::before,#bulkFillPicker .bulk-value input{box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%;}
+.field-choice-ring:is([aria-selected="true"],[aria-pressed="true"])::before,#bulkFillPicker .bulk-value input:checked{border:4px solid var(--accent-deep);}
 #fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
 @media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
@@ -3313,8 +3314,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #bulkFillPicker form{display:flex;flex-direction:column;max-height:inherit;padding:12px;box-sizing:border-box;}
 #bulkFillPicker .fo-head{padding:0 0 8px;border-bottom:1px solid var(--line);}
 #bulkFillPicker .bulk-values{overflow:auto;min-height:48px;overscroll-behavior:contain;}
-#bulkFillPicker .bulk-value{display:grid;grid-template-columns:16px minmax(0,1fr) 14px;align-items:center;column-gap:12px;min-height:42px;padding:0 clamp(12px,16%,44px);cursor:pointer;overflow-wrap:anywhere;}
-#bulkFillPicker .bulk-value input{justify-self:center;margin:0;accent-color:var(--accent-deep);}
+#bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
+#bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
 #bulkFillPicker .bulk-clear{position:relative;min-height:42px;}
 #bulkFillPicker .bulk-clear input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;}
 #bulkFillPicker .bulk-clear:has(:checked){background:var(--surface-3);color:var(--ink);font-weight:700;}
@@ -5266,7 +5267,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09Y";
+const APP_VERSION = "2026.12.09Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
