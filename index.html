@@ -1054,8 +1054,8 @@ async function openCommunityTarget(value){
   .fpanel-body{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:1px;padding:2px 0;}
   #fltBg .fpanel:focus{outline:none;}
   .fopt{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;transition:transform .16s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
-  .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;color:var(--ink);cursor:pointer;}
-  .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;font-variant-numeric:tabular-nums;}
+  .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;line-height:1.5rem;color:var(--ink);cursor:pointer;}
+  .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;line-height:inherit;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .fopt-main span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .fopt-drag{flex:none;width:22px;height:32px;display:none;place-items:center;color:var(--text-faint);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;}
   #fltBody.editing .fopt-drag{display:grid;}
@@ -5286,7 +5286,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10C";
+const APP_VERSION = "2026.12.10D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
