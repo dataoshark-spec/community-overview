@@ -5254,7 +5254,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09R";
+const APP_VERSION = "2026.12.09S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19341,7 +19341,7 @@ exitButton.textContent='多選關閉';exitButton.title='點擊退出多選';
 document.getElementById('communityRowDrag').after(exitButton);
 exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
-menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image>複製圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
+menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div><form hidden><label><span data-label></span><input aria-label="填入內容" autocomplete="off"></label><div class="bulk-choices"></div><div role="alert"></div><footer><button type="button" data-cancel>取消</button><button type="submit">套用</button></footer></form>';
 document.body.append(menu);
 const actions=menu.firstElementChild,form=menu.querySelector('form'),input=form.querySelector('input'),error=form.querySelector('[role=alert]');
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
@@ -19517,7 +19517,9 @@ function showMenu(x,y){
  point={x,y};actions.hidden=false;form.hidden=true;menu.hidden=false;badge.setAttribute('aria-expanded','true');
  const links=selectedLinkTargets();openLinksAction.hidden=!links.length;openLinksAction.disabled=openingSelection;
  openLinksAction.textContent='全部開啟（'+links.length+'）';
- actions.querySelector('[data-fill]').disabled=fieldsSelected().size!==1;fitMenu();
+ const selectedFields=fieldsSelected();
+ actions.querySelector('[data-copy-image="district"]').hidden=selectedFields.has('planUnit');
+ actions.querySelector('[data-fill]').disabled=selectedFields.size!==1;fitMenu();
  actions.querySelector('button').focus({preventScroll:true});
 }
 function atBadge(){const box=badge.getBoundingClientRect();showMenu(box.left,box.bottom+3);}
@@ -19529,8 +19531,7 @@ window.addEventListener('contextmenu',e=>{
 },true);
 menu.querySelector('[data-end]').onclick=()=>{clear();table.focus({preventScroll:true});};
 menu.querySelector('[data-rows]').onclick=selectRows;
-const exportBtn=document.createElement('button');
-exportBtn.type='button';exportBtn.setAttribute('role','menuitem');exportBtn.textContent='匯出圖片';actions.querySelector('[data-copy-image]').after(exportBtn);
+const exportBtn=actions.querySelector('[data-export-image]');
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
 dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分組</option><option value="community">依社區分組</option><option value="district">依重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
@@ -19739,14 +19740,16 @@ function pngBlob(canvas){
    if(blob)resolve(blob);else reject(new Error('圖片未能產生，請縮小選取範圍後重試'));
  },'image/png'));
 }
-const copyImage=actions.querySelector('[data-copy-image]');
-copyImage.onclick=async()=>{
- if(copyImage.disabled)return;
+const copyButtons=actions.querySelectorAll('[data-copy-image]');
+async function copySelectedImage(event){
+ const button=event.currentTarget;
+ if(button.disabled||button.hidden)return;
+ const group=button.dataset.copyImage;
  hideMenu(true);
  if(!navigator.clipboard?.write||!window.ClipboardItem){
    report('此瀏覽器無法複製圖片，請使用「匯出圖片」下載 PNG');return;
  }
- copyImage.disabled=true;
+ copyButtons.forEach(b=>{b.disabled=true;});
  const canvas=document.createElement('canvas');
  let renderingError;
  try{
@@ -19754,7 +19757,7 @@ copyImage.onclick=async()=>{
    const png=Promise.resolve().then(()=>{
      const data=snapshot();
      if(!data.fs.length)throw new Error('請先選取儲存格');
-     drawImageSheet(data,canvas,imageDefaults(data));
+     drawImageSheet(data,canvas,{...imageDefaults(data),group});
      return pngBlob(canvas);
    });
    png.catch(err=>{renderingError=err;});
@@ -19763,9 +19766,10 @@ copyImage.onclick=async()=>{
  }catch(err){
    report(renderingError?.message||'無法複製圖片，請確認剪貼簿權限或使用「匯出圖片」');
  }finally{
-   canvas.width=canvas.height=1;copyImage.disabled=false;
+   canvas.width=canvas.height=1;copyButtons.forEach(b=>{b.disabled=false;});
  }
-};
+}
+copyButtons.forEach(b=>b.addEventListener('click',copySelectedImage));
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupSelect.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
 dialog.querySelector('.ix-download').onclick=async()=>{
