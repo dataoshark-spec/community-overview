@@ -3233,7 +3233,7 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
     #tableWrap:has(thead.thead-wrap){
       --head-fill:var(--accent);
       border-color:var(--line);
-      background:linear-gradient(var(--card),var(--card)) 0 32px / 100% 100% no-repeat border-box,var(--head-fill);
+      background:linear-gradient(var(--card),var(--card)) 0 32px / 100% 100% no-repeat padding-box,var(--head-fill);
     }
     [data-theme="dark"] #tableWrap:has(thead.thead-wrap){--head-fill:#44545e;}
     #tableWrap:has(thead.thead-wrap)::after{content:none;}
@@ -3244,7 +3244,7 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
         hline to calc(100% - var(--r)),arc by var(--r) var(--r) of var(--r) cw,
         vline to calc(100% - var(--r)),arc to calc(100% - var(--r)) 100% of var(--r) cw,
         hline to calc(var(--mark-width) + var(--r)),arc to var(--mark-width) calc(100% - var(--r)) of var(--r) cw,
-        vline to 32px,hline by 2px,vline to calc(var(--head-cut) + 2px),
+        vline to 28px,hline by 2px,vline to calc(var(--head-cut) + 2px),
         arc to calc(var(--mark-width) + var(--head-cut) + 2px) 2px of var(--head-cut) cw,close,
         move to 0 32px,hline to calc(var(--mark-width) - 1px),vline to 100%,hline to 0,close);
     }
@@ -5350,7 +5350,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10J";
+const APP_VERSION = "2026.12.10K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
