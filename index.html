@@ -3212,7 +3212,14 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
     radial-gradient(circle at right bottom,var(--corner-stops)) var(--mark-width) top / var(--corner-size) no-repeat,
     radial-gradient(circle at right top,var(--corner-stops)) var(--mark-width) bottom / var(--corner-size) no-repeat;
 }
-@media(max-width:819px){#tableWrap{--frame-radius:12px;}}
+@media(max-width:819px){
+  #tableWrap{--frame-radius:12px;}
+  /* A single curved frame covers the corners at every pinch zoom level.
+     The native scrolling surface also carries the markers outside the frame. */
+  #tableWrap .tbody-wrap:has(thead.thead-wrap){mask:none;}
+  #tableWrap::after{box-shadow:0 0 0 var(--frame-radius) var(--paper);clip-path:inset(0);}
+  #tableWrap #mark-outside .mark-track,#tableWrap .mark-gutter-cover::before{border-inline-end-color:transparent;}
+}
 #mark-outside .mark-track{background:var(--paper);border-inline-end:1px solid var(--line);}
 .mark-gutter-cover{top:0;z-index:21;}
 #mark-outside.mark-disabled .mark-action{visibility:hidden;}
@@ -5312,7 +5319,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10G";
+const APP_VERSION = "2026.12.10H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
