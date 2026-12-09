@@ -2732,11 +2732,12 @@ button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
 .history-result>div{display:flex;justify-content:center;align-items:baseline;gap:10px}
 .history-field{color:#ffda83;flex:none;font-weight:700}
 .history-value{font-weight:650;color:white}
-tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!important;background-color:#e3f3e9!important}
+#tableWrap .tbody-wrap .ptable tr[data-id].history-highlight>td{background-color:var(--restored-row-bg,#e1ebef)!important}
+#tableWrap .tbody-wrap .ptable tr[data-id].history-highlight>td>.tcell:not(:focus){background-color:transparent!important}
 .card.history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 .needexp .history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 
-[data-theme="dark"] tr.history-highlight>td{background-color:#30444f!important}
+[data-theme="dark"] tr.history-highlight{--restored-row-bg:#30444f}
 .history-tools{margin:0;flex:none}
 .history-feedback{background:#263e49}
 .history-tools button:enabled:hover{background:var(--surface-2)}
@@ -3076,7 +3077,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   function close(){
     if(!owner)return;
     owner.removeAttribute('aria-controls');owner.removeAttribute('aria-activedescendant');owner.removeAttribute('aria-expanded');
-    menu.remove();owner=null;menu=null;search='';
+    window.OptionScrollHints?.forget(menu);menu.remove();owner=null;menu=null;search='';
   }
   function highlight(index){
     const rows=menu.children;
@@ -3115,7 +3116,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     menu.addEventListener('mousedown',e=>e.preventDefault());
     // A modal dialog makes controls outside its top layer inert.
     (s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
-    position();if(owner)highlight(selected);
+    position();if(owner){highlight(selected);window.OptionScrollHints?.watch(menu);}
   }
   function choose(row){
     if(!row||!owner)return;
@@ -3316,15 +3317,18 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #bulkFillPicker .bulk-list-frame{position:relative;display:grid;grid-template-rows:minmax(0,1fr);min-height:42px;}
 #bulkFillPicker .bulk-list-frame[hidden]{display:none;}
 #bulkFillPicker .bulk-values{overflow:auto;overscroll-behavior:contain;}
-#bulkFillPicker,#bulkFillPicker .bulk-values{scrollbar-width:none;}
-#bulkFillPicker::-webkit-scrollbar,#bulkFillPicker .bulk-values::-webkit-scrollbar{display:none;}
-#bulkFillPicker .bulk-scroll-hint{position:absolute;left:50%;transform:translateX(-50%);width:24px;height:14px;display:grid;place-items:center;border-radius:8px;background:var(--surface-2);color:var(--ink-soft);pointer-events:none;}
-#bulkFillPicker .bulk-scroll-hint[hidden]{display:none;}
-#bulkFillPicker .bulk-scroll-hint::after{content:"";width:6px;height:6px;box-sizing:border-box;border:solid currentColor;border-width:0 1.5px 1.5px 0;}
-#bulkFillPicker .bulk-scroll-hint.up{top:0;}
-#bulkFillPicker .bulk-scroll-hint.down{bottom:0;}
-#bulkFillPicker .bulk-scroll-hint.up::after{transform:translateY(1px) rotate(225deg);}
-#bulkFillPicker .bulk-scroll-hint.down::after{transform:translateY(-1px) rotate(45deg);}
+#bulkFillPicker,#bulkFillPicker .bulk-values,.option-scroll-list.option-scroll-list{scrollbar-width:none!important;scrollbar-gutter:auto}
+#bulkFillPicker::-webkit-scrollbar,#bulkFillPicker .bulk-values::-webkit-scrollbar,.option-scroll-list::-webkit-scrollbar{display:none}
+:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-hint{position:absolute;inset-inline:0;height:min(54px,35%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;box-sizing:border-box;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--card) 72%)}
+:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-up{top:0;transform:rotate(180deg)}
+:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-down{bottom:0}
+:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-hint svg{display:block;width:24px;height:24px;color:var(--ink);opacity:.55;animation:catsMoreBob 1.7s ease-in-out infinite}
+:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-hint path{transform-box:view-box;transform-origin:center;transform:scale(.7)}
+@media(prefers-reduced-motion:reduce){:is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-hint svg{animation:none}}
+#bulkFillPicker .bulk-scroll-hint[hidden]{display:none}
+#fieldOptionMenu.show:has(.fo-values){display:flex;flex-direction:column}
+#fieldOptionMenu:has(.fo-values)>:not(.fo-values){flex:none}
+#fieldOptionMenu .fo-values{min-height:44px;overflow-y:auto;overscroll-behavior:contain}
 #bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
 #bulkFillPicker .bulk-clear{position:relative;min-height:42px;}
@@ -5278,7 +5282,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10A";
+const APP_VERSION = "2026.12.10B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9726,7 +9730,8 @@ function closeFormChoice(returnFocus = false){
   const button = activeChoice;
   activeChoice = null;
   button.setAttribute("aria-expanded","false");
-  choiceMenu.remove();
+  window.OptionScrollHints?.forget(choiceMenu.querySelector('.choice-list'));
+  window.OptionScrollHints?.forget(choiceMenu);choiceMenu.remove();
   if(returnFocus) button.focus({preventScroll:true});
 }
 function positionFormChoice(){
@@ -9876,11 +9881,13 @@ function openFormChoice(button){
   const list=document.createElement("div");list.className="choice-list";list.setAttribute("role","group");list.setAttribute("aria-label","選項");list.append(...options);
   const footer=document.createElement("div");footer.className="choice-custom";
   footer.innerHTML='<input data-custom maxlength="80" aria-label="自訂選項" placeholder="自訂…" autocomplete="off"><p class="choice-feedback" role="status"></p><div class="choice-footer-actions"><button type="button" data-close-choice class="btn-ghost">關閉</button><button type="button" data-add-choice class="btn-primary">加入</button></div>';
+  window.OptionScrollHints?.forget(choiceMenu.querySelector('.choice-list'));
   choiceMenu.replaceChildren(list,footer);
   choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
   button.parentElement.append(choiceMenu);
   positionFormChoice();
+  window.OptionScrollHints?.watch(choiceMenu);window.OptionScrollHints?.watch(list);
   const selected = choiceMenu.querySelector(".sel");
   selected.focus({preventScroll:true});
   list.scrollTop=selected.offsetTop-list.offsetTop-list.clientHeight/2;
@@ -13783,6 +13790,8 @@ function openManagerDelete(trigger,name){
     '<footer><button type="button" class="btn-ghost" data-dismiss>取消</button><button type="button" class="btn-danger" data-submit>確認刪除</button></footer>');
   const submit=dialog.querySelector('[data-submit]'),chooser=dialog.querySelector('.manager-replace-trigger');
   const choices=dialog.querySelector('#managerChoices'),error=dialog.querySelector('[role=alert]');
+  window.OptionScrollHints?.watch(choices);
+  dialog.addEventListener('close',()=>window.OptionScrollHints?.forget(choices),{once:true});
   dialog.querySelector('[data-count]').textContent=count?'有 '+count+' 筆物件使用這個選項。':(usage.used?'有社區資料使用這個選項。':'目前沒有物件使用這個選項。');
   dialog.querySelector('.manager-replace').hidden=!used;
   let target=used?null:'';
@@ -15564,9 +15573,9 @@ function paintPropertyState(state){
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
-    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div><span class="fo-full-name-hint">只修改這筆物件，也可按 Enter 儲存。</span></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
-      `<div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
+      `</div><div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
     if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;place();
@@ -18312,6 +18321,35 @@ function paintPropertyState(state){
       button.setAttribute('aria-label',action);
     }
   }
+  let changes=null;
+  const highlightObserver=new MutationObserver(paintHighlights);
+  function paintHighlights(){
+    if(!changes)return;
+    const rows=viewMode==='table'?tableWrap.querySelectorAll('.tbody-wrap tr[data-id]'):$('cards').querySelectorAll('.card[data-id]');
+    for(const row of rows){
+      const change=changes.get(row.dataset.id);
+      if(!change)continue;
+      row.classList.add('history-highlight');
+      const expansion=row.nextElementSibling;
+      const fields=change.fields.filter(k=>/^(note[23]?|t[123])$/.test(k));
+      if(viewMode==='table' && expansion?.matches('.needexp') && fields.length){
+        for(const field of fields){
+          const seg=field.slice(-1).match(/[123]/)?.[0]||'1';
+          const selector=field.startsWith('t')?'.nseg-t':'.nseg-ed';
+          expansion.querySelector(selector+'[data-seg="'+seg+'"]')?.classList.add('history-highlight');
+        }
+      }
+    }
+  }
+  function clearHighlights(){
+    if(!changes)return;
+    changes=null;
+    highlightObserver.disconnect();
+    document.querySelectorAll('.history-highlight').forEach(el=>el.classList.remove('history-highlight'));
+  }
+  function clearOnInteraction(event){if(changes&&!feedback.contains(event.target))clearHighlights();}
+  window.addEventListener('pointerdown',clearOnInteraction,{capture:true,passive:true});
+  window.addEventListener('click',clearOnInteraction,true);
   const heldPointers=new Set();
   let deadline=0;
   function dismissWhenReady(){
@@ -18320,7 +18358,7 @@ function paintPropertyState(state){
     const left=deadline-performance.now();
     if(left>0){timer=setTimeout(dismissWhenReady,Math.ceil(left));return;}
     feedback.classList.remove('show');
-    document.querySelectorAll('.history-highlight').forEach(el=>el.classList.remove('history-highlight'));
+    clearHighlights();
   }
   feedback.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
@@ -18349,20 +18387,10 @@ function paintPropertyState(state){
     }
     feedback.replaceChildren(badge,subjectEl,details);
     feedback.classList.add('show');
-    document.querySelectorAll('.history-highlight').forEach(el=>el.classList.remove('history-highlight'));
-    for(const change of step){
-      const row=document.querySelector((viewMode==='table'?'.tbody-wrap tr':'#cards .card')+'[data-id="'+CSS.escape(change.id)+'"]');
-      if(!row)continue;
-      const expansion=row.nextElementSibling;
-      const fields=change.fields.filter(k=>/^(note[23]?|t[123])$/.test(k));
-      if(viewMode==='table' && expansion?.matches('.needexp') && fields.length){
-        for(const field of fields){
-          const seg=field.slice(-1).match(/[123]/)?.[0]||'1';
-          const selector=field.startsWith('t')?'.nseg-t':'.nseg-ed';
-          expansion.querySelector(selector+'[data-seg="'+seg+'"]')?.classList.add('history-highlight');
-        }
-      } else row.classList.add('history-highlight');
-    }
+    clearHighlights();
+    changes=new Map(step.map(change=>[change.id,change]));
+    paintHighlights();
+    highlightObserver.observe(viewMode==='table'?tableWrap:$('cards'),{childList:true,subtree:true});
     deadline=performance.now()+2800;
     dismissWhenReady();
   }
@@ -19855,9 +19883,10 @@ bulkPicker.id='bulkFillPicker';
 bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
 bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
  <p class="fo-note" data-scope></p><div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
- <span class="bulk-scroll-hint up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down" aria-hidden="true" hidden></span></div>
+ <span class="bulk-scroll-hint up bulk-scroll-up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down bulk-scroll-down" aria-hidden="true" hidden></span></div>
  <div class="fo-add"><input class="fo-input" autocomplete="off"><p class="fo-error" role="alert"></p>
  <div class="fo-actions"><button type="button" class="fo-secondary" data-dismiss>取消</button><button type="submit" class="fo-primary">套用</button></div></div></form>`;
+for(const hint of bulkPicker.querySelectorAll('.bulk-scroll-hint'))hint.append(document.querySelector('#catsMore svg').cloneNode(true));
 document.body.append(bulkPicker);
 const choices=bulkPicker.querySelector('.bulk-values'),custom=bulkPicker.querySelector('.fo-input');
 const applyChoice=bulkPicker.querySelector('[type=submit]'),choiceError=bulkPicker.querySelector('[role=alert]');
@@ -20128,5 +20157,82 @@ window.addEventListener('keydown',e=>{
 paint();
 })();
 </script>
+<style>
+.option-scroll-layer{position:fixed;top:0;left:0;pointer-events:none;overflow:hidden}
+.option-scroll-layer [hidden]{display:none!important}
+#sortMenu{max-height:min(50dvh,340px);overflow-y:auto;overscroll-behavior:contain}
+</style>
+<script>
+/* Paint hints outside the list so they never affect scrolling, option indexing or drag handles. */
+window.OptionScrollHints=(()=>{
+ const tracked=new Map(),pending=new Set();
+ let frame=0;
+ function queue(list){
+   pending.add(list);
+   if(!frame)frame=requestAnimationFrame(()=>{
+     frame=0;
+     for(const item of pending)tracked.get(item)?.paint();
+     pending.clear();
+   });
+ }
+ function watch(list){
+   if(!list||tracked.has(list))return;
+   list.classList.add('option-scroll-list');
+   const layer=document.createElement('div');
+   layer.className='option-scroll-layer';layer.setAttribute('aria-hidden','true');layer.inert=true;
+   const hints=['up','down'].map(direction=>{
+     const hint=document.createElement('span');
+     hint.className='bulk-scroll-hint bulk-scroll-'+direction;
+     hint.append(document.querySelector('#catsMore svg').cloneNode(true));
+     layer.append(hint);return hint;
+   });
+   let x=0,y=0;
+   function paint(){
+     const limit=list.scrollHeight-list.clientHeight;
+     if(limit<=1||!list.clientHeight||!list.isConnected||getComputedStyle(list).visibility==='hidden'){
+       layer.remove();return;
+     }
+     if(layer.parentNode!==list.parentNode)list.parentNode.append(layer);
+     const rect=list.getBoundingClientRect(),edge=rect.top+list.clientTop;
+     const head=list.querySelector(':scope > .fo-head'),foot=list.querySelector(':scope > .category-custom');
+     const top=Math.max(edge,head?.getBoundingClientRect().bottom??edge);
+     const bottom=Math.min(edge+list.clientHeight,foot?.getBoundingClientRect().top??Infinity);
+     const origin=layer.getBoundingClientRect();
+     x+=rect.left+list.clientLeft-origin.left;y+=top-origin.top;
+     layer.style.transform='translate('+x+'px,'+y+'px)';
+     layer.style.width=list.clientWidth+'px';layer.style.height=Math.max(0,bottom-top)+'px';
+     const z=getComputedStyle(list).zIndex;
+     layer.style.zIndex=z==='auto'?'1':z;
+     hints[0].hidden=list.scrollTop<=1;hints[1].hidden=limit-list.scrollTop<=1;
+   }
+   const refresh=()=>queue(list);
+   const resize=new ResizeObserver(refresh);resize.observe(list);
+   const changes=new MutationObserver(refresh);
+   changes.observe(list,{attributes:true,childList:true,subtree:true,characterData:true});
+   tracked.set(list,{paint,dispose(){resize.disconnect();changes.disconnect();layer.remove();}});
+   refresh();
+ }
+ function forget(list){tracked.get(list)?.dispose();tracked.delete(list);pending.delete(list);}
+ const selector='#catmenu,#catList,#fieldOptionMenu,#fltBody,#tableMoreLinks,#sortMenu,#bulkMenu,.cselect-menu:not(.form-choice-menu)';
+ const fieldMenu=document.getElementById('fieldOptionMenu');
+ let fieldList=null;
+ new MutationObserver(()=>{
+   const next=fieldMenu.querySelector('.fo-values,.fo-delete-options,.fo-order-list');
+   if(next===fieldList)return;
+   forget(fieldList);fieldList=next;watch(next);
+ }).observe(fieldMenu,{childList:true});
+ new MutationObserver(()=>{queue(fieldMenu);if(fieldList)queue(fieldList);}).observe(document.getElementById('fieldTintPanel'),{attributes:true,attributeFilter:['class']});
+ document.querySelectorAll(selector).forEach(watch);
+ document.addEventListener('scroll',event=>{
+   for(const list of tracked.keys())if(event.target===list||(event.target.contains?.(list)&&list.clientHeight))queue(list);
+ },{capture:true,passive:true});
+ function refreshVisible(){for(const list of tracked.keys())if(list.clientHeight)queue(list);}
+ window.addEventListener('resize',refreshVisible);window.visualViewport?.addEventListener('resize',refreshVisible);
+ window.visualViewport?.addEventListener('scroll',refreshVisible);
+ document.addEventListener('transitionend',e=>{for(const list of tracked.keys())if(e.target.contains(list))queue(list);});
+ return {watch,forget};
+})();
+</script>
+
 </body>
 </html>
