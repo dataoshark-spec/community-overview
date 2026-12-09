@@ -1459,8 +1459,7 @@ async function openCommunityTarget(value){
   .dtl-area-toggle{margin-inline-start:auto;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:none;cursor:pointer;}
   .dtl-area-toggle .dtl-chevron{box-sizing:border-box;width:12px;height:12px;color:var(--text-faint);transition:transform .18s ease;}
   .dtl-area-toggle[aria-expanded=true] .dtl-chevron{transform:rotate(180deg);}
-  #dtlAreaFields:not([hidden]){display:grid;gap:8px;}
-  #dtlAreaFields .dtl-h{color:var(--ink-soft);}
+  #dtlAreaFields[hidden]{display:none;}
   .dtl-area-toggle:focus-visible{outline:1px solid var(--accent-deep);outline-offset:2px;border-radius:5px;}
   @media(hover:hover){.dtl-area-toggle:hover{background:var(--surface-2);}}
   @media(prefers-reduced-motion:reduce){.dtl-area-toggle .dtl-chevron{transition:none;}}
@@ -5238,7 +5237,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09F";
+const APP_VERSION = "2026.12.09G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10022,15 +10021,15 @@ function renderDetailBody(d, areaExpanded=false){
     return `<div class="dtl-card dtl-field-grid ${extraClass}">${content}</div>`;
   }
   function section(icon, title, content, action = ""){
-    return content ? `<div class="dtl-sec"><div class="dtl-h">${icon}${title}${action}</div>${content}</div>` : "";
+    return (content || action) ? `<div class="dtl-sec"><div class="dtl-h">${icon}${title}${action}</div>${content}</div>` : "";
   }
   const locationGrid=grid([["planUnit","area"]]);
   const areaToggle = locationGrid ? `<button type="button" class="dtl-area-toggle" aria-label="區域資料" aria-expanded="${areaExpanded}" aria-controls="dtlAreaFields"><svg class="dtl-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : "";
-  const location = locationGrid ? `<div id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">${locationIcon}區域</div>${locationGrid}</div>` : "";
+  const location = locationGrid ? `<div class="dtl-sec" id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">${locationIcon}區域</div>${locationGrid}</div>` : "";
   const basicGrid = grid([
     ["price","layout","floor"], ["addr"], ["floorPrice","cost"]
   ], "dtl-basic");
-  const basic = section(infoIcon, "基本資料", basicGrid + location, areaToggle);
+  const basic = section(infoIcon, "基本資料", basicGrid, areaToggle);
   const measurements = section(rulerIcon, "坪數", grid([
     ["totalArea","mainPlus"], ["mainArea","ancillaryArea"]
   ]));
@@ -10040,7 +10039,7 @@ function renderDetailBody(d, areaExpanded=false){
   const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):detailEmptyLine)+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
   const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
-  body.innerHTML = basic + measurements + agent + links + segHTML;
+  body.innerHTML = basic + location + measurements + agent + links + segHTML;
   alignDetailInk();
   if (segHTML){
     const id = d.id;
