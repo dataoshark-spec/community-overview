@@ -5349,7 +5349,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10Q";
+const APP_VERSION = "2026.12.10R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18622,6 +18622,8 @@ function paintPropertyState(state){
 #columnTypeDialog .cl-dialog button.ink-help-icon:focus,#fieldTintPanel button.ink-help-icon:focus{outline:none;box-shadow:none}
 .ink-help-icon:focus-visible:not([data-pointer]) svg{outline:2px solid var(--ink-soft);outline-offset:2px;border-radius:50%}
 @media(forced-colors:active){.ink-help-icon:focus-visible:not([data-pointer]) svg{outline-color:Highlight}}
+@media(pointer:coarse){#fieldTintPanel .fo-quick button{min-height:44px}}
+#fieldTintPanel .fo-text-settings + .fo-label{margin-top:8px}
 #fieldTintPanel .fo-text-settings:has(.ink-help-label){grid-template-columns:76px minmax(0,1fr)}
 .ink-help-note{
   position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;
