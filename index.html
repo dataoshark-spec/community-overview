@@ -3576,6 +3576,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview .ix-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
 #imageExportPreview .ix-tools label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;position:relative;}
 #imageExportPreview .ix-tools :is(.ix-title,select){width:100%;min-width:0;box-sizing:border-box;}
+@media(min-width:700px){
+  #imageExportPreview .ix-tools{grid-template-columns:minmax(0,1fr) repeat(3,max-content);}
+  #imageExportPreview .ix-tools .ix-title-label{width:100%;max-width:calc(300px + 2em + 6px);}
+}
 #imageExportPreview .ix-tools select:focus{outline:none}
 #imageExportPreview:not([data-pointer-focus]) .ix-tools select:focus-visible{outline:2px solid #46777b;outline-offset:2px}
 @media(forced-colors:active){#imageExportPreview:not([data-pointer-focus]) .ix-tools select:focus-visible{outline-color:Highlight}}
@@ -5282,7 +5286,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10B";
+const APP_VERSION = "2026.12.10C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19629,7 +19633,7 @@ menu.querySelector('[data-end]').onclick=()=>{clear();table.focus({preventScroll
 menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=actions.querySelector('[data-export-image]');
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分組</option><option value="community">依社區分組</option><option value="district">依重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分</option><option value="community">社區分組</option><option value="district">重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupSelect=dialog.querySelector('.ix-group'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
