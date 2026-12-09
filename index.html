@@ -3537,7 +3537,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 </script>
 <style>
-#imageExportPreview button:where(:not(.btn-primary,.btn-ghost)){color:#233c41;background:#fff;border:1px solid var(--border,#ccd8dc);border-radius:7px;padding:5px 10px;cursor:pointer}#imageExportPreview{padding:0;border:1px solid #ccd9dc;border-radius:16px;width:min(1160px,94vw);max-width:94vw;color:#233c41;background:white;box-shadow:0 18px 80px #0d242e35;font:15px/1.4 "Microsoft JhengHei",sans-serif;margin:auto}#imageExportPreview::backdrop{background:#10282c80}#imageExportPreview[open]{display:flex;flex-direction:column;max-height:92dvh}#imageExportPreview .ix-head,#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{display:flex;align-items:center;gap:12px;padding:12px 18px;flex-wrap:wrap}.ix-head strong{font-size:19px}#imageExportPreview .ix-close{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border-radius:10px;background:#eff4f4;color:#29464d;font:400 30px/1 Arial,sans-serif}
+#imageExportPreview button:where(:not(.btn-primary,.btn-ghost)){color:#233c41;background:#fff;border:1px solid var(--border,#ccd8dc);border-radius:7px;padding:5px 10px;cursor:pointer}#imageExportPreview{padding:0;border:1px solid #ccd9dc;border-radius:16px;width:min(1160px,94vw);max-width:94vw;color:#233c41;background:white;box-shadow:0 18px 80px #0d242e35;font:15px/1.4 "Microsoft JhengHei",sans-serif;margin:auto}#imageExportPreview::backdrop{background:#10282c80}#imageExportPreview[open]{display:flex;flex-direction:column;max-height:92dvh}#imageExportPreview .ix-head,#imageExportPreview .ix-tools,#imageExportPreview .ix-foot{display:flex;align-items:center;gap:12px;padding:12px 18px;flex-wrap:wrap}#imageExportPreview .ix-head{display:grid;grid-template-columns:1fr auto 1fr;}
+#imageExportPreview .ix-head strong{grid-column:2;text-align:center;font-size:19px;}#imageExportPreview .ix-close{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border-radius:10px;background:#eff4f4;color:#29464d;font:400 30px/1 Arial,sans-serif}
 #imageExportPreview .ix-close:hover{background:#e1eaeb}
 #imageExportPreview .ix-close:focus-visible{outline:2px solid #46777b;outline-offset:2px}
 #imageExportPreview .ix-options{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px 12px;margin-inline-start:auto;max-width:100%}#imageExportPreview .ix-tools select:focus{outline:none}
@@ -5250,7 +5251,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09I";
+const APP_VERSION = "2026.12.09J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19639,7 +19640,8 @@ function drawImageSheet(shot,cv,options,sheet=null){
    sheet.style.setProperty('--ix-width',width+'px');
  }
  ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#a8b8c2';rect(0,0,width,2);
- ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);titleLines.forEach((s,i)=>text(s,margin,(compact?32:42)+i*35));
+ ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);
+ ctx.textAlign='center';titleLines.forEach((s,i)=>text(s,width/2,(compact?32:42)+i*35));
  function cells(texts,styles,y,rh,heading=false){
  let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';cellFont(styles[j],heading?headSize:bodySize);ctx.fillStyle=black?'#000':styles[j]?.color||'#1a3339';
  const lines=texts[j];lines.forEach((s,k)=>text(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle='#d7e2e3';rect(x-0.5,y,1,rh)}}
