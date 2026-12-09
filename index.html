@@ -3582,7 +3582,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     const original=trigger.value.toUpperCase();
     const dialog=document.createElement('dialog');
     dialog.id='miniColorDialog';dialog.setAttribute('aria-labelledby','miniColorTitle');
-    dialog.innerHTML='<header><h2 id="miniColorTitle"></h2><button type="button" class="mini-close" aria-label="關閉調色盤">×</button></header><div class="mini-palette"></div><footer><button type="button" data-mini-cancel>取消</button><button type="button" data-mini-apply>套用顏色</button></footer>';
+    dialog.innerHTML='<header><h2 id="miniColorTitle"></h2><button data-dialog-close type="button" class="mini-close" aria-label="關閉調色盤">×</button></header><div class="mini-palette"></div><footer><button type="button" data-mini-cancel>取消</button><button type="button" data-mini-apply>套用顏色</button></footer>';
     dialog.querySelector('h2').textContent=trigger.getAttribute('aria-label');
     const owner=trigger.closest('#catBg,#fieldTintPanel,.cl-dialog');
     (owner||document.body).append(dialog);
@@ -3902,7 +3902,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-head">
         <h2 id="modalTitle">新增物件</h2>
-        <button class="x" id="modalClose" aria-label="關閉">✕</button>
+        <button data-dialog-close class="x" id="modalClose" aria-label="關閉">×</button>
       </div>
       <div class="modal-body">
         <div class="form-row-four">
@@ -3971,7 +3971,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <div class="modal-head">
         <h2 id="detailTitle"></h2>
         <button type="button" class="exp-focus-btn discreet-toggle" id="detailDiscreetBtn" title="低調模式：點一下切換，長按或按滑鼠右鍵設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
-        <button class="x" id="detailClose" aria-label="關閉">✕</button>
+        <button data-dialog-close class="x" id="detailClose" aria-label="關閉">×</button>
       </div>
       <div class="modal-body dtl-body" id="detailBody"></div>
     </div>
@@ -3982,7 +3982,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     <div class="modal">
       <div class="modal-head">
         <h2 id="catManagerTitle">社區／重劃區 <span>管理</span></h2>
-        <button class="x" id="catCloseX" aria-label="關閉">✕</button>
+        <button data-dialog-close class="x" id="catCloseX" aria-label="關閉">×</button>
       </div>
       <div class="manager-scope">
         <span id="managerDisplayLabel">篩選顯示</span>
@@ -4037,7 +4037,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
   <!-- ===== 表格欄位標題篩選 ===== -->
   <div class="modal-bg center" id="fltBg">
     <div class="fpanel" role="dialog" aria-modal="true" aria-labelledby="fltTitle" tabindex="-1">
-      <div class="fpanel-head"><span id="fltTitle"></span><button type="button" class="fx" id="fltX" aria-label="關閉篩選">×</button></div>
+      <div class="fpanel-head"><span id="fltTitle"></span><button data-dialog-close type="button" class="fx" id="fltX" aria-label="關閉篩選">×</button></div>
       <div class="fpanel-body" id="fltBody"></div>
       <div class="fpanel-foot">
         <button type="button" class="cal-fbtn cal-clear" id="fltClear">清除此欄篩選</button>
@@ -4075,7 +4075,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 <!-- ===== Category dropdown menu (table view) ===== -->
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
-    <header><h2 id="statusHideTitle">隱藏狀態</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
+    <header><h2 id="statusHideTitle">隱藏狀態</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
     <p id="statusHideDesc">勾選要隱藏的物件狀態。套用後，表格和卡片都會隱藏這些物件。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
@@ -4084,7 +4084,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
     </div>
   </dialog>
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
-    <header><h2 id="discreetTitle">低調模式設定</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
+    <header><h2 id="discreetTitle">低調模式設定</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
     <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
     <div id="discreetChoices"></div>
     <div class="fpanel-foot">
@@ -4115,7 +4115,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 
 <div class="modal-bg" id="customOrderBg">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="customOrderTitle" aria-describedby="customOrderScope customOrderHelp">
-    <div class="modal-head"><button type="button" id="customOrderBack" aria-label="返回重劃區" title="返回重劃區" hidden><span aria-hidden="true">←</span></button><h2 id="customOrderTitle">調整自訂順序</h2><button type="button" class="x" data-custom-cancel aria-label="關閉並取消調整">✕</button></div>
+    <div class="modal-head"><button type="button" id="customOrderBack" aria-label="返回重劃區" title="返回重劃區" hidden><span aria-hidden="true">←</span></button><h2 id="customOrderTitle">調整自訂順序</h2><button data-dialog-close type="button" class="x" data-custom-cancel aria-label="關閉並取消調整">×</button></div>
     <div class="custom-order-top">
       <div id="customOrderScope"></div>
       <div class="custom-order-types" role="tablist" aria-label="排序對象">
@@ -5349,7 +5349,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10R";
+const APP_VERSION = "2026.12.10S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13821,7 +13821,7 @@ function openManagerRename(trigger,name){
   const base=managerSnapshot(),field=managerField;
   const count=managerEntries(field).find(entry=>entry.name===name).count;
   const dialog=managerDialog('rename',trigger,'重新命名'+managerLabel(),
-    '<header><div><h2></h2><p data-old></p></div><button type="button" class="fo-close" data-dismiss aria-label="關閉">×</button></header>'+
+    '<header><div><h2></h2><p data-old></p></div><button data-dialog-close type="button" class="fo-close" data-dismiss aria-label="關閉">×</button></header>'+
     '<div class="manager-dialog-body"><label for="managerNewName">新名稱</label><input id="managerNewName" maxlength="80" autocomplete="off">'+
     '<p class="manager-impact"></p><p role="alert"></p></div><footer><button type="button" class="btn-ghost" data-dismiss>取消</button><button type="button" class="btn-primary" data-submit>確認改名</button></footer>');
   dialog.querySelector('[data-old]').textContent='原名稱　'+name;
@@ -15635,7 +15635,7 @@ function paintPropertyState(state){
     else if(active&&active.mode!=='menu')showMenu();
     else close();
   }
-  function head(text){return `<div class="fo-head"><span>${esc(text)}</span><button type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
+  function head(text){return `<div class="fo-head"><span>${esc(text)}</span><button data-dialog-close type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
   function showMenu(){
     if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
@@ -15958,7 +15958,7 @@ function paintPropertyState(state){
   function showTint(index){
     const entry=active.options[index];draft={field:active.field,name:entry.name,rowWeight:entry.rowWeight||null,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
     tint.setAttribute('aria-label',appearanceTitle(entry.name));
-    tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
+    tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button data-dialog-close type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
     if(active.field==='status'){
       const scope=document.createElement('div');
       scope.className='fo-type-row';
@@ -16497,7 +16497,7 @@ function paintPropertyState(state){
   tabModeToggleAllowed=function(){return !editor&&previousTabAllowed();};
   tabTrapTarget=function(){return editor?dialog:previousTabTarget();};
   function error(message){const output=editor&&dialog.querySelector('.cl-error');if(output)output.textContent=message;else toast(message);}
-  function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}</h2><button type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
+  function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}</h2><button data-dialog-close type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
   function footer(extra=''){return `<div class="cl-editor-footer"><p class="cl-error" role="alert"></p><div class="cl-editor-actions">${extra}<button type="button" class="fo-secondary" data-cl-close>取消</button><button type="button" class="fo-primary" data-cl-save>儲存</button></div></div>`;}
   function renderNameRows(){
     const list=dialog.querySelector('.cl-link-name-fields');
@@ -16957,7 +16957,7 @@ function paintPropertyState(state){
   document.getElementById('communityLinkNames').after(button);
   const backdrop=document.createElement('div');backdrop.id='communityDefaultsBg';backdrop.className='caf-backdrop';backdrop.innerHTML='<section class="caf-dialog" role="dialog" aria-modal="true" aria-labelledby="communityDefaultsTitle"></section>';document.body.appendChild(backdrop);
   const dialog=backdrop.firstElementChild;
-  function header(title){return `<div class="caf-head"><div><h2 id="communityDefaultsTitle">${esc(title)}</h2></div><button type="button" class="fo-close" data-caf-close aria-label="關閉並取消">×</button></div>`;}
+  function header(title){return `<div class="caf-head"><div><h2 id="communityDefaultsTitle">${esc(title)}</h2></div><button data-dialog-close type="button" class="fo-close" data-caf-close aria-label="關閉並取消">×</button></div>`;}
   function error(message){const area=dialog.querySelector('.caf-error');if(area)area.textContent=message;else toast(message);}
   function show(content,details){
     if(overlay)close();overlay={...details,resetAt:window._resetAt||0,locationBase:JSON.stringify(CommunityData.read('locations',null)),catalogBase:JSON.stringify(CommunityData.read('catalogs',null)),returnTo:document.activeElement};dialog.innerHTML=content;
@@ -18814,7 +18814,7 @@ const communityInkHelp=(()=>{
 }
 </style>
 <div id="columnTypeDialog" class="cl-backdrop"><section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="columnTypeTitle" tabindex="-1">
-<div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
+<div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button data-dialog-close type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
 <div class="ct-preview-label"></div><div class="ct-preview" aria-label="預覽"><div data-preview="head"></div><div data-preview="body"></div></div>
 <div class="ct-controls"><div class="ct-active-frame" aria-hidden="true"></div><div class="ct-palette" id="columnTypePalette"></div></div><p class="cl-error" role="alert"></p>
 <div class="cl-editor-actions"><button type="button" class="fo-secondary" data-ct-reset>恢復預設</button><button type="button" class="fo-secondary" data-ct-close>取消</button><button type="button" class="fo-primary" data-ct-save>儲存</button></div>
@@ -19339,7 +19339,7 @@ let editingId='',picker=null,custom=false,draft='',inherit=false;
 const colorDialog=document.createElement('dialog');
 colorDialog.id='mark-color-dialog';
 colorDialog.setAttribute('aria-labelledby','mark-color-title');
-colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="default">日常預設</button><button type="button" data-mode="custom">獨立自訂</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
+colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button data-dialog-close class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="default">日常預設</button><button type="button" data-mode="custom">獨立自訂</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
 bindTablePanelSwipe(colorDialog,()=>colorDialog.open&&matchMedia('(max-width:819px)').matches,()=>colorDialog.close('cancel'));
 document.body.append(colorDialog);
 const modesUI=[...colorDialog.querySelectorAll('[data-mode]')], host=colorDialog.querySelector('.mark-palette'),apply=colorDialog.querySelector('[data-apply]');
@@ -19791,7 +19791,7 @@ menu.querySelector('[data-end]').onclick=()=>{clear();table.focus({preventScroll
 menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=actions.querySelector('[data-export-image]');
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
-dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分</option><option value="community">社區分組</option><option value="district">重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
+dialog.innerHTML='<div class="ix-head"><strong>匯出圖片</strong><button data-dialog-close type="button" class="ix-close" aria-label="關閉">×</button></div><div class="ix-tools"><label class="ix-title-label">標題 <input class="ix-title" maxlength="80"></label><label>分組 <select class="ix-group"><option value="none">預設不分</option><option value="community">社區分組</option><option value="district">重劃分組</option></select></label><label>字色 <select class="ix-ink"><option value="source">原欄字色</option><option value="black">全部黑字</option></select></label><label>版面 <select class="ix-density"><option value="normal">正常顯示</option><option value="compact">緊湊顯示</option></select></label></div><div class="ix-stage"><svg class="ix-sheet" xml:space="preserve" role="img" aria-label="匯出圖片預覽"></svg><canvas hidden aria-hidden="true"></canvas></div><div class="ix-foot"><small class="ix-summary" aria-label="選取範圍與圖片尺寸"></small><button type="button" class="ix-zoom btn-ghost">放大檢視</button><button type="button" class="ix-download btn-primary">下載 PNG</button></div>';document.body.append(dialog);
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
 const cv=dialog.querySelector('canvas'),field=dialog.querySelector('.ix-title'),groupSelect=dialog.querySelector('.ix-group'),stage=dialog.querySelector('.ix-stage');
 const sheet=dialog.querySelector('.ix-sheet');
@@ -20043,7 +20043,7 @@ dialog.querySelector('.ix-download').onclick=async()=>{
 const bulkPicker=document.createElement('dialog');
 bulkPicker.id='bulkFillPicker';
 bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
-bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
+bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button data-dialog-close type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
  <p class="fo-note" data-scope></p><div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
  <span class="bulk-scroll-hint up bulk-scroll-up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down bulk-scroll-down" aria-hidden="true" hidden></span></div>
  <div class="fo-add"><input class="fo-input" autocomplete="off"><p class="fo-error" role="alert"></p>
@@ -20396,5 +20396,32 @@ window.OptionScrollHints=(()=>{
 })();
 </script>
 
+
+<style>
+/* Dialog headers share the customer overview close control, including the glyph font. */
+button[data-dialog-close] {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  color: var(--ink-soft) !important;
+  font: 500 26px/1 "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button[data-dialog-close]:hover {
+    background: var(--surface-3) !important;
+    color: var(--ink) !important;
+  }
+}
+</style>
 </body>
 </html>
