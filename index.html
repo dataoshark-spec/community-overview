@@ -1460,6 +1460,9 @@ async function openCommunityTarget(value){
   .dtl-area-toggle .dtl-chevron{box-sizing:border-box;width:12px;height:12px;color:var(--text-faint);transition:transform .18s ease;}
   .dtl-area-toggle[aria-expanded=true] .dtl-chevron{transform:rotate(180deg);}
   #dtlAreaFields[hidden]{display:none;}
+  #dtlAreaFields{--detail-highlight:#876400;}
+  [data-theme="dark"] #dtlAreaFields{--detail-highlight:#FFD45C;}
+  #dtlAreaFields[data-just-expanded] > .dtl-h{color:var(--detail-highlight);}
   .dtl-area-toggle:focus-visible{outline:1px solid var(--accent-deep);outline-offset:2px;border-radius:5px;}
   @media(hover:hover){.dtl-area-toggle:hover{background:var(--surface-2);}}
   @media(prefers-reduced-motion:reduce){.dtl-area-toggle .dtl-chevron{transition:none;}}
@@ -5247,7 +5250,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09H";
+const APP_VERSION = "2026.12.09I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10151,6 +10154,7 @@ window.addEventListener("blur", clearWebsitePress);
 detailBg.addEventListener("contextmenu", e => {
   if (websitePress && websitePress.link.contains(e.target)) e.preventDefault();
 });
+let detailHighlightTimer;
 let _dtlDownOnBg = false;
 detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === detailBg); });
 detailBg.addEventListener("click", e => { if (e.target === detailBg && _dtlDownOnBg) closeDetail(); _dtlDownOnBg = false; });
@@ -10169,6 +10173,9 @@ detailBg.addEventListener("click", e => {
   if(toggle){
     const panel=document.getElementById(toggle.getAttribute("aria-controls"));
     panel.hidden=!panel.hidden;
+    clearTimeout(detailHighlightTimer);
+    panel.toggleAttribute("data-just-expanded",!panel.hidden);
+    if (!panel.hidden) detailHighlightTimer=setTimeout(()=>panel.removeAttribute("data-just-expanded"),1000);
     toggle.setAttribute("aria-expanded",String(!panel.hidden));
     return;
   }
