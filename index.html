@@ -5349,7 +5349,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10O";
+const APP_VERSION = "2026.12.10P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18612,13 +18612,16 @@ function paintPropertyState(state){
 
 <style>
 .ink-help-label{position:relative;white-space:nowrap}
+.ink-help-anchor{position:relative;display:inline-block;vertical-align:baseline;width:0;height:0}
 :is(#fieldTintPanel,#columnTypeDialog) .ink-help-icon{
-  position:absolute;left:100%;top:50%;transform:translateY(-50%);margin:0 0 0 4px;
+  position:absolute;left:0;top:var(--ink-help-mid,-.38em);transform:translateY(-50%);margin:0 0 0 4px;
   display:grid;place-items:center;width:14px;height:20px;min-width:0;min-height:0;
-  padding:0;border:0;border-radius:3px;background:transparent;color:#909090;cursor:help
+  padding:0;border:0;border-radius:50%;background:transparent;color:#909090;cursor:help;-webkit-tap-highlight-color:transparent
 }
 .ink-help-icon svg{display:block;width:14px;height:14px}
-#columnTypeDialog .ink-help-icon:focus:not(:focus-visible){outline:none}
+#columnTypeDialog .cl-dialog button.ink-help-icon:focus,#fieldTintPanel button.ink-help-icon:focus{outline:none;box-shadow:none}
+.ink-help-icon:focus-visible:not([data-pointer]) svg{outline:2px solid var(--ink-soft);outline-offset:2px;border-radius:50%}
+@media(forced-colors:active){.ink-help-icon:focus-visible:not([data-pointer]) svg{outline-color:Highlight}}
 #fieldTintPanel .fo-text-settings:has(.ink-help-label){grid-template-columns:76px minmax(0,1fr)}
 .ink-help-note{
   position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;
@@ -18644,6 +18647,17 @@ const communityInkHelp=(()=>{
     note.style.left=Math.max(8,Math.min(a.left,innerWidth-b.width-8))+'px';
     note.style.top=(a.bottom+6+b.height<=innerHeight-8?a.bottom+6:Math.max(8,a.top-b.height-6))+'px';
   }
+  // The empty anchor sits on the text baseline. Center the ring on the painted glyphs.
+  const metrics=document.createElement('canvas').getContext('2d');
+  function align(words){
+    if(!metrics||!words.getClientRects().length)return;
+    const style=getComputedStyle(words);
+    metrics.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    const {actualBoundingBoxAscent:a,actualBoundingBoxDescent:b}=metrics.measureText(words.firstChild.textContent);
+    if(a+b>0)words.style.setProperty('--ink-help-mid',(b-a)/2+'px');
+  }
+  function alignVisible(){document.querySelectorAll('.ink-help-label').forEach(align);position();}
+  document.fonts?.addEventListener('loadingdone',alignVisible);
   function attach(label,kind){
     if(label.querySelector('.ink-help-icon'))return;
     const words=document.createElement('span');words.className='ink-help-label';
@@ -18652,7 +18666,12 @@ const communityInkHelp=(()=>{
     button.type='button';button.className='ink-help-icon';
     button.setAttribute('aria-label',words.textContent+'字色說明');button.setAttribute('aria-expanded','false');
     button.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7v4"/><circle cx="8" cy="4.8" r=".7" fill="currentColor" stroke="none"/></svg>';
-    words.append(button);
+    const anchor=document.createElement('span');anchor.className='ink-help-anchor';
+    anchor.append(button);words.append(anchor);
+    requestAnimationFrame(()=>align(words));
+    button.addEventListener('pointerdown',()=>{button.dataset.pointer='';});
+    button.addEventListener('blur',()=>{delete button.dataset.pointer;});
+    button.addEventListener('keydown',()=>{delete button.dataset.pointer;});
     button.onclick=event=>{
       event.stopPropagation();
       const again=active?.button===button;
@@ -18667,7 +18686,7 @@ const communityInkHelp=(()=>{
   document.addEventListener('pointerdown',e=>{if(active&&!e.target.closest('.ink-help-icon,.ink-help-note'))dismiss();},true);
   document.addEventListener('focusin',e=>{if(active&&e.target!==active.button)dismiss();},true);
   window.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss();}},true);
-  window.addEventListener('resize',position);document.addEventListener('scroll',position,true);
+  window.addEventListener('resize',alignVisible);document.addEventListener('scroll',position,true);
   return {attach,dismiss};
 })();
 </script>
