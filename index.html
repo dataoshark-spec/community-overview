@@ -1165,9 +1165,11 @@ async function openCommunityTarget(value){
     overflow-wrap:anywhere;text-wrap:pretty;box-shadow:0 4px 18px #15232b33;opacity:0;pointer-events:none;
     transition:opacity .16s ease,transform .16s ease;}
   .toast.with-detail{padding:12px 17px;text-align:start;}
+  .toast.with-detail:has(.copied-value,.copy-hint){text-align:center;}
   .toast .notice-detail{display:block;margin-top:6px;padding-top:6px;border-top:1px solid #ffffff38;
     color:#e0e7ea;font-size:.84rem;font-weight:400;line-height:1.55;white-space:pre-line;}
-  .toast .copied-value{color:#ffda83;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  .toast .copy-result{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  .toast .copied-value{color:#ffda83;}
   .toast .order-saved-name{display:block;margin:3px 0;color:#ffda83;font-size:1rem;font-weight:700;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
   @media(prefers-reduced-motion:reduce){.toast{transition:none;}}
@@ -5264,7 +5266,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09T";
+const APP_VERSION = "2026.12.09U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7972,7 +7974,7 @@ function copyCellText(cell, overrideText){
     if (!stillVisible()) return;
     cell.classList.remove("saved"); void cell.offsetWidth; cell.classList.add("saved");
     setTimeout(() => cell.classList.remove("saved"), 700);
-    toast("已複製", text, "copied-value");
+    toast("已複製：", text, "copied-value");
   };
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(ok).catch(() => { if (stillVisible() && legacyCopy(text)) ok(); });
@@ -8000,7 +8002,7 @@ function copyFieldText(el){
     if (!stillVisible()) return;
     el.classList.remove("copied"); void el.offsetWidth; el.classList.add("copied");
     setTimeout(() => el.classList.remove("copied"), 700);
-    toast("已複製", text, "copied-value");
+    toast("已複製：", text, "copied-value");
   };
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(ok).catch(() => { if (stillVisible() && legacyCopy(text)) ok(); });
@@ -8352,7 +8354,7 @@ function copyWebsiteText(text, fallbackFocus){
   const copied = () => toast("已複製網址");
   const fallback = () => {
     const ok = legacyCopy(text); fallbackFocus?.focus({preventScroll:true});
-    if (ok) copied(); else toast("無法複製網址", "請選取網址後手動複製。");
+    if (ok) copied(); else toast("無法複製網址", "請選取網址後手動複製。", "copy-hint");
   };
   if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(copied).catch(fallback); }
   else fallback();
@@ -9280,7 +9282,12 @@ function toast(msg, detail, detailClass){
   toastEl.replaceChildren(msg);
   const hasDetail = detail != null && detail !== "";
   toastEl.classList.toggle("with-detail", hasDetail);
-  if (hasDetail){
+  if (hasDetail && detailClass === "copied-value"){
+    const result = document.createElement("span"), value = document.createElement("span");
+    result.className = "copy-result";
+    value.className = "copied-value"; value.textContent = detail;
+    result.append(msg, value); toastEl.replaceChildren(result);
+  } else if (hasDetail){
     const line = document.createElement("span");
     line.className = detailClass ? "notice-detail " + detailClass : "notice-detail";
     line.textContent = detail;
