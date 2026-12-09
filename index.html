@@ -3123,6 +3123,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   }
   function control(e){const s=e.target.closest?.('select:not([multiple]):not([hidden]):not(:disabled)');return s&&s.size<=1?s:null;}
   window.addEventListener('pointerdown',e=>{
+    if(e.button===0)e.target.closest?.('#imageExportPreview')?.setAttribute('data-pointer-focus','');
     if(control(e)&&e.button===0){e.preventDefault();return;}
     if(owner?.closest('#communityDefaultsBg')&&e.target.closest?.('.caf-field-label')){e.preventDefault();return;}
     if(menu?.contains(e.target)){if(e.pointerType==='mouse')e.preventDefault();return;}
@@ -3133,10 +3134,13 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('#imageExportPreview .ix-tools,.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Tab','Enter','Escape','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))){
+      e.target.closest?.('#imageExportPreview')?.removeAttribute('data-pointer-focus');
+    }
     const s=control(e);if(!s||e.isComposing||e.ctrlKey||e.metaKey)return;
     s.removeAttribute('data-pointer-focus');
     if(e.key==='Tab'){close();return;}
@@ -3545,8 +3549,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #imageExportPreview .ix-tools label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;position:relative;}
 #imageExportPreview .ix-tools :is(.ix-title,select){width:100%;min-width:0;box-sizing:border-box;}
 #imageExportPreview .ix-tools select:focus{outline:none}
-#imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline:2px solid #46777b;outline-offset:2px}
-@media(forced-colors:active){#imageExportPreview .ix-tools select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
+#imageExportPreview:not([data-pointer-focus]) .ix-tools select:focus-visible{outline:2px solid #46777b;outline-offset:2px}
+@media(forced-colors:active){#imageExportPreview:not([data-pointer-focus]) .ix-tools select:focus-visible{outline-color:Highlight}}
 #imageExportPreview .ix-tools select{appearance:none;}
 #imageExportPreview .ix-tools label:not(.ix-title-label)::after{
   content:"";position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
@@ -5250,7 +5254,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09Q";
+const APP_VERSION = "2026.12.09R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19545,7 +19549,6 @@ function changeExportStyle(){
  renderPreview();
 }
 ink.onchange=density.onchange=changeExportStyle;
-for(const control of [ink,density,groupSelect])control.addEventListener('blur',()=>control.removeAttribute('data-pointer-focus'));
 let shot;
 function snapshot(){
  paint();
@@ -19718,6 +19721,9 @@ function imageDefaults(shot){
 function openExport(){
  shot=snapshot();if(!shot.fs.length)return;hideMenu(false);
  const options=imageDefaults(shot);
+ const districtOption=groupSelect.querySelector('option[value="district"]');
+ districtOption.hidden=districtOption.disabled=shot.fs.includes('planUnit');
+ dialog.removeAttribute('data-pointer-focus');
  field.value=options.title;groupSelect.value=options.group;ink.value=options.ink;density.value=options.density;
  stage.classList.remove('ix-large');dialog.querySelector('.ix-zoom').textContent='放大檢視';if(!renderPreview())return;dialog.showModal();dialog.querySelector('.ix-close').focus();
 }
