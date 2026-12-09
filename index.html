@@ -5251,7 +5251,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09K";
+const APP_VERSION = "2026.12.09L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15407,7 +15407,7 @@ function paintPropertyState(state){
     const light=luminance(fill);
     const ink=black?[0,0,0]:contrastRatio(luminance(dark),light)>=4.5?dark:contrastRatio(1,light)>=4.5?white:[0,0,0];
     const css=channels=>'rgb('+channels.join(',')+')';
-    return {fill:css(fill),ink:css(ink),line:css(mix(fill,ink,.70)),border:css(mix(fill,ink,.38))};
+    return {fill:css(fill),ink:css(ink),line:css(mix(fill,ink,.70))};
   }
   function paintFilterButton(button,entry){
     const color=entry?.alpha>0?appearance(entry):null;
@@ -19659,24 +19659,30 @@ function drawImageSheet(shot,cv,options,sheet=null){
  ctx.scale(scale,scale);ctx.fillStyle='#fff';rect(0,0,width,height);ctx.fillStyle='#a8b8c2';rect(0,0,width,2);
  ctx.textBaseline='alphabetic';ctx.fillStyle=black?'#000':'#17363a';font(700,27);
  ctx.textAlign='center';titleLines.forEach((s,i)=>text(s,width/2,(compact?32:42)+i*35));
+ const gridColor='#e1e6e8',tableWidth=width-2*margin;
+ function horizontal(y){
+   ctx.fillStyle=gridColor;
+   rect(margin,y,tableWidth,1);
+ }
  function cells(texts,styles,y,rh,heading=false){
- let x=margin;for(let j=0;j<fs.length;j++){const left=long.has(fs[j]);ctx.textAlign=left?'left':'center';cellFont(styles[j],heading?headSize:bodySize);ctx.fillStyle=black?'#000':styles[j]?.color||'#1a3339';
- const lines=texts[j];lines.forEach((s,k)=>text(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle='#d7e2e3';rect(x-0.5,y,1,rh)}}
+ let x=margin;for(let j=0;j<fs.length;j++){const left=!heading&&long.has(fs[j]);ctx.textAlign=left?'left':'center';cellFont(styles[j],heading?headSize:bodySize);ctx.fillStyle=black?'#000':styles[j]?.color||'#1a3339';
+ const lines=texts[j];lines.forEach((s,k)=>text(s,left?x+inset:x+widths[j]/2,y+rh/2+(k-(lines.length-1)/2)*22));x+=widths[j];if(j<fs.length-1){ctx.fillStyle=gridColor;rect(Math.round(x-0.5),y,1,rh)}}
  ctx.textAlign='left';
  }
  ctx.fillStyle='#becbd7';rect(margin,top,width-2*margin,head);cells(headers.map(h=>[h]),shot.headerStyles,top,head,true);
+ horizontal(top);horizontal(top+head-1);
  let idx=0;for(const row of layouts){if(row.group){
    const midX=width/2,midY=row.y+row.h/2;
    ctx.fillStyle=row.palette.fill;rect(margin,row.y,width-2*margin,row.h);
-   ctx.fillStyle=row.palette.border;rect(margin,row.y+row.h-1,width-2*margin,1);
+   horizontal(row.y+row.h-1);
    font(700,headSize+2);
    const gap=ctx.measureText(row.group).width/2+10;
    ctx.fillStyle=row.palette.line;rect(midX-gap-22,midY,22,1);rect(midX+gap,midY,22,1);
    ctx.textAlign='center';ctx.fillStyle=row.palette.ink;text(row.group,midX,midY);ctx.textAlign='left';
    idx=0;continue}
  const background=(!black&&row.rowBackground)||(idx%2?'#f7f9f9':'');idx++;
- if(background){ctx.fillStyle=background;rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.styles,row.y,row.h);ctx.fillStyle='#dbe4e5';rect(margin,row.y+row.h-1,width-2*margin,1);}
- ctx.fillStyle='#d7e2e3';
+ if(background){ctx.fillStyle=background;rect(margin,row.y,width-2*margin,row.h)}cells(row.lines,row.styles,row.y,row.h);horizontal(row.y+row.h-1);}
+ ctx.fillStyle=gridColor;
  rect(margin,top,1,h-top);
  rect(width-margin-1,top,1,h-top);
  if(sheet)sheet.replaceChildren(vector);
