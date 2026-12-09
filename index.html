@@ -2645,6 +2645,12 @@ button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
   border-bottom-color:var(--line);
   background:var(--card)!important;
 }
+/* Keep the district fill up to the join. Only the community edge draws a line. */
+.ptable tbody .cl-plan-row:has(+ .cl-community-row)>td{border-bottom-color:transparent;}
+.ptable tbody .cl-plan-row + .cl-community-row>td,
+.ptable tbody:has(.cl-district-pinned) .cl-community-row>td.cl-community-pinned{
+  border-top-color:#39444b;
+}
 .ptable tbody .cl-plan-row>td.cl-district-pinned,
 .ptable tbody .cl-community-row>td.cl-community-pinned{box-shadow:none;}
 :is(.cl-community-row,.cl-appearance-preview) .cl-link-slot.cl-community-name{
@@ -5319,7 +5325,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10H";
+const APP_VERSION = "2026.12.10I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
