@@ -1489,9 +1489,9 @@ async function openCommunityTarget(value){
   @media (max-width:440px){
     #detailBody .dtl-third{flex-direction:column;align-items:flex-start;gap:4px;}
   }
-  #detailBody .dtl-basic .dtl-cell{gap:8px;padding:10px 12px;align-items:baseline}
+  #detailBody .dtl-basic .dtl-cell{gap:8px;padding:10px 12px}
   .dtl-basic .dtl-k{min-width:3em;letter-spacing:.02em;color:var(--ink-soft)}
-  #detailBody .dtl-basic .dtl-third{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
+  #detailBody .dtl-basic .dtl-third{flex-direction:row;flex-wrap:wrap;align-items:center;align-content:center;gap:2px 6px}
   .dtl-basic .dtl-third .dtl-k,
   .dtl-basic [data-community-field="addr"] > .dtl-k{min-width:0}
   #detailTitle .dtl-copy{margin:0;padding:0}
@@ -5238,7 +5238,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09D";
+const APP_VERSION = "2026.12.09E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
