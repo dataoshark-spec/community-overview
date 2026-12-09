@@ -1938,6 +1938,7 @@ async function openCommunityTarget(value){
 #fieldTintPanel .fo-type-row[hidden]{display:none;}
 .ptable tr[data-status-row-tint]>td { background-color:var(--status-row-bg)!important; }
 .ptable tr[data-status-row-tint]>td>.tcell:not([contenteditable="true"]) { background-color:transparent; }
+.ptable td[data-community-ink]{--community-name-ink:var(--field-tint-ink);}
 .ptable td[data-field-tint] { background:var(--field-tint-bg)!important; color:var(--field-tint-ink); }
 .ptable td[data-field-tint] > .tcell,
 .ptable td[data-field-tint] > .tcell:hover,
@@ -5345,7 +5346,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10M";
+const APP_VERSION = "2026.12.10N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15568,6 +15569,7 @@ function paintPropertyState(state){
         const field=cell.dataset.field,td=cell.closest('td'),style=tintFor(field,valueOf(item,field)),spec=appearance(style);
         if(fields.includes(field))pickerMode(cell,field,item,position);
         td.toggleAttribute('data-field-tint',!!spec);
+        if(field==='name')td.toggleAttribute('data-community-ink',Boolean(spec&&style.text));
         if(spec){td.style.setProperty('--field-tint-bg',spec.bg);td.style.setProperty('--field-tint-ink',spec.ink);}
         else{td.style.removeProperty('--field-tint-bg');td.style.removeProperty('--field-tint-ink');}
       });
@@ -15621,8 +15623,8 @@ function paintPropertyState(state){
       tint.style.top=Math.max(top+gap,Math.min(y,bottom-gap-height))+'px';
     }
   }
-  function close(){const cell=cellForActive(),restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
-  function cancelTint(){if(!draft)return;const field=draft;draft=null;tint.classList.remove('show');paint();
+  function close(){communityInkHelp.dismiss();const cell=cellForActive(),restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function cancelTint(){if(!draft)return;communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
   function dismissFieldLayer(){
@@ -15973,6 +15975,7 @@ function paintPropertyState(state){
     textControls.innerHTML='<span id="fieldTextColorLabel">文字顏色</span><div class="fo-type-options" role="group" aria-labelledby="fieldTextColorLabel"><button type="button" data-text-color="auto" aria-pressed="false">自動</button><button type="button" data-text-color="black" aria-pressed="false">黑字</button><button type="button" data-text-color="white" aria-pressed="false">白字</button></div>';
     const previewLabel=tint.querySelector('.fo-preview-cell').previousElementSibling;
     previewLabel.before(textControls);
+    if(active.field==='name')communityInkHelp.attach(textControls.querySelector('#fieldTextColorLabel'),'individual');
     tint.classList.add('show');tint.scrollTop=0;updateTint();place();
     tint.querySelector(mobileFields.matches?'[data-cancel-tint]':'input[type="range"]').focus({preventScroll:true});
   }
@@ -16031,7 +16034,9 @@ function paintPropertyState(state){
       for(const button of tint.querySelectorAll('[data-tint-scope]'))button.setAttribute('aria-pressed',String(button.dataset.tintScope===draft.tintScope));
       tint.querySelector('.fo-note').textContent=draft.tintScope==='row'?'同狀態的物件整列套用此底色，優先於各欄底色。':'只變更同狀態物件的狀態格底色。';
     }
-    const visual=appearance(draft),preview=tint.querySelector('.fo-preview-cell');preview.style.background=visual?.bg||'var(--card)';preview.style.color=draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:visual?.ink||'var(--ink)';if(draft.field!=='status'){const cell=cellForActive();preview.style.fontWeight=cell?getComputedStyle(cell).fontWeight:'';}
+    const visual=appearance(draft),preview=tint.querySelector('.fo-preview-cell');preview.style.background=visual?.bg||'var(--card)';const individualInk=visual?.ink||'var(--ink)';
+    preview.style.color=draft.field==='name'&&!draft.text?'var(--name-column-ink, '+individualInk+')':
+      draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:individualInk;if(draft.field!=='status'){const cell=cellForActive();preview.style.fontWeight=cell?getComputedStyle(cell).fontWeight:'';}
     tint.querySelectorAll('[data-text-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.textColor===(draft.text||'auto'))));
     paint();
     if(draft.field==='status')updateStatusPreview(preview,visual);
@@ -18601,6 +18606,69 @@ function paintPropertyState(state){
   });
 })();
 </script>
+
+<style>
+.ink-help-label{position:relative;white-space:nowrap}
+:is(#fieldTintPanel,#columnTypeDialog) .ink-help-icon{
+  position:absolute;left:100%;top:50%;transform:translateY(-50%);margin:0 0 0 4px;
+  display:grid;place-items:center;width:14px;height:20px;min-width:0;min-height:0;
+  padding:0;border:0;border-radius:3px;background:transparent;color:#909090;cursor:help
+}
+.ink-help-icon svg{display:block;width:14px;height:14px}
+#columnTypeDialog .ink-help-icon:focus:not(:focus-visible){outline:none}
+#fieldTintPanel .fo-text-settings:has(.ink-help-label){grid-template-columns:76px minmax(0,1fr)}
+.ink-help-note{
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;
+  max-width:min(290px,calc(100vw - 16px));border:1px solid var(--line);border-radius:8px;
+  padding:8px 11px;background:var(--card);color:var(--ink-soft);box-shadow:0 3px 12px #26323c26;
+  white-space:normal;font:normal 13px/1.55 system-ui,sans-serif;z-index:18000
+}
+</style>
+<script>
+const communityInkHelp=(()=>{
+  const messages={column:'未指定字色的社區，沿用本欄字色。',individual:'選黑字或白字，優先於案名欄的內容字色。'};
+  let active=null;
+  function dismiss(){
+    if(!active)return;
+    active.button.setAttribute('aria-expanded','false');active.button.removeAttribute('aria-controls');
+    active.note.remove();active=null;
+  }
+  function position(){
+    if(!active)return;
+    const {button,note}=active;
+    if(!button.getClientRects().length){dismiss();return;}
+    const a=button.getBoundingClientRect(),b=note.getBoundingClientRect();
+    note.style.left=Math.max(8,Math.min(a.left,innerWidth-b.width-8))+'px';
+    note.style.top=(a.bottom+6+b.height<=innerHeight-8?a.bottom+6:Math.max(8,a.top-b.height-6))+'px';
+  }
+  function attach(label,kind){
+    if(label.querySelector('.ink-help-icon'))return;
+    const words=document.createElement('span');words.className='ink-help-label';
+    words.append(...label.childNodes);label.append(words);
+    const button=document.createElement('button');
+    button.type='button';button.className='ink-help-icon';
+    button.setAttribute('aria-label',words.textContent+'字色說明');button.setAttribute('aria-expanded','false');
+    button.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7v4"/><circle cx="8" cy="4.8" r=".7" fill="currentColor" stroke="none"/></svg>';
+    words.append(button);
+    button.onclick=event=>{
+      event.stopPropagation();
+      const again=active?.button===button;
+      dismiss();if(again)return;
+      const note=document.createElement('span');note.id='community-ink-note';note.className='ink-help-note';
+      note.setAttribute('role','note');note.textContent=messages[kind];
+      note.setAttribute('popover','manual');words.append(note);note.showPopover?.();
+      button.setAttribute('aria-controls',note.id);button.setAttribute('aria-expanded','true');
+      active={button,note};position();
+    };
+  }
+  document.addEventListener('pointerdown',e=>{if(active&&!e.target.closest('.ink-help-icon,.ink-help-note'))dismiss();},true);
+  document.addEventListener('focusin',e=>{if(active&&e.target!==active.button)dismiss();},true);
+  window.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss();}},true);
+  window.addEventListener('resize',position);document.addEventListener('scroll',position,true);
+  return {attach,dismiss};
+})();
+</script>
+
 <style>
 #columnTypeDialog .cl-dialog:focus{outline:none;}
 #columnTypeDialog .cl-dialog :is(button,select,input,[tabindex="0"]):focus{outline:1px solid var(--ink-soft);outline-offset:1px;box-shadow:none;}
@@ -18765,8 +18833,11 @@ function paintPropertyState(state){
       const targets=selectors(field);
       for(const part of parts){
         const look=looks[part];if(!look)continue;
+        const nameBody=field==='name'&&part==='body';
+        const color=nameBody&&look.color?'var(--community-name-ink, '+look.color+')':look.color;
+        if(nameBody&&look.color)css.push('#fieldTintPanel{--name-column-ink:'+look.color+';}');
         const target=targets[part],selector=part==='body'?target+', '+target+' :is(span,a,b,strong,em)':target;
-        css.push(selector+'{'+(look.size?'font-size:'+look.size+'px!important;':'')+(look.color?'color:'+look.color+'!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'')+'}');
+        css.push(selector+'{'+(look.size?'font-size:'+look.size+'px!important;':'')+(color?'color:'+color+'!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'')+'}');
       }
     }
     rules.textContent=css.join('\n');
@@ -18794,7 +18865,7 @@ function paintPropertyState(state){
       const selected=weight>=650?900:weight>=400?500:300;
       group.querySelectorAll('[data-ct-weight]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.ctWeight)===selected)));
       group.querySelector('.ct-swatch').style.backgroundColor=look.color||base.color;
-      const sample=panel.querySelector('[data-preview='+part+']');sample.style.color=look.color||base.color;
+      const sample=panel.querySelector('[data-preview='+part+']');sample.style.color=base.individualInk||look.color||base.color;
       sample.style.fontFamily=base.family;sample.style.fontSize=look.size?look.size+'px':base.size;sample.style.fontWeight=look.weight??base.weight;sample.style.backgroundColor=base.bg;sample.textContent=base.text;
     }
   }
@@ -18841,7 +18912,8 @@ function paintPropertyState(state){
     const field=th.dataset.col;if(!T_FIELDS.includes(field)||current)return;
     const title=th.querySelector('.th-label').textContent,targets=selectors(field);
     reload(field);paint(field);
-    const base={},body=previewBody(targets.body);
+    const inherited=field==='name'?previewBody(targets.body+':not(td[data-community-ink] > *)'):null;
+    const base={},body=inherited?.text?inherited:previewBody(targets.body);
     const pixel=document.createElement("canvas").getContext("2d");
     for(const part of parts){
       const cell=part==='body'?body.cell:th.querySelector('.th-label');
@@ -18854,18 +18926,21 @@ function paintPropertyState(state){
       const color=defaultLink?getComputedStyle(tableWrap).getPropertyValue('--table-value-ink').trim():style.color;
       pixel.fillStyle=color;pixel.fillRect(0,0,1,1);
       const [r,g,b]=pixel.getImageData(0,0,1,1).data;
-      base[part]={size:style.fontSize,color,hex:rgbToHex(r,g,b),weight:style.fontWeight,family:style.fontFamily,bg,text:part==='head'?title:(body.text||title+'範例')};
+      base[part]={individualInk:part==='body'&&field==='name'?(parent?.hasAttribute('data-community-ink')?color:''):'',size:style.fontSize,color,hex:rgbToHex(r,g,b),weight:style.fontWeight,family:style.fontFamily,bg,text:part==='head'?title:(body.text||title+'範例')};
     }
     paint();
     const original=saved.get(field)||{};
     current={field,base,original,draft:{head:{...original.head},body:{...original.body}}};
     panel.querySelector('.ct-preview-label').textContent=body.text?'即時預覽':'格式示例 · 目前清單此欄皆空白';
     parts.forEach(syncHex);
+    const bodyLegend=controls.querySelector('[data-part="body"] legend');
+    bodyLegend.textContent=labels.body;
+    if(field==='name')communityInkHelp.attach(bodyLegend,'column');
     panel.querySelector('h2').textContent=title+' · 欄位文字';
     panel.querySelector('.cl-error').textContent='';preview();lockOverlay(th.querySelector('button')||document.activeElement);
     panel.classList.add('open');panel.querySelector('[role=dialog]').focus({preventScroll:true});
   }
-  function close(){if(!current)return;closePicker();current=null;panel.classList.remove('open');unlockOverlay();}
+  function close(){if(!current)return;communityInkHelp.dismiss();closePicker();current=null;panel.classList.remove('open');unlockOverlay();}
   function save(){
     if(picker&&!picker.validate())return;
     for(const box of controls.querySelectorAll('[data-ct-hex]'))if(!box.reportValidity())return;
