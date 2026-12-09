@@ -3313,7 +3313,18 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #bulkFillPicker::backdrop{background:rgba(22,35,44,.44);}
 #bulkFillPicker form{display:flex;flex-direction:column;max-height:inherit;padding:12px;box-sizing:border-box;}
 #bulkFillPicker .fo-head{padding:0 0 8px;border-bottom:1px solid var(--line);}
-#bulkFillPicker .bulk-values{overflow:auto;min-height:48px;overscroll-behavior:contain;}
+#bulkFillPicker .bulk-list-frame{position:relative;display:grid;grid-template-rows:minmax(0,1fr);min-height:42px;}
+#bulkFillPicker .bulk-list-frame[hidden]{display:none;}
+#bulkFillPicker .bulk-values{overflow:auto;overscroll-behavior:contain;}
+#bulkFillPicker,#bulkFillPicker .bulk-values{scrollbar-width:none;}
+#bulkFillPicker::-webkit-scrollbar,#bulkFillPicker .bulk-values::-webkit-scrollbar{display:none;}
+#bulkFillPicker .bulk-scroll-hint{position:absolute;left:50%;transform:translateX(-50%);width:24px;height:14px;display:grid;place-items:center;border-radius:8px;background:var(--surface-2);color:var(--ink-soft);pointer-events:none;}
+#bulkFillPicker .bulk-scroll-hint[hidden]{display:none;}
+#bulkFillPicker .bulk-scroll-hint::after{content:"";width:6px;height:6px;box-sizing:border-box;border:solid currentColor;border-width:0 1.5px 1.5px 0;}
+#bulkFillPicker .bulk-scroll-hint.up{top:0;}
+#bulkFillPicker .bulk-scroll-hint.down{bottom:0;}
+#bulkFillPicker .bulk-scroll-hint.up::after{transform:translateY(1px) rotate(225deg);}
+#bulkFillPicker .bulk-scroll-hint.down::after{transform:translateY(-1px) rotate(45deg);}
 #bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
 #bulkFillPicker .bulk-clear{position:relative;min-height:42px;}
@@ -5267,7 +5278,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09Z";
+const APP_VERSION = "2026.12.09AA";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19804,12 +19815,23 @@ const bulkPicker=document.createElement('dialog');
 bulkPicker.id='bulkFillPicker';
 bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
 bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
- <p class="fo-note" data-scope></p><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
+ <p class="fo-note" data-scope></p><div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
+ <span class="bulk-scroll-hint up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down" aria-hidden="true" hidden></span></div>
  <div class="fo-add"><input class="fo-input" autocomplete="off"><p class="fo-error" role="alert"></p>
  <div class="fo-actions"><button type="button" class="fo-secondary" data-dismiss>取消</button><button type="submit" class="fo-primary">套用</button></div></div></form>`;
 document.body.append(bulkPicker);
 const choices=bulkPicker.querySelector('.bulk-values'),custom=bulkPicker.querySelector('.fo-input');
 const applyChoice=bulkPicker.querySelector('[type=submit]'),choiceError=bulkPicker.querySelector('[role=alert]');
+const listFrame=choices.parentElement;
+const upHint=listFrame.querySelector('.up'),downHint=listFrame.querySelector('.down');
+function refreshChoiceHints(){
+ const remaining=choices.scrollHeight-choices.clientHeight;
+ const scrollable=bulkPicker.open&&!listFrame.hidden&&remaining>1;
+ upHint.hidden=!scrollable||choices.scrollTop<=1;
+ downHint.hidden=!scrollable||choices.scrollTop>=remaining-1;
+}
+choices.addEventListener('scroll',refreshChoiceHints,{passive:true});
+new ResizeObserver(refreshChoiceHints).observe(choices);
 function placeBulkPicker(){
  const view=window.visualViewport;
  if(!view||!bulkPicker.open)return;
@@ -19836,7 +19858,7 @@ function openBulkFill(f){
    const item=byId.get(JSON.parse(k)[0]);
    return f==='name'?namedCommunity(item):plain(item,f);
  }));
- choices.replaceChildren();choices.hidden=!choiceLabel;
+ choices.replaceChildren();listFrame.hidden=!choiceLabel;
  for(const opt of choiceLabel?[{name:''},...values]:[]){
    const line=document.createElement('label');line.className=opt.name?'bulk-value':'fo-clear bulk-clear';
    const radio=document.createElement('input');radio.type='radio';radio.name='bulk-choice';
@@ -19859,13 +19881,13 @@ function openBulkFill(f){
  if(choiceLabel)custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
  else custom.removeAttribute('maxlength');
  choiceError.textContent='';applyChoice.disabled=!!choiceLabel&&!choices.querySelector(':checked');
- bulkPicker.showModal();placeBulkPicker();
+ bulkPicker.showModal();placeBulkPicker();choices.scrollTop=0;refreshChoiceHints();
  if(!choiceLabel)custom.focus({preventScroll:true});
 }
 choices.onchange=()=>{custom.value='';choiceError.textContent='';applyChoice.disabled=false;};
 custom.oninput=()=>{
  const selected=choices.querySelector(':checked');if(selected)selected.checked=false;
- choiceError.textContent='';applyChoice.disabled=!choices.hidden&&!custom.value.trim();
+ choiceError.textContent='';applyChoice.disabled=!listFrame.hidden&&!custom.value.trim();
 };
 bulkPicker.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>bulkPicker.close());
 bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open&&menu.hidden)hideMenu(true);});
