@@ -5238,7 +5238,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.09E";
+const APP_VERSION = "2026.12.09F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9981,6 +9981,7 @@ function renderDetailBody(d, areaExpanded=false){
   const headingIcon = paths => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
   const infoIcon=headingIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/>');
   const linkIcon=headingIcon('<path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l1.5-1.5"/>');
+  const locationIcon=headingIcon('<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>');
   const rulerIcon=headingIcon('<path d="m3 15 12-12 6 6L9 21zM13 5l2.5 2.5M10 8l2 2M7 11l2.5 2.5"/>');
   const IC_USER  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.6-3.4 4.3-5 7.5-5s5.9 1.6 7.5 5"/></svg>';
   const IC_DOC   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="4" width="13" height="16" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>';
@@ -10025,7 +10026,7 @@ function renderDetailBody(d, areaExpanded=false){
   }
   const locationGrid=grid([["planUnit","area"]]);
   const areaToggle = locationGrid ? `<button type="button" class="dtl-area-toggle" aria-label="區域資料" aria-expanded="${areaExpanded}" aria-controls="dtlAreaFields"><svg class="dtl-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : "";
-  const location = locationGrid ? `<div id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">區域</div>${locationGrid}</div>` : "";
+  const location = locationGrid ? `<div id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">${locationIcon}區域</div>${locationGrid}</div>` : "";
   const basicGrid = grid([
     ["price","layout","floor"], ["addr"], ["floorPrice","cost"]
   ], "dtl-basic");
