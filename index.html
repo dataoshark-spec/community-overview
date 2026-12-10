@@ -5364,7 +5364,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZA";
+const APP_VERSION = "2026.12.10ZB";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19964,7 +19964,7 @@ function drawImageSheet(shot,cv,options,sheet=null){
  const total=widths.reduce((a,b)=>a+b,0),width=Math.max(450,(Math.max(total,minGroupWidth))+2*margin);
  widths.forEach((v,i)=>widths[i]=v*(width-2*margin)/total);
  function wrap(s,limit){const out=[''];for(const ch of String(s)){if(ch==='\n'){out.push('');continue}let i=out.length-1;if(out[i]&&ctx.measureText(out[i]+ch).width>limit)out.push(ch);else out[i]+=ch;}return out;}
- font(700,27);const titleLines=wrap(options.title.trim()||'物件清單',width-2*margin);
+ font(700,27);const titleLines=wrap(options.title.trim()||defaultImageTitle(ds),width-2*margin);
  const top=(compact?32:48)+titleLines.length*35,head=compact?30:40;
  let h=top+head;const layouts=[];
  for(const [key,rows] of buckets){
@@ -20032,10 +20032,12 @@ function draw(){
  dimensions.textContent=cv.width+' × '+cv.height+' px';
  summary.replaceChildren(count,range,dimensions);
 }
+function defaultImageTitle(rows){
+ const name=rows[0]?.community;
+ return name&&rows.every(row=>row.community===name)?name+'｜物件清單':'物件清單';
+}
 function imageDefaults(shot){
- const names=new Set(shot.rows.map(r=>r.community));const named=shot.counts[shot.fs.indexOf('name')]===shot.rows.length&&!names.has('');
- const title=named&&names.size===1?[...names][0]+'｜物件清單':'物件清單';
- return {...readExportStyle(),title,group:'none'};
+ return {...readExportStyle(),title:defaultImageTitle(shot.rows),group:'none'};
 }
 function openExport(){
  shot=snapshot();if(!shot.fs.length)return;hideMenu(false);
@@ -20091,7 +20093,7 @@ copyButtons.forEach(b=>b.addEventListener('click',copySelectedImage));
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupSelect.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
 dialog.querySelector('.ix-download').onclick=async()=>{
- if(!field.value.trim()){field.value='物件清單';draw();}
+ if(!field.value.trim()){field.value=defaultImageTitle(shot.rows);draw();}
  const filename=field.value.trim().replace(/[\\/:*?"<>|]/g,'_')+'.png';
  try{
    const url=URL.createObjectURL(await pngBlob(cv)),link=document.createElement('a');
