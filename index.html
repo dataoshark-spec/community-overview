@@ -74,8 +74,9 @@ function localOpenError(error){
     ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 點擊下載」。"
     : "檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
-function sixLinkResult(result){
-  if(result.ok && ["已在檔案總管選取檔案","已顯示相片","已交給 Windows 開啟"].includes(result.message))return "已顯示檔案";
+function sixLinkResult(result, opened=false){
+  if(opened && result.ok && result.message==="已顯示資料夾")return "已開啟資料夾";
+  if(result.ok && ["已在檔案總管選取檔案","已顯示相片","已交給 Windows 開啟"].includes(result.message))return opened?"已開啟檔案":"已顯示檔案";
   return result.message;
 }
 async function openCommunityTarget(value,sixLink=false){
@@ -83,7 +84,7 @@ async function openCommunityTarget(value,sixLink=false){
   if(!file){openExtUrl(value);return;}
   if(openingLocalFile)return;
   openingLocalFile=true;
-  try{const result=await requestLocalFile(file);toast((sixLink?sixLinkResult(result):result.message)||"請檢查這台電腦的開檔工具。");}
+  try{const result=await requestLocalFile(file);toast((sixLink?sixLinkResult(result,true):result.message)||"請檢查這台電腦的開檔工具。");}
   catch(error){toast(localOpenError(error));}
   finally{openingLocalFile=false;}
 }
@@ -5400,7 +5401,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11N";
+const APP_VERSION = "2026.12.11O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16424,7 +16425,7 @@ function paintPropertyState(state){
     displayOrder=data?.order||originalOrder;
     if(data){names=data.names.slice();communities=new Map(data.communities.map(entry=>[entry.name,entry.urls.slice()]));appearance=normalizeAppearance(data.appearance);}
   }
-  function openSixWeb(value){
+  function openSixWeb(value, successText='已顯示網址'){
     const href=lookupWebUrl(value);
     if(!href)return;
     const tab=window.open('about:blank','_blank');
@@ -16435,7 +16436,7 @@ function paintPropertyState(state){
       referrer.name='referrer';referrer.content='no-referrer';
       tab.document.head.append(referrer);
       tab.location.replace(href);
-      toast('已顯示網址');
+      toast(successText);
     }catch{tab.close();toast('無法開啟網址。');}
   }
   refreshLinks();
@@ -16851,7 +16852,7 @@ function paintPropertyState(state){
       const webAddress=()=>lookupWebUrl(safeUrl(input.value));
       let inspectionTimer;
       function showKind(kind){
-        location.textContent=kind==='file'?'開啟檔案位置':kind==='folder'?'開啟路徑位置':'開啟位置';
+        location.textContent=kind==='file'?'開啟檔案位置':kind==='folder'?'開啟資料夾位置':'開啟位置';
       }
       function updateActions(){
         copy.hidden=clear.disabled=!input.value.trim();
@@ -16966,7 +16967,7 @@ function paintPropertyState(state){
     if(action.tagName==='A'){
       const target=action.getAttribute('href');
       if(localLinkPath(target)){event.preventDefault();openCommunityTarget(target,true);}
-      else if(!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){event.preventDefault();openSixWeb(target);}
+      else if(!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){event.preventDefault();openSixWeb(target,'已開啟網址');}
       return;
     }
     event.preventDefault();if(!editMode||!manualTableEdit)return;
