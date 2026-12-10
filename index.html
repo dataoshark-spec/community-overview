@@ -1973,7 +1973,7 @@ async function openCommunityTarget(value){
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
 .fo-dot{width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);outline:1px solid var(--dot);display:block;}
-.fo-dot.none{background:var(--surface-2);outline:1px solid var(--border-2);}
+
 .fo-add{border-top:1px solid var(--line);padding:9px 3px 3px;margin-top:6px;display:grid;gap:7px;}
 .fo-input{box-sizing:border-box;width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 11px;}
 .fo-primary,.fo-secondary{font:inherit;font-weight:700;border-radius:9px;min-height:40px;padding:8px 12px;cursor:pointer;}
@@ -3400,7 +3400,11 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #bulkFillPicker .bulk-clear:has(:checked){background:var(--surface-3);color:var(--ink);font-weight:700;}
 #bulkFillPicker .bulk-clear:has(:focus-visible){outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #bulkFillPicker .bulk-swatch{width:14px;height:14px;border-radius:50%;background:var(--dot,transparent);pointer-events:none;}
-#bulkFillPicker .bulk-swatch.uncolored{border:1px solid var(--ink-soft);}
+.fo-dot.none,#bulkFillPicker .bulk-swatch.uncolored{
+  box-sizing:border-box;border:2px solid var(--card);outline:0;
+  background:linear-gradient(135deg,transparent 43%,var(--text-faint) 44%,var(--text-faint) 55%,transparent 56%);
+  box-shadow:0 0 0 1px var(--line);
+}
 #bulkFillPicker .fo-add{margin-bottom:0;}
 #bulkFillPicker .fo-actions{margin:0;}
 #bulkFillPicker .fo-primary:disabled{opacity:.5;cursor:default;}
@@ -5350,7 +5354,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10U";
+const APP_VERSION = "2026.12.10V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
