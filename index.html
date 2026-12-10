@@ -5393,7 +5393,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11I";
+const APP_VERSION = "2026.12.11J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8369,7 +8369,7 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   lpTableTarget={itemId,slot,initialLabel:label};
   lpNoneWrap.hidden=false;lpNone.checked=linkIsNone(item,slot);
   setLinkTitle(label);
-  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"貼上網址或電腦檔案路徑":"貼上網址…";
+  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案路徑":"貼上網址…";
   if(slot===COMMUNITY_PROPERTY_LINK_SLOT&&label==="網站")lpKind.hidden=true;
   setLinkCaseName(item.name, tableFields().includes("name"));
   lpInput.value = item[linkUrlField(slot)]||"";
