@@ -5369,7 +5369,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZD";
+const APP_VERSION = "2026.12.10ZE";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16250,6 +16250,7 @@ function paintPropertyState(state){
     instances.get(host)?.destroy();
     const abort=new AbortController(),signal=abort.signal,id='clcpInline'+(++sequence),panel=document.createElement('section');
     const originalHex=normalizeHex(options.originalHex);
+    const defaultFieldHex=options.textLabel?null:originalHex;
     const initial=normalizeHex(options.color);let color=initial,hsv=hexToHSV(initial||originalHex||'#AFBBC1'),alive=true,activePointer=null;
     panel.className='clcp-inline';panel.setAttribute('role','group');panel.setAttribute('aria-labelledby',id+'Title');
     panel.innerHTML=`<div class="clcp-inline-head"><h3 id="${id}Title">六格共用底色</h3><button type="button" class="clcp-reset" data-clcp-reset>原底色</button></div><div class="clcp-sv" role="slider" tabindex="0" aria-label="飽和度與明亮度" aria-valuemin="0" aria-valuemax="100" aria-describedby="${id}Keys"><span class="clcp-marker"></span></div><p id="${id}Keys" class="clcp-sr">左右鍵調整飽和度，上下鍵調整明亮度。</p><label class="clcp-range-row"><span class="clcp-sr">色相</span><input class="clcp-range clcp-hue" type="range" min="0" max="360" step="1" aria-label="底色色相"></label><label class="clcp-value-row"><input class="clcp-range clcp-value" type="range" min="0" max="100" step="1" aria-label="底色明亮度"><span class="clcp-value-label"></span></label><div class="clcp-hex-row"><span class="clcp-current" aria-hidden="true"></span><input class="clcp-hex" aria-label="底色 HEX 色碼" maxlength="7" spellcheck="false" autocomplete="off" placeholder="原底色" aria-describedby="${id}Error"></div><div class="clcp-presets" role="group" aria-label="常用底色">${presets.map(([name,value])=>`<button type="button" data-clcp-preset="${value}" aria-label="${name}" title="${name}" style="--clcp-preset:${value}"><span aria-hidden="true">✓</span></button>`).join('')}</div><p id="${id}Error" class="clcp-error" role="alert"></p>`;
@@ -16261,6 +16262,7 @@ function paintPropertyState(state){
     }
     host.replaceChildren(panel);
     const refs={sv:panel.querySelector('.clcp-sv'),marker:panel.querySelector('.clcp-marker'),hue:panel.querySelector('.clcp-hue'),value:panel.querySelector('.clcp-value'),valueLabel:panel.querySelector('.clcp-value-label'),hex:panel.querySelector('.clcp-hex'),swatch:panel.querySelector('.clcp-current'),error:panel.querySelector('.clcp-error')};
+    if(defaultFieldHex)refs.hex.placeholder=defaultFieldHex;
     function render(updateHex=true){
       refs.sv.style.setProperty('--clcp-hue',`hsl(${hsv.h},100%,50%)`);refs.marker.style.left=hsv.s+'%';refs.marker.style.top=(100-hsv.v)+'%';
       refs.sv.setAttribute('aria-valuenow',String(Math.round(hsv.s)));refs.sv.setAttribute('aria-valuetext',`飽和度 ${Math.round(hsv.s)}%，明亮度 ${Math.round(hsv.v)}%`);
@@ -16268,7 +16270,7 @@ function paintPropertyState(state){
       refs.value.style.setProperty('--clcp-bright',hsvToHex({...hsv,v:100}));refs.valueLabel.textContent='明亮 '+Math.round(hsv.v)+'%';
       const visibleColor=color||originalHex;
       refs.swatch.style.background=visibleColor||'var(--surface-3)';refs.swatch.classList.toggle('is-original',!visibleColor);
-      if(updateHex)refs.hex.value=color||'';
+      if(updateHex)refs.hex.value=color||defaultFieldHex||'';
       panel.querySelectorAll('[data-clcp-preset]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.clcpPreset===color)));
       panel.querySelector('[data-clcp-reset]').setAttribute('aria-pressed',String(options.resetTo?color===options.resetTo:!color));
     }
@@ -16283,7 +16285,7 @@ function paintPropertyState(state){
     function validate(){
       if(!alive)return false;const raw=refs.hex.value.trim(),hex=normalizeHex(raw);
       if(raw&&!hex){refs.hex.setAttribute('aria-invalid','true');refs.error.textContent='請填入完整色碼，例如 #AFBBC1。';return false;}
-      if((hex||null)!==color)setColor(hex||null);else refs.hex.value=hex||'';
+      if(hex!==(color||defaultFieldHex))setColor(hex);else refs.hex.value=hex||'';
       clearError();return true;
     }
     panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);},{signal});
@@ -16741,7 +16743,11 @@ function paintPropertyState(state){
       const name=community||'未填寫';
       dialog.innerHTML=header(name+' · 重劃區橫桿')+'<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後套用</span></div><div class="cl-appearance-preview"></div></div>'+
         '<div class="cl-settings-body">'+sharedSettingsHTML()+'<fieldset class="cl-shared-appearance cl-district-colors"><legend>'+esc(name)+' 的橫桿底色</legend><div class="cl-district-mode" role="group" aria-label="此區橫桿底色"><button type="button" data-district-mode="follow">沿用重劃區顏色</button><button type="button" data-district-mode="custom">自訂橫桿顏色</button></div><div class="cl-inline-color-host"></div></fieldset></div>'+footer();
-      editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
+      editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{
+        color:editor.draft.background,
+        originalHex:getComputedStyle(dialog).getPropertyValue('--surface-2').trim(),
+        onPreview:setDraftColor
+      });
       dialog.querySelector('.clcp-inline-head h3').textContent='自訂底色';
       updatePreview();
     }else if(kind==='names'){
