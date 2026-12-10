@@ -156,7 +156,7 @@ async function openCommunityTarget(value){
 <meta name="apple-mobile-web-app-title" content="社區總覽">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://apis.google.com/js/api.js" async defer></script>
 <style>
@@ -5372,7 +5372,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11B";
+const APP_VERSION = "2026.12.11C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9114,11 +9114,11 @@ function saveDensity(){ if (storageOK){ try { localStorage.setItem("community_ta
 let theme = loadTheme();
 let density = loadDensity();
 if (storageOK){ try { localStorage.removeItem("community_table_v3_app_duedays_v1"); } catch (e) {} }   // 到期天數已固定 7 天,清掉舊設定殘留
-function setDensity(d){
+function setDensity(d,renderList=true){
   density = (d === "compact") ? "compact" : "normal";
   cardsEl.classList.toggle("compact", density === "compact");
   saveDensity();
-  applyFilter();
+  if(renderList)applyFilter();
 }
 function toggleDensity(anchorId){
   const next = (density === "compact") ? "normal" : "compact";
@@ -9136,7 +9136,7 @@ function toggleDensity(anchorId){
   onLocalChange("settings");
   toast(next === "compact" ? "已切換為緊湊顯示" : "已切換為正常顯示");
 }
-setDensity(density);
+setDensity(density,false);
 
 // ---- Sort dropdown ----
 const sortSel = document.getElementById("sortSel");
@@ -13328,14 +13328,14 @@ for(const gear of [document.getElementById("coverGear"),listGear]){
 settingsBack.addEventListener("click",closeSettings);
 (function(){ const v = document.getElementById("verLine"); if (v) v.textContent = "社區總覽 · 更新日 " + APP_VERSION; })();
 // 開機還原上次畫面:上次在列表 → 直接回到該分類的列表(分類已被刪除則回「全部」);上次在封面 → 維持預設
-(function(){
+function restoreStartupList(){
   if (!storageOK) return;
   let nav = null;
   try { nav = JSON.parse(localStorage.getItem(NAV_KEY) || "null"); } catch(err){}
   if (nav && nav.screen === "list"){
     openList(nav.communityByName ? nav.cat : communityLabel(nav.cat).trim(), nav);
   }
-})();
+}
 
 // Tab preferences are shared by both views and synced separately from property data.
 function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
@@ -13612,7 +13612,7 @@ function applySettings(s,renderList=true){
   window.CommunityData?.refresh("apply");
   if(renderList)applyFilter();
 }
-applySettings(PropertyCore.local().current.settings);
+applySettings(PropertyCore.local().current.settings,false);
 visiblePreferences=PropertyCore.clone(collectSettings());
 if(PropertyCore.local().current.settings.tableColwVersion!==1)persistLocal({track:false});
 // ===== 外觀主題設定結束 =====
@@ -18031,7 +18031,7 @@ function paintPropertyState(state){
   schedule();
 })();
 </script>
-<script id="community-features-ready">applyFilter();</script>
+
 <!-- 手機橫躺時才顯示(見上方 #rotateGate 樣式);其餘裝置與方向永遠 display:none -->
 <div id="rotateGate" role="alertdialog" aria-live="polite" aria-label="請轉回直向使用">
   <div class="rg-in">
@@ -18640,7 +18640,7 @@ function paintPropertyState(state){
     group:()=>document.activeElement?.matches('[contenteditable=true]')?session+'-'+focusGroup:null
   };
   updateSortLabel();controls();
-  applyFilter();
+  restoreStartupList();
 })();
 </script>
 <script>

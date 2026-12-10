@@ -1,5 +1,5 @@
-/* 社區總覽 2026.12.11B：成功載入完整新版後才啟用，離線保留正常頁面。 */
-const VERSION="20261211B";
+/* 社區總覽 2026.12.11C：成功載入完整新版後才啟用，離線保留正常頁面。 */
+const VERSION="20261211C";
 const SCOPE=new URL(self.registration.scope);
 const PREFIX="community-table-v3-shell:"+encodeURIComponent(SCOPE.pathname)+":";
 const CACHE=PREFIX+"v6:"+VERSION;
@@ -50,6 +50,33 @@ self.addEventListener("fetch",e=>{
  if(file==="windows-file-opener.zip")return;
  if(!isPage && !["index.html","icon-180.png","icon-192.png","icon-512.png"].includes(file))return;
  const expectsPage=isPage || file==="index.html";
+ // Installed launches can use a validated local page while the server is slow.
+ // Hard reloads and other URLs still use the normal network-first path.
+ if(isPage && (file==="" || file==="index.html") && !url.search &&
+    req.cache!=="reload" && req.cache!=="no-store"){
+  const cache=caches.open(CACHE).catch(()=>null);
+  const network=checkedFetch(req,true).catch(()=>null);
+  e.waitUntil(network.then(async result=>{
+   if(!result?.valid)return;
+   const copy=result.response.clone();
+   await (await cache)?.put(req,copy);
+  }).catch(()=>{}));
+  e.respondWith((async()=>{
+   let timer;
+   const grace=new Promise(resolve=>{timer=setTimeout(resolve,180)});
+   const first=await Promise.race([network,grace]);
+   clearTimeout(timer);
+   if(first?.valid)return first.response;
+   const store=await cache;
+   const hit=store && (await cachedShell(store,req,true) || await cachedShell(store,"./index.html",true));
+   if(hit)return hit;
+   const result=await network;
+   if(result?.valid || (result?.response && !result.response.ok && !result.response.type.startsWith("opaque")))return result.response;
+   return new Response("目前無法連線，請連上網路後重新開啟社區總覽。",{status:503});
+  })());
+  return;
+ }
+
  e.respondWith((async()=>{
   const cache=await caches.open(CACHE);
   let response=null;
