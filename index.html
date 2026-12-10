@@ -5401,7 +5401,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11P";
+const APP_VERSION = "2026.12.11Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16425,7 +16425,7 @@ function paintPropertyState(state){
     displayOrder=data?.order||originalOrder;
     if(data){names=data.names.slice();communities=new Map(data.communities.map(entry=>[entry.name,entry.urls.slice()]));appearance=normalizeAppearance(data.appearance);}
   }
-  function openSixWeb(value, successText='已顯示網址'){
+  function openSixWeb(value){
     const href=lookupWebUrl(value);
     if(!href)return;
     const tab=window.open('about:blank','_blank');
@@ -16436,7 +16436,7 @@ function paintPropertyState(state){
       referrer.name='referrer';referrer.content='no-referrer';
       tab.document.head.append(referrer);
       tab.location.replace(href);
-      toast(successText);
+      toast('已開啟網址');
     }catch{tab.close();toast('無法開啟網址。');}
   }
   refreshLinks();
@@ -16967,7 +16967,7 @@ function paintPropertyState(state){
     if(action.tagName==='A'){
       const target=action.getAttribute('href');
       if(localLinkPath(target)){event.preventDefault();openCommunityTarget(target,true);}
-      else if(!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){event.preventDefault();openSixWeb(target,'已開啟網址');}
+      else if(!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){event.preventDefault();openSixWeb(target);}
       return;
     }
     event.preventDefault();if(!editMode||!manualTableEdit)return;
