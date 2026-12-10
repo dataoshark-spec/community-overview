@@ -2040,8 +2040,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
 
 #communityLinkNames{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
 #communityLinkNames[hidden]{display:none;}
-.ptable tbody .cl-plan-row > td{padding:0;height:var(--district-height);border-block:1px solid var(--line);background:var(--district-bg,var(--surface-2));}
-.cl-district-bar{position:relative;box-sizing:border-box;display:block;width:100%;height:calc(var(--district-height) - 2px);margin:0;padding:0 48px;border:0;border-radius:0;background:var(--district-bg,var(--surface-2));color:var(--district-ink,var(--ink));font:inherit;font-size:var(--district-size);font-weight:var(--district-weight);line-height:calc(var(--district-height) - 2px);text-align:center;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.ptable tbody .cl-plan-row > td{padding:0;height:var(--district-height);border-block:0;background:var(--district-bg,var(--surface-2));}
+.cl-district-bar{position:relative;box-sizing:border-box;display:block;width:100%;height:var(--district-height);margin:0;padding:0 48px;border:0;border-radius:0;background:var(--district-bg,var(--surface-2));color:var(--district-ink,var(--ink));font:inherit;font-size:var(--district-size);font-weight:var(--district-weight);line-height:var(--district-height);text-align:center;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
 button.cl-district-bar{cursor:pointer;}
 .cl-district-bar:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
 .cl-district-edit{position:absolute;inset-block:0;inset-inline-start:12px;display:grid;place-items:center;letter-spacing:0;font-size:12px;font-weight:600;opacity:0;pointer-events:none;}
@@ -2060,7 +2060,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-district-colors .cl-inline-color-host{margin-top:10px;}
 .cl-district-colors [hidden],.cl-shared-appearance [data-district-text][hidden]{display:none;}
 .ptable tbody .cl-community-row{height:32px;}
-.ptable tbody .cl-community-row>td{padding:0;border-top:1px solid var(--border-2);border-bottom:1px solid var(--border-2);background:var(--surface-3)!important;}
+.ptable tbody .cl-community-row>td{padding:0;border-block:0;background:var(--card)!important;}
 .cl-link-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));height:30px;width:100%;}
 .cl-link-slot{display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;height:30px;min-width:0;width:100%;padding:0 8px;border:0;border-right:1px solid var(--border-2);background:transparent;color:var(--ink-soft);font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;}
 .cl-link-slot:last-child{border-right:0;}.cl-link-slot:hover{background:var(--accent-tint);}.cl-link-slot:focus-visible{box-shadow:var(--focus-ring-inset);}
@@ -2119,7 +2119,8 @@ button.cl-district-bar{cursor:pointer;}
 
 /* Shared link appearance only; object rows, column widths and headers stay intact. */
 .ptable tbody .cl-community-row{height:var(--cl-row-height,32px);}
-.cl-community-row .cl-link-grid,.cl-appearance-preview .cl-link-grid{height:calc(var(--cl-row-height,32px) - 2px);}
+.cl-community-row .cl-link-grid{height:var(--cl-row-height,32px);}
+.cl-appearance-preview .cl-link-grid{height:calc(var(--cl-row-height,32px) - 2px);}
 .cl-community-row .cl-link-slot,.cl-appearance-preview .cl-link-slot{
   position:relative;isolation:isolate;height:100%;min-height:0;line-height:1;
   font-size:var(--cl-slot-size,13px);font-weight:var(--cl-slot-weight,700);background:var(--cl-slot-bg,transparent);color:var(--cl-slot-ink,var(--ink-soft));
@@ -2133,7 +2134,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-community-row .cl-link-grid:not(.cl-editable) .cl-link-slot:not(.has-link){cursor:default;}
 .cl-community-row .cl-link-slot::after{content:"";position:absolute;inset:0;pointer-events:none;background:transparent;z-index:-1;}
 @media(hover:hover){.cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(0,0,0,.075);}[data-theme="dark"] .cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(255,255,255,.10);}}
-.ptable .cl-community-row .cl-unnamed{height:calc(var(--cl-row-height,32px) - 2px);line-height:calc(var(--cl-row-height,32px) - 2px);}
+.ptable .cl-community-row .cl-unnamed{height:var(--cl-row-height,32px);line-height:var(--cl-row-height,32px);}
 .cl-dialog.cl-settings-dialog{display:flex;flex-direction:column;max-width:610px;overflow:hidden;}
 .cl-settings-dialog>.cl-editor-head,.cl-settings-dialog>.cl-preview-section,.cl-settings-dialog>.cl-editor-footer{flex:0 0 auto;}
 .cl-settings-dialog>.cl-editor-head{margin-bottom:4px;}
@@ -2674,10 +2675,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-name-fixed .fo-input:disabled{background:var(--surface-3);color:var(--ink-soft);-webkit-text-fill-color:var(--ink-soft);opacity:1;cursor:not-allowed;}
 </style>
 <style id="community-link-separators-style">
-.ptable tbody .cl-plan-row>td{
-  border-top-color:transparent;
-  border-bottom-color:color-mix(in srgb,var(--district-source) 50%,var(--line));
-}
+.ptable tbody tr[data-id]:has(+ :is(.cl-plan-row,.cl-community-row))>td{border-bottom-color:transparent;}
 .cl-district-bar{letter-spacing:.045em;}
 .cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
 .cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
@@ -2685,17 +2683,7 @@ button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
 :is(.cl-community-row,.cl-appearance-preview) .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
 .cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cl-unnamed>.cl-group-count{margin-inline-start:5px;}
-.ptable tbody .cl-community-row>td{
-  border-top-color:transparent;
-  border-bottom-color:var(--line);
-  background:var(--card)!important;
-}
-/* Keep the district fill up to the join. Only the community edge draws a line. */
-.ptable tbody .cl-plan-row:has(+ .cl-community-row)>td{border-bottom-color:transparent;}
-.ptable tbody .cl-plan-row + .cl-community-row>td,
-.ptable tbody:has(.cl-district-pinned) .cl-community-row>td.cl-community-pinned{
-  border-top-color:#39444b;
-}
+
 .ptable tbody .cl-plan-row>td.cl-district-pinned,
 .ptable tbody .cl-community-row>td.cl-community-pinned{box-shadow:none;}
 :is(.cl-community-row,.cl-appearance-preview) .cl-link-slot.cl-community-name{
@@ -5416,7 +5404,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11V";
+const APP_VERSION = "2026.12.11W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
