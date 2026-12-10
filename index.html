@@ -43,7 +43,7 @@ function communityTargetHref(value){
   return file?COMMUNITY_FILE_MARK+encodeURIComponent(file):safeUrl(value);
 }
 let openingLocalFile=false;
-async function requestLocalFile(file){
+async function requestLocalFile(file,action="open"){
   async function request(action,token,body){
     return fetch(COMMUNITY_FILE_SERVICE+action,{method:"POST",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
       headers:{"Content-Type":"text/plain;charset=UTF-8","X-Community-Opener":token},body,cache:"no-store",
@@ -51,13 +51,13 @@ async function requestLocalFile(file){
   }
 
   let token=localStorage.getItem(COMMUNITY_FILE_PAIR);
-  let response=token?await request("open",token,file):null;
+  let response=token?await request(action,token,file):null;
   if(!response||response.status===401){
     toast("首次使用，請在 Windows 視窗確認連接。");
     const pair=await request("pair","pair","");
     if(!pair.ok)throw new Error(await pair.text()||"未能連接 Windows 開檔工具。");
     token=await pair.text();localStorage.setItem(COMMUNITY_FILE_PAIR,token);
-    response=await request("open",token,file);
+    response=await request(action,token,file);
   }
   return {ok:response.ok,message:await response.text()};
 }
@@ -2273,8 +2273,17 @@ button.cl-district-bar{cursor:pointer;}
 }
 
 /* Keep the URL caption beside its input on one compact row. */
-.cl-url-row .cl-copy:disabled{opacity:.45;cursor:default;}
-.cl-url-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;}
+.cl-url-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;}
+.cl-url-row + .cl-editor-footer .cl-editor-actions{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;}
+.cl-url-row + .cl-editor-footer button{grid-column:span 4;}
+.cl-url-row + .cl-editor-footer .cl-copy{grid-column:span 12;}
+.cl-url-row + .cl-editor-footer .cl-editor-actions:has([data-cl-location]:not([hidden])) .cl-copy{grid-column:span 5;}
+.cl-url-row + .cl-editor-footer [data-cl-location]{grid-column:span 7;}
+.cl-url-row + .cl-editor-footer [hidden]{display:none;}
+.cl-url-row + .cl-editor-footer button:disabled{opacity:.45;cursor:default;}
+@media(max-width:819px),(pointer:coarse){
+  .cl-url-row + .cl-editor-footer .cl-editor-actions:not(:has([data-cl-location]:not([hidden]))) button{grid-column:span 6;}
+}
 .cl-url-row .cl-url-label{margin:0;white-space:nowrap;}
 .cl-url-row .fo-input{width:100%;min-width:0;box-sizing:border-box;}
 
@@ -5376,7 +5385,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11D";
+const APP_VERSION = "2026.12.11E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16803,12 +16812,29 @@ function paintPropertyState(state){
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
       const url=communities.get(community)?.[slot]||'';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button></div>`+footer('<button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>');
+      const tools='<button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟檔案位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
       const copy=dialog.querySelector('[data-cl-copy]');
-      const updateCopy=()=>{copy.disabled=!input.value.trim();};
-      updateCopy();
-      input.addEventListener('input',updateCopy);
+      const location=dialog.querySelector('[data-cl-location]');
+      const clear=dialog.querySelector('[data-cl-clear]');
+      function updateActions(){
+        copy.disabled=clear.disabled=!input.value.trim();
+        location.hidden=!(supportsWindowsFiles() && localLinkPath(input.value));
+      }
+      updateActions();
+      input.addEventListener('input',updateActions);
+      location.addEventListener('click',async ()=>{
+        const file=localLinkPath(input.value);
+        if(!file || !supportsWindowsFiles() || openingLocalFile)return;
+        openingLocalFile=true;location.disabled=true;
+        try{
+          const result=await requestLocalFile(file,'reveal');
+          toast(result.message);
+        }catch(error){
+          toast(error instanceof TypeError?'請到「設定 → Windows 開檔工具」下載並安裝新版，確認工具已啟動。':localOpenError(error));
+        }finally{openingLocalFile=false;location.disabled=false;}
+      });
       copy.addEventListener('click',async ()=>{
         const text=input.value;
         if(!text.trim())return;
