@@ -1992,8 +1992,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
 @media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #fltBody .fopt-main{gap:7px;}
-#fltBody .fopt-main input[type="checkbox"],#statusHideChoices input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
-#fltBody .fopt-main input[type="checkbox"]:checked,#statusHideChoices input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
+#fltBody .fopt-main input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
+#fltBody .fopt-main input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
 .fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
@@ -4132,7 +4132,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
     <header><h2 id="statusHideTitle">隱藏狀態</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
-    <p id="statusHideDesc">勾選要隱藏的物件狀態。套用後，表格和卡片都會隱藏這些物件。</p>
+    <p id="statusHideDesc">被勾選此狀態，整列欄位會隱藏。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
@@ -4140,8 +4140,8 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     </div>
   </dialog>
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
-    <header><h2 id="discreetTitle">低調模式設定</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
-    <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
+    <header><h2 id="discreetTitle">低調模式</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉低調模式">×</button></header>
+    <p id="discreetDesc">被勾選的標題，整欄欄位會隱藏。</p>
     <div id="discreetChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="discreetCancel">取消</button>
@@ -5408,7 +5408,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11Z";
+const APP_VERSION = "2026.12.12A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
