@@ -75,8 +75,8 @@ function localOpenError(error){
     : "檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
 function sixLinkResult(result, opened=false){
-  if(opened && result.ok && result.message==="已顯示資料夾")return "已開啟資料夾";
-  if(result.ok && ["已在檔案總管選取檔案","已顯示相片","已交給 Windows 開啟"].includes(result.message))return opened?"已開啟檔案":"已顯示檔案";
+  if(result.ok && result.message==="已顯示資料夾")return opened?"已開啟資料夾":"已開啟資料夾位置";
+  if(result.ok && ["已在檔案總管選取檔案","已顯示相片","已交給 Windows 開啟"].includes(result.message))return opened?"已開啟檔案":"已開啟檔案位置";
   return result.message;
 }
 async function openCommunityTarget(value,sixLink=false){
@@ -5401,7 +5401,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11O";
+const APP_VERSION = "2026.12.11P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
