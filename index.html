@@ -5415,7 +5415,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11T";
+const APP_VERSION = "2026.12.11U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5486,8 +5486,9 @@ function linkDefaultName(slot){return linkSlotById(slot)?.name||"";}
 function linkBaseName(d,slot){return d?.["linkBaseName"+slot]||LINK_NAMES[slot-1]||linkDefaultName(slot);}
 function linkName(d,slot){return linkIsRenamed(d,slot)?d["linkName"+slot]:linkDefaultName(slot);}
 function linkIsRenamed(d,slot){return !!d?.["linkName"+slot]&&d["linkName"+slot]!==linkBaseName(d,slot);}
-function linkNameEditValues(d,slot,value,initialLabel){
+function linkNameEditValues(d,slot,value,initialLabel,url){
   const baseField="linkBaseName"+slot,nameField="linkName"+slot,label=String(value||"").trim();
+  if(slot===COMMUNITY_PROPERTY_LINK_SLOT && !url)return {[baseField]:"",[nameField]:""};
   // Opening an editor or changing only a URL must not create a name override.
   if(label===initialLabel)return {[baseField]:d?.[baseField]||"",[nameField]:d?.[nameField]||""};
   const base=linkDefaultName(slot),name=label||base;
@@ -8343,7 +8344,7 @@ const lpNoneWrap=lpNone.closest("label");
 const lpLabel = document.getElementById("lpLabel");
 const lpKind = document.getElementById("lpKind");
 const lpNameEdit=document.getElementById("lpNameEdit");
-function setLinkTitle(name){ lpLabel.textContent=name||"連結";lpKind.hidden=!name;lpLabel.disabled=!name;lpLabel.hidden=false;lpNameEdit.hidden=true;lpNameEdit.value=name||""; }
+function setLinkTitle(name){ lpLabel.textContent=name||"連結";lpKind.textContent="連結";lpKind.hidden=!name;lpLabel.disabled=!name;lpLabel.hidden=false;lpNameEdit.hidden=true;lpNameEdit.value=name||""; }
 lpLabel.addEventListener("click",()=>{
   if(!lpTableTarget)return;
   lpTableTarget.initialLabel=lpLabel.textContent;
@@ -8378,8 +8379,14 @@ const websitePathLabels=new Map();
 let websiteTitleTimer;
 function refreshWebsiteTitle(typing,composing){
   clearTimeout(websiteTitleTimer);
-  if(!lpTableTarget?.autoTitle)return;
-  lpLabel.textContent="連結";
+  if(lpTableTarget?.slot!==COMMUNITY_PROPERTY_LINK_SLOT)return;
+  const autoTitle=lpTableTarget.autoTitle;
+  function showKind(kind){
+    if(autoTitle)lpLabel.textContent=kind||"連結";
+    lpKind.textContent=kind?"連結"+kind+"路徑":"連結";
+    lpKind.hidden=autoTitle && !kind;
+  }
+  showKind("");
   const raw=lpInput.value.trim();
   if(!raw || lpNone.checked || composing)return;
   const session=lpSession;
@@ -8389,19 +8396,19 @@ function refreshWebsiteTitle(typing,composing){
     if(!path){
       const href=lookupWebUrl(safeUrl(raw));
       const host=href && new URL(href).hostname;
-      if(host && (/^https?:\/\//i.test(raw) || host.includes(".") || host==="localhost"))lpLabel.textContent="網址";
+      if(host && (/^https?:\/\//i.test(raw) || host.includes(".") || host==="localhost"))showKind("網址");
       return;
     }
     const key=path.toLowerCase();
     const fileLike=!/[\\/]$/.test(raw.replace(/"$/,'')) && /\.[^\\.\s]+$/.test(path);
-    lpLabel.textContent=websitePathLabels.get(key) || (fileLike?"檔案":"資料夾");
+    showKind(websitePathLabels.get(key) ?? (fileLike?"檔案":"資料夾"));
     if(!supportsWindowsFiles())return;
     try{
       const result=await requestLocalFile(path,"kind");
       if(!result.ok || session!==lpSession || lpInput.value.trim()!==raw)return;
-      const kind=result.message==="file"?"檔案":result.message==="folder"?"資料夾":"連結";
+      const kind=result.message==="file"?"檔案":result.message==="folder"?"資料夾":"";
       websitePathLabels.set(key,kind);
-      lpLabel.textContent=kind;
+      showKind(kind);
     }catch{}
   };
   if(typing)websiteTitleTimer=setTimeout(identify,350);
@@ -8431,7 +8438,6 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   lpNoneWrap.hidden=false;lpNone.checked=linkIsNone(item,slot);
   setLinkTitle(label);
   lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案路徑／資料夾路徑":"貼上網址…";
-  if(lpTableTarget.autoTitle)lpKind.hidden=true;
   setLinkCaseName(item.name, tableFields().includes("name"));
   lpInput.value = item[linkUrlField(slot)]||"";
   lpop.classList.add("show");
@@ -8495,7 +8501,7 @@ function commitLink(refreshTable=true){
   const {itemId,slot,initialLabel}=lpTableTarget,it=items.find(d=>d.id===itemId),field=linkUrlField(slot);
   if(!linkSlotById(slot)){closeLinkPop();return;}
   if(it&&field){
-    const names=linkNameEditValues(it,slot,lpNameEdit.value,initialLabel);
+    const names=linkNameEditValues(it,slot,lpNameEdit.value,initialLabel,url);
     if((it[field]||"")!==url||linkIsNone(it,slot)!==lpNone.checked||Object.entries(names).some(([key,value])=>(it[key]||"")!==value)){
       it[field]=url||null;it["linkNone"+slot]=lpNone.checked;Object.assign(it,names);it.updatedAt=Date.now();
       saveItems();onLocalChange("data");
@@ -18524,7 +18530,8 @@ function paintPropertyState(state){
   commit(state){
    if(!lpTableTarget)return true;
    const before=state.baseItems.find(item=>item.id===state.id),{slot,initialLabel}=lpTableTarget;
-   return DesktopQuickEdit.patch(state,{[linkUrlField(slot)]:lpInput.value.trim()||null,['linkNone'+slot]:lpNone.checked,...linkNameEditValues(before,slot,lpNameEdit.value,initialLabel)});
+   const url=lpInput.value.trim();
+   return DesktopQuickEdit.patch(state,{[linkUrlField(slot)]:url||null,['linkNone'+slot]:lpNone.checked,...linkNameEditValues(before,slot,lpNameEdit.value,initialLabel,url)});
   },
   finish(){closeLinkPop();},
   contains(state,target){return lpop.contains(target);}
