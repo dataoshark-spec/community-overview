@@ -2682,6 +2682,10 @@ button.cl-district-bar{cursor:pointer;}
 button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
 :is(.cl-community-row,.cl-appearance-preview) .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
 .cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Optically center CJK labels within the band while keeping counts and controls on their own baseline. */
+:is(.cl-community-row,.cl-appearance-preview) :is(.cl-counted-name,.cl-community-name-text:not(:has(.cl-counted-name)),.cl-link-slot:not(.is-blank) .cl-slot-name){
+  transform:translateY(-0.5px);
+}
 .cl-unnamed>.cl-group-count{margin-inline-start:5px;}
 
 .ptable tbody .cl-plan-row>td.cl-district-pinned,
@@ -5404,7 +5408,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11W";
+const APP_VERSION = "2026.12.11X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
