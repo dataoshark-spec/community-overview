@@ -1302,15 +1302,15 @@ async function openCommunityTarget(value){
   .tcell[data-field="addr"],.tcell[data-field="layout"],.tcell[data-field="floor"],.tcell[data-field="agent"],.tcell[data-field="store"],.tcell[data-field="tel"]{font-size:.72rem;}
   /* 外圈焦框(勿用 inset:易被相鄰格/gen-edge 蓋成「缺一邊」);z-index 高於 gen-edge(3) */
   /* 內縮焦框:外圈會被 overflow／下一列 hover 裁掉 */
-  .tcell:not(.tneed):focus,.tcell.tneed:focus-visible{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);border-radius:5px;overflow:hidden;text-overflow:clip;position:relative;z-index:6;}
-  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:focus{box-shadow:none;}
-  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:focus::after{
+  .tcell:not(.tneed,[data-option-field]):focus,.tcell:is(.tneed,[data-option-field]):focus-visible{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);border-radius:5px;overflow:hidden;text-overflow:clip;position:relative;z-index:6;}
+  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:is(:not([data-option-field]):focus,:focus-visible){box-shadow:none;}
+  .ptable td[data-cut-edge]>.tcell[data-field][contenteditable="false"]:is(:not([data-option-field]):focus,:focus-visible)::after{
     content:"";position:absolute;inset:0 var(--cell-cut-right,0px) 0 var(--cell-cut-left,0px);
     border-radius:5px;box-shadow:inset 0 0 0 2px var(--accent);pointer-events:none;
   }
   .ptable :where(.topt-trigger,.tcat-trigger,.tdel button,.tdue-btn):focus-visible{box-shadow:var(--focus-ring-inset);}
   .ptable tbody tr:has(:focus-visible),
-  .ptable tbody tr:has(.tcell:not(.tneed):focus,.tcell.tneed:focus-visible){position:relative;z-index:5;}
+  .ptable tbody tr:has(.tcell:not(.tneed,[data-option-field]):focus,.tcell:is(.tneed,[data-option-field]):focus-visible){position:relative;z-index:5;}
 
   .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
@@ -5369,7 +5369,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZE";
+const APP_VERSION = "2026.12.10ZF";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15708,7 +15708,7 @@ function paintPropertyState(state){
       tint.style.top=Math.max(top+gap,Math.min(y,bottom-gap-height))+'px';
     }
   }
-  function close(){communityInkHelp.dismiss();const cell=cellForActive(),restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function close(){communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
   function cancelTint(){if(!draft)return;communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
@@ -15795,13 +15795,13 @@ function paintPropertyState(state){
   menu.addEventListener('contextmenu',event=>{if(optionPress||active?.mode==='order')event.preventDefault();});
 
 
-  function open(cell){
+  function open(cell,returnKeyboardFocus=false){
     const item=tFindItem(cell);if(!item)return;
     // A tap that opens a menu cannot be the first half of a cell-edit double tap.
     _tCellTap.cell=null;
     if(active)close();closeCatMenu();closeLinkPop();
     const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
-    refreshCatalogs();active={field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
+    refreshCatalogs();active={returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
     const input=menu.querySelector('[data-full-name]');
     if(input&&!mobileFields.matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
     else menu.querySelector('button').focus({preventScroll:true});
@@ -16181,7 +16181,9 @@ function paintPropertyState(state){
     }
     if(active)close();
   },true);
+  document.addEventListener('pointerdown',()=>{if(active)active.returnKeyboardFocus=false;},true);
   document.addEventListener('keydown',event=>{
+    if(active)active.returnKeyboardFocus=true;
     if(event.key==='Escape'&&active){event.preventDefault();event.stopImmediatePropagation();if(draft)cancelTint();else if(['rename','delete','order'].includes(active.mode))showMenu();else close();return;}
     if(menu.contains(event.target)){
       const grip=event.target.closest('.fo-order-grip');
@@ -16195,7 +16197,7 @@ function paintPropertyState(state){
       event.stopPropagation();if(event.key==='Enter'&&!event.isComposing&&!event.repeat){if(event.target.hasAttribute('data-full-name')){event.preventDefault();saveFullName();}else if(event.target.hasAttribute('data-add-input')){event.preventDefault();add();}else if(event.target.hasAttribute('data-rename-input')){event.preventDefault();rename();}}return;
     }
     if(tint.contains(event.target)&&!event.target.closest('#miniColorDialog')){event.stopPropagation();return;}
-    if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target);}
+    if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target,true);}
   },true);
   const placeOpen=()=>{if(active)place();};
   const tintSizeObserver=new ResizeObserver(()=>{if(draft)place();});
