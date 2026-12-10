@@ -2282,6 +2282,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-url-row + .cl-editor-footer [hidden]{display:none;}
 .cl-url-row + .cl-editor-footer button:disabled{opacity:.45;cursor:default;}
 @media(max-width:819px),(pointer:coarse){
+  .cl-url-row + .cl-editor-footer .cl-copy[hidden] ~ .cl-clear{display:none;}
   .cl-url-row + .cl-editor-footer .cl-editor-actions:not(:has([data-cl-location]:not([hidden]))) button{grid-column:span 6;}
 }
 @media(hover:hover) and (pointer:fine){
@@ -5392,7 +5393,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11H";
+const APP_VERSION = "2026.12.11I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16820,7 +16821,7 @@ function paintPropertyState(state){
     }else{
       const url=communities.get(community)?.[slot]||'';
       const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟電腦檔案位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="網址或電腦檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
       const copy=dialog.querySelector('[data-cl-copy]');
       const location=dialog.querySelector('[data-cl-location]');
@@ -16828,7 +16829,7 @@ function paintPropertyState(state){
       const openUrl=dialog.querySelector('[data-cl-open-url]');
       const webAddress=()=>lookupWebUrl(safeUrl(input.value));
       function updateActions(){
-        copy.disabled=clear.disabled=!input.value.trim();
+        copy.hidden=clear.disabled=!input.value.trim();
         location.hidden=!(supportsWindowsFiles() && localLinkPath(input.value));
         openUrl.hidden=!webAddress();
       }
