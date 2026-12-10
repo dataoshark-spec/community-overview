@@ -5370,7 +5370,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZG";
+const APP_VERSION = "2026.12.11A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10518,7 +10518,8 @@ const selCount = document.getElementById("selCount");
 const selDelete = document.getElementById("selDelete");
 const selCancel = document.getElementById("selCancel");
 let pressTimer = null, pressX = 0, pressY = 0, longPressed = false, pressId = null, pressCard = null;
-let suppressClick = false; // set by swipe-back to swallow the trailing ghost click
+let suppressCardClickUntil = 0;
+document.addEventListener('pointerdown', () => { suppressCardClickUntil = 0; }, true);
 const isLink = t => t.closest("a, .chip, .more-links, .tel, .community-card .need-link");
 
 function updateSelbar(){
@@ -13019,7 +13020,7 @@ tableWrap.addEventListener("pointerup", _tdelLpCancel);
 tableWrap.addEventListener("pointercancel", _tdelLpCancel);
 // ---- 表格批次刪除主體結束 ----
 cardsEl.addEventListener("click", e => {
-  if (suppressClick){ suppressClick = false; return; }
+  if (e.detail && performance.now() < suppressCardClickUntil){ suppressCardClickUntil = 0; return; }
   if (longPressed){ longPressed = false; e.preventDefault(); e.stopPropagation(); return; }
   const card = e.target.closest("[data-id]");
   if (!card) return;
@@ -14455,30 +14456,26 @@ bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').
       // 詳情頁開啟時橫滑 = 只關閉詳情,留在列表(避免連帶觸發 goBack 跳回封面)
       if (detailWasOpen){
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressCardClickUntil = performance.now() + 500;
         if (detailBg.classList.contains("open")) closeDetail();
         return;
       }
       // 編輯物件表單開啟時,橫向滑動 = 關閉表單(返回)
       if (modalBg.classList.contains("open")){
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressCardClickUntil = performance.now() + 500;
         closeForm();
         return;
       }
       if (swipeClosePopups()){            // 浮層開著:這一滑只負責關閉浮層
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressCardClickUntil = performance.now() + 500;
         return;
       }
       if (overlayOpen()) return;
       if (currentView() === "cover") return;
       e.preventDefault();                 // 吞掉手勢後的殘留 click
-      suppressClick = true;
-      setTimeout(function(){ suppressClick = false; }, 500);
+      suppressCardClickUntil = performance.now() + 500;
       goBack();
     }
   }, { passive: false });
@@ -19741,6 +19738,7 @@ exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
 menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div>';
 document.body.append(menu);
+bindTablePanelSwipe(menu,()=>!menu.hidden,()=>hideMenu());
 const actions=menu.firstElementChild;
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
 const keys=()=>tableFields(),rows=()=>Array.from(table.querySelectorAll('.tbody-wrap tr[data-id]'));
