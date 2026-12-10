@@ -3988,7 +3988,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
         <label>公司<input id="f_store"></label>
         <div class="form-website">
           <div class="form-website-head"><label for="f_website">網址</label><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
-          <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案／資料夾路徑">
+          <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案路徑／資料夾路徑">
         </div>
         <div class="form-note-field" role="group" aria-label="物件備註">
         <div class="f-need3">
@@ -5395,7 +5395,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11L";
+const APP_VERSION = "2026.12.11M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8371,7 +8371,7 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   lpTableTarget={itemId,slot,initialLabel:label};
   lpNoneWrap.hidden=false;lpNone.checked=linkIsNone(item,slot);
   setLinkTitle(label);
-  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案／資料夾路徑":"貼上網址…";
+  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案路徑／資料夾路徑":"貼上網址…";
   if(slot===COMMUNITY_PROPERTY_LINK_SLOT&&label==="網站")lpKind.hidden=true;
   setLinkCaseName(item.name, tableFields().includes("name"));
   lpInput.value = item[linkUrlField(slot)]||"";
@@ -16823,7 +16823,7 @@ function paintPropertyState(state){
     }else{
       const url=communities.get(community)?.[slot]||'';
       const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟電腦位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案／資料夾路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案路徑／資料夾路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
       const copy=dialog.querySelector('[data-cl-copy]');
       const location=dialog.querySelector('[data-cl-location]');
@@ -20303,7 +20303,7 @@ function openBulkFill(f){
    choices.append(line);
  }
  custom.value='';custom.inputMode=f==='parkingCount'?'numeric':'text';
- custom.placeholder=isLink?'輸入網址／檔案／資料夾路徑':choiceLabel?'自訂…':'填入內容';
+ custom.placeholder=isLink?'輸入網址／檔案路徑／資料夾路徑':choiceLabel?'自訂…':'填入內容';
  custom.setAttribute('aria-label',choiceLabel&&!isLink?'自訂'+label:custom.placeholder);
  if(choiceLabel)custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
  else custom.removeAttribute('maxlength');
