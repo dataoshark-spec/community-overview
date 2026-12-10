@@ -5408,7 +5408,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11X";
+const APP_VERSION = "2026.12.11Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6929,9 +6929,12 @@ function syncToggleUI(){
   const vb = document.getElementById("viewBtn");
   if (vb){
     const toTable = (viewMode !== "table");
-    vb.innerHTML = toTable ? VT_ICON_TABLE : VT_ICON_CARD;   // 顯示「切過去」的檢視
-    vb.title = toTable ? "切換為表格檢視" : "切換為卡片檢視";
-    vb.setAttribute("aria-label", vb.title);
+    const title=toTable ? "切換為表格檢視" : "切換為卡片檢視";
+    if(vb.title!==title){
+      vb.innerHTML=toTable ? VT_ICON_TABLE : VT_ICON_CARD;
+      vb.title=title;
+      vb.setAttribute("aria-label",title);
+    }
   }
   const mb = document.getElementById("modeBtn");
   if (mb){
@@ -7209,12 +7212,8 @@ function observeTableLinks(){
 if(!tableLinkObserver)window.addEventListener("resize",queueTableLinkFit);
 const TABLE_NUMBERS = new Set(["price","totalArea","mainPlus","mainArea","ancillaryArea","parkingCount","parkingArea","floorPrice","cost"]);
 const tableDeleteCell=`<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`;
-function trowHTML(d, columns){
+function tableValueCell(d,field,heading){
   const tTab = editMode ? ' tabindex="0"' : "";
-
-  const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
-    + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
-  const cells = columns.map(({field,heading}) => {
     if(field==="links")return `<td data-hover-heading="${heading}" class="tlinks single-property-link"><div class="single-property-link-inner">${tchip(d,COMMUNITY_PROPERTY_LINK_SLOT,editMode)}</div></td>`;
     if (field === "note"){
       const marker = needSummaryHTML(d);
@@ -7225,7 +7224,11 @@ function trowHTML(d, columns){
     const cls = field === "name" ? " tname" : TABLE_NUMBERS.has(field) ? " tnum" : "";
     const cell = `<div class="tcell${cls}" contenteditable="false"${tTab} data-field="${field}" title="${esc(value)}">${content}</div>`;
     return `<td data-hover-heading="${heading}">${cell}</td>`;
-  }).join("");
+}
+function trowHTML(d, columns){
+  const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
+    + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
+  const cells = columns.map(({field,heading})=>tableValueCell(d,field,heading)).join("");
   return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${tableDeleteCell}</tr>`;
 }
 function updateTableEditing(body,list){
@@ -7261,9 +7264,63 @@ function updateTableEditing(body,list){
   }
   return true;
 }
-function renderTable(list, emptyText, modeBody=null){
+function visibilitySnapshot(){
+  const body=tableWrap.querySelector(".tbody-wrap");
+  if(viewMode!=="table"||!body||body!==lastTableBody||!lastModeTableKey||openNeedId||tselMode||
+     tableWrap.querySelector('.row-drag-ready,[contenteditable="true"],.needexp')||tableWrap.classList.contains("bulk-on"))return null;
+  const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
+  const byId=new Map(items.map(item=>[item.id,item]));
+  if(!rows.length||tableContentKey(rows.map(row=>byId.get(row.dataset.id)),"",false)!==lastModeTableKey)return null;
+  return {body,rows,fields:tableFields()};
+}
+function updateVisibleRows(list,prior){
+  if(!prior?.rows||!list.length||!tableWrap.contains(prior.body))return false;
+  const table=prior.body.querySelector(".ptable"),fields=tableFields();
+  if(!fields.length||table.classList.contains("ro")===editMode)return false;
+  const columns=fields.map(field=>({field,heading:esc(tableHeaderLabel(field))}));
+  const wanted=new Set(list.map(item=>item.id));
+  const kept=prior.rows.filter(row=>wanted.has(row.dataset.id));
+  const byId=new Map(prior.rows.map(row=>[row.dataset.id,row]));
+  if(list.filter(item=>byId.has(item.id)).some((item,i)=>kept[i]?.dataset.id!==item.id))return false;
+  const changed=fields.join()!==prior.fields.join();
+  const addedFields=new Set(fields.filter(f=>!prior.fields.includes(f)));
+  if(changed){
+    const retained=fields.filter(f=>prior.fields.includes(f));
+    if(retained.join()!==prior.fields.filter(f=>fields.includes(f)).join())return false;
+    const removed=prior.fields.map((f,i)=>fields.includes(f)?-1:i).filter(i=>i>=0).reverse();
+    const added=columns.map((c,i)=>prior.fields.includes(c.field)?-1:i).filter(i=>i>=0);
+    const minWidth=colSumMinWidth();
+    table.querySelector("colgroup").innerHTML=colGroupHTML();
+    table.tHead.rows[0].innerHTML=tHeadHTML();
+    table.style.minWidth=minWidth+"px";
+    for(const item of list){
+      const row=byId.get(item.id);if(!row)continue;
+      for(const i of removed)row.deleteCell(i);
+      for(const i of added)row.cells[i].insertAdjacentHTML("beforebegin",tableValueCell(item,fields[i],columns[i].heading));
+    }
+  }
+  for(const row of prior.rows)if(!wanted.has(row.dataset.id))row.remove();
+  let next=null;
+  for(let i=list.length-1;i>=0;i--){
+    const item=list[i],existing=byId.get(item.id);
+    if(existing){next=existing;continue;}
+    const markup=trowHTML(item,columns);
+    if(next){next.insertAdjacentHTML("beforebegin",markup);next=next.previousElementSibling;}
+    else{table.tBodies[0].insertAdjacentHTML("beforeend",markup);next=table.tBodies[0].lastElementChild;}
+  }
+  if(changed){
+    queueTableDueFit();
+    requestAnimationFrame(()=>{if(table.isConnected)table.style.minWidth=colSumMinWidth()+"px";});
+  }
+  observeTableLinks();
+  prior.retainedRows=new Set(kept);
+  prior.addedFields=addedFields;
+  return true;
+}
+function renderTable(list, emptyText, modeBody=null,visibility=null){
   hideNeedHover();
   if(modeBody&&updateTableEditing(modeBody,list))return;
+  if(updateVisibleRows(list,visibility))return;
   const fields = tableFields();
   if (!fields.includes("note")) openNeedId = null;
   if (!fields.length){
@@ -7288,7 +7345,7 @@ function renderTable(list, emptyText, modeBody=null){
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
   if(sTop)bodyWrap.scrollTop = sTop;
   if(sLeft)bodyWrap.scrollLeft = sLeft;
-  observeTableEdges(bodyWrap);
+  observeTableEdges(bodyWrap,sLeft);
   // 重繪後還原展開中的備註列(搜尋/同步/切換造成重繪時,展開狀態不消失)
   if (openNeedId){
     const otr = tableWrap.querySelector(`tr[data-id="${openNeedId}"]`);
@@ -7447,9 +7504,8 @@ for(const type of ['pointerover','focusin']){
   });
 }
 let lastTableScroll=-Infinity;
-function observeTableEdges(body){
+function observeTableEdges(body,previousLeft){
   tableWrap._scrollUnbind?.();
-  let previousLeft=body.scrollLeft;
   function refresh(){
     for(const td of body.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,body);
   }
@@ -8693,6 +8749,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     }
     const restored=discreet.on?discreet.fields.filter(field=>!on||!fields.includes(field)):[];
     const toggled = discreet.on !== on;
+    const previous=redraw?visibilitySnapshot():null;
     discreet = {on,fields};
     syncButton();
     if (redraw){
@@ -8706,7 +8763,7 @@ const discreetDialog = document.getElementById("discreetDialog");
           observeTableLinks();
         }
       }
-      applyFilter();
+      applyFilter(previous);
       refreshDiscreetDetail();
       highlightRestoredColumns(restored);
     }
@@ -8758,8 +8815,9 @@ const discreetDialog = document.getElementById("discreetDialog");
   function apply(on,values){
     if(!prepareStatusChange())return false;
     exitSelectMode();
+    const previous=visibilitySnapshot();
     hiddenStatus={on:on&&values.size>0,values};
-    refresh();applyFilter();
+    refresh();applyFilter(previous);
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
     catch{message+="。設定只套用於這次使用";}
@@ -8905,7 +8963,7 @@ function applyFilter(resumeTable=null){
     const reuse=resumeTable===navigationRender&&key&&key===lastTableKey&&body&&body===lastTableBody;
     if(!reuse&&!(resumeTable&&resumeTable===returnTable&&key&&resumeTable.key===key&&resumeTable.body===body)){
       const modeOnly=resumeTable===modeRender&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
-      renderTable(list,emptyText,modeOnly);
+      renderTable(list,emptyText,modeOnly,reusable?resumeTable:null);
     }
     lastModeTableKey=modeKey;
     lastTableBody=tableWrap.querySelector(".tbody-wrap");
@@ -15744,7 +15802,7 @@ function paintPropertyState(state){
     if(editMode)cell.setAttribute('aria-haspopup','dialog');
     else cell.removeAttribute('aria-haspopup');
   }
-  function paint(modeOnly=false){
+  function paint(modeOnly=false,visibility=null){
     paintDistrictTabs();
     if(modeOnly===true){
       for(const cell of tableWrap.querySelectorAll('[data-option-field]')){
@@ -15754,8 +15812,11 @@ function paintPropertyState(state){
       return;
     }
     const rowStyles=new Map();
+    const fieldStyles=new Map(fields.map(field=>[field,new Map()]));
     const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
     tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
+      const retained=visibility?.retainedRows?.has(row);
+      if(retained&&!visibility.addedFields.size)return;
       const record=byId.get(row.dataset.id);if(!record)return;
       const {item,position}=record;
       const status=tintFor('status',valueOf(item,'status'));
@@ -15776,8 +15837,15 @@ function paintPropertyState(state){
         for(const prop of ['--status-row-bg','--trash-ink','--trash-hover-ink','--trash-button-ink','--trash-hover-button-ink'])row.style.removeProperty(prop);
       }
       row.querySelectorAll('.tcell[data-field]').forEach(cell=>{
-        const field=cell.dataset.field,td=cell.closest('td'),style=tintFor(field,valueOf(item,field)),spec=appearance(style);
-        if(fields.includes(field))pickerMode(cell,field,item,position);
+        const field=cell.dataset.field,cache=fieldStyles.get(field);
+        if(!cache||(retained&&!visibility.addedFields.has(field)))return;
+        const name=valueOf(item,field),td=cell.parentElement;
+        if(!cache.has(name)){
+          const style=tintFor(field,name);
+          cache.set(name,{style,spec:appearance(style)});
+        }
+        const {style,spec}=cache.get(name);
+        pickerMode(cell,field,item,position);
         td.toggleAttribute('data-field-tint',!!spec);
         if(field==='name')td.toggleAttribute('data-community-ink',Boolean(spec&&style.text));
         if(spec){td.style.setProperty('--field-tint-bg',spec.bg);td.style.setProperty('--field-tint-ink',spec.ink);}
@@ -15786,7 +15854,7 @@ function paintPropertyState(state){
     });
   }
   const originalRenderTable=renderTable;
-  renderTable=function(...args){originalRenderTable(...args);paint(!!args[2]&&tableWrap.querySelector(".tbody-wrap")===args[2]);};
+  renderTable=function(...args){originalRenderTable(...args);paint(!!args[2]&&tableWrap.querySelector(".tbody-wrap")===args[2],args[3]);};
   new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const originalBusy=window.isTableBusy;
   window.isTableBusy=function(options){return !!active||originalBusy(options);};
