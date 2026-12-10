@@ -3376,6 +3376,8 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
  #tableWrap.bulk-touch-selecting .tbody-wrap tr[data-id]>td>*{pointer-events:none}
  #bulkMenu button{min-height:40px}
 }
+html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x:contain;}
+#detailBg .modal-head,#bulkMenu{touch-action:pan-y pinch-zoom;}
 #bulkMenu{position:fixed;z-index:16000;box-sizing:border-box;min-width:132px;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto;margin:0;padding:5px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);box-shadow:0 6px 24px #192e3826}
 #bulkMenu [hidden],#bulkMenu[hidden]{display:none}
 #bulkMenu button{font:inherit;font-size:.9rem;color:inherit}
@@ -5370,7 +5372,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11A";
+const APP_VERSION = "2026.12.11B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10252,6 +10254,13 @@ function detailAddressCanScroll(target){
     if (e.touches && e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); tracking = true; }
     else tracking = false;
   }, { passive: true });
+  detailBg.addEventListener("touchmove", e => {
+    if (!tracking || e.touches.length !== 1) { tracking = false; return; }
+    const t = e.touches[0], dx = Math.abs(t.clientX - sx), dy = Math.abs(t.clientY - sy);
+    if (dy > 10 && dy >= dx) tracking = false;
+    else if (dx > 8 && dx > 1.5 * dy && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  detailBg.addEventListener("touchcancel", () => { tracking = false; });
   detailBg.addEventListener("touchend", e => {
     if (!tracking) return; tracking = false;
     const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
@@ -14360,7 +14369,7 @@ function horizontalBackSwipe(dx,dy,elapsed){
   return Math.abs(dx)>=70 && Math.abs(dx)>1.5*Math.abs(dy) && elapsed<=800;
 }
 // A toolbar panel owns touches started inside it, including its native editing controls.
-function bindTablePanelSwipe(panel,isOpen,cancel){
+function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false){
   let start=null;
   panel.addEventListener('touchstart',event=>{
     start=null;
@@ -14373,8 +14382,11 @@ function bindTablePanelSwipe(panel,isOpen,cancel){
   panel.addEventListener('touchmove',event=>{
     if(!start||event.timeStamp<start.time)return;
     const t=event.touches[0];
-    if(event.touches.length!==1||t.identifier!==start.id||Math.abs(t.clientY-start.y)>Math.max(16,Math.abs(t.clientX-start.x)))start=null;
-  },{passive:true});
+    if(event.touches.length!==1||t.identifier!==start.id){start=null;return;}
+    const dx=Math.abs(t.clientX-start.x),dy=Math.abs(t.clientY-start.y);
+    if(dy>Math.max(16,dx))start=null;
+    else if(consumeHorizontal&&dx>8&&dx>1.5*dy&&event.cancelable)event.preventDefault();
+  },{passive:!consumeHorizontal});
   panel.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   panel.addEventListener('touchend',event=>{
     const origin=start;start=null;
@@ -19738,7 +19750,7 @@ exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
 menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div>';
 document.body.append(menu);
-bindTablePanelSwipe(menu,()=>!menu.hidden,()=>hideMenu());
+bindTablePanelSwipe(menu,()=>!menu.hidden,()=>hideMenu(),true);
 const actions=menu.firstElementChild;
 const fieldsSelected=()=>new Set([...selection].map(k=>JSON.parse(k)[1]));
 const keys=()=>tableFields(),rows=()=>Array.from(table.querySelectorAll('.tbody-wrap tr[data-id]'));
