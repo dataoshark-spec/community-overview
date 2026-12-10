@@ -1298,6 +1298,7 @@ async function openCommunityTarget(value){
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media (hover:hover){.ptable:not(.ro) .tcell[data-field]:hover{transition:background .04s ease;}}
   .ptable:not(.ro) .tcell[data-field]:focus{transition:none;}
+  @media(max-width:819px){.ptable:not(.ro) .tcell[data-field]:not([data-option-field]){touch-action:manipulation;}}
   .tcell[data-field="due"]{font-size:.66rem;}
   .tcell[data-field="addr"],.tcell[data-field="layout"],.tcell[data-field="floor"],.tcell[data-field="agent"],.tcell[data-field="store"],.tcell[data-field="tel"]{font-size:.72rem;}
   /* 外圈焦框(勿用 inset:易被相鄰格/gen-edge 蓋成「缺一邊」);z-index 高於 gen-edge(3) */
@@ -5369,7 +5370,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZF";
+const APP_VERSION = "2026.12.10ZG";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10743,6 +10744,22 @@ function toggleTselRow(tr){
 // 瀏覽器可能把列線上的接觸派給附近的按鈕；只接受實際在同一顆按鈕內起落的觸控。
 const tableActionSelector = '.tneed-close, .ptable.ro .tcell [data-copy], .tcell, .need-link, .need-link-chip, button[data-act="del"]';
 let tableActionTouch = null;
+let lastTextTouch = null;
+const phoneTextLayout = matchMedia("(max-width:819px)");
+function editTouchedCell(cell, e, touch){
+  const previous = lastTextTouch;
+  const now = e.timeStamp;
+  const twice = tCellIsEditing(cell) && previous?.cell === cell && now - previous.time < 400 &&
+    Math.hypot(touch.x - previous.x, touch.y - previous.y) <= 20;
+  lastTextTouch = twice ? null : {cell, time:now, x:touch.x, y:touch.y};
+  if (twice){
+    e.preventDefault();
+    window.getSelection()?.selectAllChildren(cell);
+  } else if (!tCellIsEditing(cell)){
+    e.preventDefault();
+    tCellEnterEdit(cell, touch.x, touch.y, {syncCaret:true});
+  }
+}
 function tableActionAt(target){
   return target.closest(tselMode ? "tr[data-id]" : tableActionSelector);
 }
@@ -10755,6 +10772,7 @@ function insideTableAction(button, point){
          point.clientY >= r.top + edge && point.clientY < r.bottom - edge;
 }
 document.addEventListener("pointerdown", e => {
+  if (lastTextTouch && (!e.isPrimary || e.pointerType !== "touch" || !lastTextTouch.cell.contains(e.target))) lastTextTouch = null;
   if (!e.isPrimary){
     // 第二指即使落在表格外，也要中止第一指待判定的點按或長按。
     if (e.pointerType === "touch" && tableActionTouch){
@@ -10770,10 +10788,12 @@ document.addEventListener("pointerdown", e => {
   if (e.pointerType !== "touch") return;
   const button = tableActionAt(e.target);
   const scroller = e.target.closest(".tbody-wrap");
-  if (!scroller || (!button && !e.target.closest("td.tdel")) || tCellIsEditing(button)) return;
+  const directText = editMode && !tselMode && phoneTextLayout.matches &&
+    button?.matches('.tcell[data-field]:not([data-option-field],[aria-readonly="true"])');
+  if (!scroller || (!button && !e.target.closest("td.tdel")) || (tCellIsEditing(button) && !directText)) return;
   tableActionTouch = {id:e.pointerId, button, x:e.clientX, y:e.clientY, scroller,
     top:scroller.scrollTop, left:scroller.scrollLeft, blocked:!insideTableAction(button,e),
-    moved:false, held:false, released:false};
+    directText, editing:tCellIsEditing(button), started:e.timeStamp, moved:false, held:false, released:false};
 }, true);
 function trackTableActionTouch(e){
   const t = tableActionTouch;
@@ -10781,6 +10801,7 @@ function trackTableActionTouch(e){
   const dx = t.x - e.clientX, dy = t.y - e.clientY;
   if (!t.moved && Math.hypot(dx,dy) >= 3){
     t.moved = true;
+    lastTextTouch = null;
     _tCellTap.cell = null;
     if (_tdelLp.t) _tdelLpCancel();
   }
@@ -10789,7 +10810,7 @@ function trackTableActionTouch(e){
   const alreadyScrolled = t.scroller.scrollTop !== t.top || t.scroller.scrollLeft !== t.left;
   t.blocked ||= t.moved || alreadyScrolled || !insideTableAction(t.button,e);
   // 一般拖曳由瀏覽器原生捲動並送出 pointercancel。極短的拖曳可能只送 pointerup。
-  if (t.moved && t.scroller.isConnected && !alreadyScrolled){
+  if (t.moved && !t.editing && t.scroller.isConnected && !alreadyScrolled){
     t.scroller.scrollBy(dx,dy);
   }
 }
@@ -10798,6 +10819,7 @@ tableWrap.addEventListener("pointerup", trackTableActionTouch, true);
 tableWrap.addEventListener("pointercancel", e => {
   if (tableActionTouch?.id === e.pointerId){
     tableActionTouch.blocked = true;
+    lastTextTouch = null;
     _tCellTap.cell = null;
   }
 }, true);
@@ -10815,9 +10837,14 @@ document.addEventListener("click", e => {
   if (!t || e.detail === 0 || !tableWrap.contains(e.target)) return;
   tableActionTouch = null;
   if (t.blocked || t.held || !t.released || tableActionAt(e.target) !== t.button){
+    lastTextTouch = null;
+    if (t.editing) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     _tCellTap.cell = null;
+  } else if (t.directText && editMode && !tselMode){
+    if (e.timeStamp - t.started < 450) editTouchedCell(t.button, e, t);
+    else lastTextTouch = null;
   } else if (editMode && t.button?.matches(".tcell[data-field]")){
     handleTableCellPress(e);
   }
