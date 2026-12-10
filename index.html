@@ -931,11 +931,7 @@ async function openCommunityTarget(value){
   .link-none-check[hidden]{display:none;}
   .link-none-check input[type="checkbox"]{width:15px!important;height:15px!important;margin:0;padding:0;accent-color:var(--accent);flex:none;}
   .lp-none-check{margin-left:auto;padding:5px 0 5px 5px;}
-  @media (forced-colors:none){
-    #lpNone{appearance:none;box-sizing:border-box;display:grid;place-content:center;background:#fff;border:1px solid #687780;border-radius:3px;cursor:pointer;}
-    #lpNone:checked::before{content:"";width:4px;height:8px;border:solid #27353d;border-width:0 2px 2px 0;box-sizing:content-box;transform:translateY(-1px) rotate(45deg);}
-    #lpNone:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px;}
-  }
+  .lp-none-check span{font-size:16px;line-height:20px;position:relative;top:-.5px;}
   .modal-body .link-none-check{flex-direction:row;min-height:30px;font-weight:400;}
   .lp-input:disabled,.link-f input:disabled{background:var(--surface-1);color:var(--text-faint);cursor:default;}
   .property-link.link-none{background:var(--surface-1)!important;border-color:var(--line)!important;opacity:1;}
@@ -1609,6 +1605,9 @@ async function openCommunityTarget(value){
   /* ===== link paste popover ===== */
   .linkpop{position:fixed;z-index:200;display:none;width:340px;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 16px 40px rgba(22,34,42,.22);padding:13px;}
   .linkpop.show{display:block;}
+  @media(max-width:819px){
+    #linkpop.table-link-editor{max-width:var(--lp-fit-width,calc(100vw - 16px));max-height:var(--lp-fit-height,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;}
+  }
   .table-more-links{position:fixed;z-index:199;display:grid;gap:3px;padding:6px;min-width:124px;width:max-content;max-width:min(264px,calc(100vw - 16px));max-height:min(320px,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px rgba(22,34,42,.16);}
   .table-more-links[hidden]{display:none;}
   .table-more-links button{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;border:0;padding:5px 8px;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:.83rem;text-align:left;cursor:pointer;}
@@ -1635,7 +1634,10 @@ async function openCommunityTarget(value){
   .lp-btn.primary{background:var(--accent);border-color:var(--accent);color:#27353D;}
   .lp-btn.primary:is(:hover,:focus-visible){background:var(--accent-deep);color:var(--card);transition:none;}
   .lp-btn.disabled,.lp-btn:disabled{opacity:.4;pointer-events:none;}
-  .lp-hint{font-size:14px;line-height:18px;font-weight:600;color:var(--accent-deep);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lp-head .lp-close{margin-inline-start:auto;}
+  .lp-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;}
+  .lp-hint{min-width:0;font-size:16px;line-height:1.35;font-weight:600;color:var(--accent-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lp-footer:has(>.lp-hint[hidden]):has(>.lp-none-check[hidden]){display:none;}
   /* ===== table: top mode toolbar (編輯/正常) ===== */
 
   /* ===== table: custom category cell ===== */
@@ -4107,7 +4109,7 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 <!-- ===== Link paste popover (table view) ===== -->
 <div id="tableMoreLinks" class="table-more-links" role="dialog" aria-label="其他連結" hidden></div>
 <div class="linkpop" id="linkpop">
-  <div class="lp-head"><span class="lp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><button type="button" class="lp-name" id="lpLabel" aria-label="變更此物件的連結名稱">連結</button><input id="lpNameEdit" class="lp-name-edit" aria-label="此物件的連結名稱" maxlength="20" hidden><span class="lp-kind" id="lpKind" hidden>連結</span></div>
+  <div class="lp-head"><span class="lp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><button type="button" class="lp-name" id="lpLabel" aria-label="變更此物件的連結名稱">連結</button><input id="lpNameEdit" class="lp-name-edit" aria-label="此物件的連結名稱" maxlength="20" hidden><span class="lp-kind" id="lpKind" hidden>連結</span><button type="button" data-dialog-close class="lp-close" id="lpClose" aria-label="取消連結編輯">×</button></div>
   <input class="lp-input" id="lpInput" type="text" placeholder="貼上網址（Ctrl+V）…" spellcheck="false" autocomplete="off">
   <div class="lp-actions">
     <div class="lp-left">
@@ -4120,7 +4122,10 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
       <button class="lp-btn primary" id="lpDone">完成</button>
     </div>
   </div>
-  <div class="lp-hint" id="lpCaseName"></div>
+  <div class="lp-footer">
+    <div class="lp-hint" id="lpCaseName"></div>
+    <label class="link-none-check lp-none-check"><input type="checkbox" id="lpNone" aria-label="此欄無連結"><span>無</span></label>
+  </div>
 </div>
 
 <div class="modal-bg" id="customOrderBg">
@@ -5359,7 +5364,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10Z";
+const APP_VERSION = "2026.12.10ZA";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8214,7 +8219,8 @@ function positionTableLinkPanel(panel,anchor){
   const right=left+(vv?.width||document.documentElement.clientWidth);
   const bottom=top+(vv?.height||document.documentElement.clientHeight);
   const y=r.bottom+6+panel.offsetHeight<=bottom-8?r.bottom+6:r.top-6-panel.offsetHeight;
-  panel.style.left=Math.max(left+8,Math.min(r.left,right-8-panel.offsetWidth))+"px";
+  const centered=panel===lpop && panel.classList.contains("table-link-editor") && matchMedia("(max-width:819px)").matches;
+  panel.style.left=(centered?(left+right-panel.offsetWidth)/2:Math.max(left+8,Math.min(r.left,right-8-panel.offsetWidth)))+"px";
   panel.style.top=Math.max(top+8,Math.min(y,bottom-8-panel.offsetHeight))+"px";
 }
 function visitPropertyLink(item,slot){
@@ -8281,11 +8287,8 @@ window.addEventListener("resize",()=>closeTableMoreLinks());
 // ---- link paste popover ----
 const lpop = document.getElementById("linkpop");
 const lpInput = document.getElementById("lpInput");
-const lpNoneWrap=document.createElement("label");
-lpNoneWrap.className="link-none-check lp-none-check";
-lpNoneWrap.innerHTML='<input type="checkbox" id="lpNone" aria-label="此欄無連結"><span>無</span>';
-document.querySelector("#linkpop .lp-head").append(lpNoneWrap);
 const lpNone=document.getElementById("lpNone");
+const lpNoneWrap=lpNone.closest("label");
 const lpLabel = document.getElementById("lpLabel");
 const lpKind = document.getElementById("lpKind");
 const lpNameEdit=document.getElementById("lpNameEdit");
@@ -8302,6 +8305,19 @@ function setLinkCaseName(name, visible = true){
 const lpOpenBtn = document.getElementById("lpOpen");
 const lpCopyBtn = document.getElementById("lpCopy");
 let lpTableTarget = null, lpNeed = null, lpSession = 0;   // Table links retain the record and slot IDs independently of row layout.
+function positionTableLinkEditor(){
+  if(!lpTableTarget)return;
+  const row=tableLinkRow(lpTableTarget.itemId);
+  const anchor=row?.querySelector(`.tchip[data-slot="${lpTableTarget.slot}"]`)||row?.querySelector(".more-links");
+  if(!anchor)return;
+  const viewport=window.visualViewport;
+  lpop.style.setProperty("--lp-fit-width",Math.max(1,(viewport?.width||document.documentElement.clientWidth)-16)+"px");
+  lpop.style.setProperty("--lp-fit-height",Math.max(1,(viewport?.height||document.documentElement.clientHeight)-16)+"px");
+  positionTableLinkPanel(lpop,anchor);
+}
+window.visualViewport?.addEventListener("resize",positionTableLinkEditor);
+window.visualViewport?.addEventListener("scroll",positionTableLinkEditor);
+window.addEventListener("resize",positionTableLinkEditor);
 function lpRefresh(){
   const none=!!lpTableTarget&&lpNone.checked,empty=none||!lpInput.value.trim();
   lpInput.disabled=none;lpOpenBtn.classList.toggle("disabled",empty);lpOpenBtn.disabled=empty;lpCopyBtn.disabled=empty;
@@ -8330,8 +8346,10 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   lpInput.value = item[linkUrlField(slot)]||"";
   lpop.classList.add("show");
   if (window.refreshLed) window.refreshLed();
-  positionTableLinkPanel(lpop,anchor);
-  lpRefresh(); if(lpInput.disabled)lpNone.focus();else{lpInput.focus();lpInput.select();}
+  lpop.classList.add("table-link-editor");
+  lpRefresh();
+  positionTableLinkEditor();
+  if(lpInput.disabled)lpNone.focus();else{lpInput.focus();lpInput.select();}
   setTimeout(()=>{if(lpop.classList.contains("show"))document.addEventListener("click",lpOutside);},0);
 }
 function lpOutside(e){ if (e.target.closest("#linkpop") || e.target.closest(".tchip") || e.target.closest(".need-link-chip")) return; commitLink(); }
@@ -8402,7 +8420,7 @@ function commitLink(refreshTable=true){
 function closeLinkPop(){
   lpSession++;
   document.removeEventListener("click", lpOutside);
-  lpop.classList.remove("show");
+  lpop.classList.remove("show","table-link-editor");
   lpTableTarget = null;
   lpNeed = null;
   lpInput.value = "";
@@ -8430,6 +8448,7 @@ lpInput.addEventListener("keydown", e=>{
     finishLinkEditor(false);
   }
 });
+document.getElementById("lpClose").addEventListener("click",()=>finishLinkEditor(false));
 document.getElementById("lpDone").addEventListener("click",()=>finishLinkEditor(true));
 document.getElementById("lpClear").addEventListener("click", ()=>{ lpSession++; lpInput.value=""; lpRefresh(); lpInput.focus(); });
 document.getElementById("lpPaste").addEventListener("click", ()=>{
