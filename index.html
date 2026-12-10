@@ -5415,7 +5415,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11R";
+const APP_VERSION = "2026.12.11S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8369,10 +8369,44 @@ function positionTableLinkEditor(){
 window.visualViewport?.addEventListener("resize",positionTableLinkEditor);
 window.visualViewport?.addEventListener("scroll",positionTableLinkEditor);
 window.addEventListener("resize",positionTableLinkEditor);
-function lpRefresh(){
+const websitePathLabels=new Map();
+let websiteTitleTimer;
+function refreshWebsiteTitle(typing,composing){
+  clearTimeout(websiteTitleTimer);
+  if(lpTableTarget?.slot!==COMMUNITY_PROPERTY_LINK_SLOT || lpTableTarget.initialLabel!=="網站")return;
+  lpLabel.textContent="連結";
+  const raw=lpInput.value.trim();
+  if(!raw || lpNone.checked || composing)return;
+  const session=lpSession;
+  const identify=async()=>{
+    if(session!==lpSession || lpInput.value.trim()!==raw)return;
+    const path=localLinkPath(raw);
+    if(!path){
+      const href=lookupWebUrl(safeUrl(raw));
+      const host=href && new URL(href).hostname;
+      if(host && (/^https?:\/\//i.test(raw) || host.includes(".") || host==="localhost"))lpLabel.textContent="網址";
+      return;
+    }
+    const key=path.toLowerCase();
+    const fileLike=!/[\\/]$/.test(raw.replace(/"$/,'')) && /\.[^\\.\s]+$/.test(path);
+    lpLabel.textContent=websitePathLabels.get(key) || (fileLike?"檔案":"資料夾");
+    if(!supportsWindowsFiles())return;
+    try{
+      const result=await requestLocalFile(path,"kind");
+      if(!result.ok || session!==lpSession || lpInput.value.trim()!==raw)return;
+      const kind=result.message==="file"?"檔案":result.message==="folder"?"資料夾":"連結";
+      websitePathLabels.set(key,kind);
+      lpLabel.textContent=kind;
+    }catch{}
+  };
+  if(typing)websiteTitleTimer=setTimeout(identify,350);
+  else identify();
+}
+function lpRefresh(typing=false,composing=false){
   const none=!!lpTableTarget&&lpNone.checked,empty=none||!lpInput.value.trim();
   lpInput.disabled=none;lpOpenBtn.classList.toggle("disabled",empty);lpOpenBtn.disabled=empty;lpCopyBtn.disabled=empty;
   document.getElementById("lpPaste").disabled=none;document.getElementById("lpClear").disabled=none;
+  refreshWebsiteTitle(typing,composing);
 }
 lpNone.addEventListener("change",()=>{lpSession++;lpRefresh();});
 function openLinkPop(source,slot=Number(source.dataset.slot)){
@@ -8490,7 +8524,9 @@ function finishLinkEditor(save){
     anchor?.focus({preventScroll:true});
   }
 }
-lpInput.addEventListener("input", ()=>{ lpSession++; lpRefresh(); });
+lpInput.addEventListener("compositionstart",()=>{lpSession++;lpRefresh(true,true);});
+lpInput.addEventListener("compositionend",()=>{lpSession++;lpRefresh(true);});
+lpInput.addEventListener("input", e=>{ lpSession++; lpRefresh(true,e.isComposing); });
 lpInput.addEventListener("keydown", e=>{
   if(e.isComposing)return;
   if (e.key==="Enter"){ e.preventDefault(); finishLinkEditor(true); }
