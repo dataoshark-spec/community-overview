@@ -5364,7 +5364,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10ZB";
+const APP_VERSION = "2026.12.10ZC";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20404,6 +20404,11 @@ window.OptionScrollHints=(()=>{
    list.classList.add('option-scroll-list');
    const layer=document.createElement('div');
    layer.className='option-scroll-layer';layer.setAttribute('aria-hidden','true');layer.inert=true;
+   if(list.id==='appChoiceList'){
+     // The floating fade covers the scrollport, inside the menu's border.
+     const style=getComputedStyle(list);
+     layer.style.borderRadius='calc('+style.borderTopLeftRadius+' - '+style.borderLeftWidth+')';
+   }
    const hints=['up','down'].map(direction=>{
      const hint=document.createElement('span');
      hint.className='bulk-scroll-hint bulk-scroll-'+direction;
