@@ -54,6 +54,7 @@ async function requestLocalFile(file,action="open"){
 
   let token=localStorage.getItem(COMMUNITY_FILE_PAIR);
   let response=token?await request(action,token,file):null;
+  if(action==="kind" && (!response||response.status===401))return {ok:false,message:""};
   if(!response||response.status===401){
     toast("首次使用，請在 Windows 視窗確認連接。");
     const pair=await request("pair","pair","");
@@ -73,12 +74,16 @@ function localOpenError(error){
     ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 點擊下載」。"
     : "檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
-async function openCommunityTarget(value){
+function sixLinkResult(result){
+  if(result.ok && ["已在檔案總管選取檔案","已顯示相片","已交給 Windows 開啟"].includes(result.message))return "已顯示檔案";
+  return result.message;
+}
+async function openCommunityTarget(value,sixLink=false){
   const file=localLinkPath(value);
   if(!file){openExtUrl(value);return;}
   if(openingLocalFile)return;
   openingLocalFile=true;
-  try{const result=await requestLocalFile(file);toast(result.message||"請檢查這台電腦的開檔工具。");}
+  try{const result=await requestLocalFile(file);toast((sixLink?sixLinkResult(result):result.message)||"請檢查這台電腦的開檔工具。");}
   catch(error){toast(localOpenError(error));}
   finally{openingLocalFile=false;}
 }
@@ -5395,7 +5400,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11M";
+const APP_VERSION = "2026.12.11N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16419,6 +16424,20 @@ function paintPropertyState(state){
     displayOrder=data?.order||originalOrder;
     if(data){names=data.names.slice();communities=new Map(data.communities.map(entry=>[entry.name,entry.urls.slice()]));appearance=normalizeAppearance(data.appearance);}
   }
+  function openSixWeb(value){
+    const href=lookupWebUrl(value);
+    if(!href)return;
+    const tab=window.open('about:blank','_blank');
+    if(!tab){toast('請允許開啟新分頁。');return;}
+    try{
+      tab.opener=null;
+      const referrer=tab.document.createElement('meta');
+      referrer.name='referrer';referrer.content='no-referrer';
+      tab.document.head.append(referrer);
+      tab.location.replace(href);
+      toast('已顯示網址');
+    }catch{tab.close();toast('無法開啟網址。');}
+  }
   refreshLinks();
   function save(nextNames=names,nextCommunities=communities,nextAppearance=appearance,nextOrder=displayOrder){
     try{
@@ -16822,7 +16841,7 @@ function paintPropertyState(state){
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
       const url=communities.get(community)?.[slot]||'';
-      const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟電腦位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
+      const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
       dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案路徑／資料夾路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
       const copy=dialog.querySelector('[data-cl-copy]');
@@ -16830,21 +16849,40 @@ function paintPropertyState(state){
       const clear=dialog.querySelector('[data-cl-clear]');
       const openUrl=dialog.querySelector('[data-cl-open-url]');
       const webAddress=()=>lookupWebUrl(safeUrl(input.value));
+      let inspectionTimer;
+      function showKind(kind){
+        location.textContent=kind==='file'?'開啟檔案位置':kind==='folder'?'開啟路徑位置':'開啟位置';
+      }
       function updateActions(){
         copy.hidden=clear.disabled=!input.value.trim();
-        location.hidden=!(supportsWindowsFiles() && localLinkPath(input.value));
+        const path=localLinkPath(input.value);
+        location.hidden=!(supportsWindowsFiles() && path);
         openUrl.hidden=!webAddress();
+        clearTimeout(inspectionTimer);
+        const looksLikeFile=path && !/[\\/]$/.test(input.value.trim().replace(/"$/,'')) && /\.[^\\.\s]+$/.test(path);
+        showKind(path?(looksLikeFile?'file':'folder'):'');
+        if(!location.hidden)inspectionTimer=setTimeout(async ()=>{
+          if(!input.isConnected || localLinkPath(input.value)!==path)return;
+          try{
+            const result=await requestLocalFile(path,'kind');
+            if(result.ok && input.isConnected && localLinkPath(input.value)===path)showKind(result.message);
+          }catch{}
+        },160);
       }
       updateActions();
       input.addEventListener('input',updateActions);
-      openUrl.addEventListener('click',()=>openExtUrl(webAddress()));
+      openUrl.addEventListener('click',()=>openSixWeb(webAddress()));
       location.addEventListener('click',async ()=>{
         const file=localLinkPath(input.value);
         if(!file || !supportsWindowsFiles() || openingLocalFile)return;
         openingLocalFile=true;location.disabled=true;
         try{
           const result=await requestLocalFile(file,'reveal');
-          toast(result.message);
+          if(result.ok && input.isConnected && localLinkPath(input.value)===file){
+            if(/資料夾/.test(result.message))showKind('folder');
+            else if(/選取檔案/.test(result.message))showKind('file');
+          }
+          toast(sixLinkResult(result));
         }catch(error){
           toast(error instanceof TypeError?'請到「設定 → Windows 開檔工具」下載並安裝新版，確認工具已啟動。':localOpenError(error));
         }finally{openingLocalFile=false;location.disabled=false;}
@@ -16927,7 +16965,8 @@ function paintPropertyState(state){
     event.stopImmediatePropagation();
     if(action.tagName==='A'){
       const target=action.getAttribute('href');
-      if(localLinkPath(target)){event.preventDefault();openCommunityTarget(target);}
+      if(localLinkPath(target)){event.preventDefault();openCommunityTarget(target,true);}
+      else if(!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){event.preventDefault();openSixWeb(target);}
       return;
     }
     event.preventDefault();if(!editMode||!manualTableEdit)return;
