@@ -23,7 +23,8 @@ function communityLocalFilePath(input) {
   }
   path = path.replaceAll('/', '\\');
   if (!/^[a-z]:\\/i.test(path) || path.length > 5000) return null;
-  const parts = path.slice(3).split('\\');
+  if (path.length > 3 && path.endsWith('\\')) path = path.slice(0,-1);
+  const parts = path.length === 3 ? [] : path.slice(3).split('\\');
   if (parts.some(part => !part || /[<>:"|?*\u0000-\u001f]/.test(part) || /[. ]$/.test(part))) return null;
   return path.charAt(0).toUpperCase() + path.slice(1);
 }
@@ -69,7 +70,7 @@ function localOpenError(error){
   if (!(error instanceof TypeError) && error.name !== "TimeoutError") return error.message;
   return supportsWindowsFiles()
     ? "無法連接開檔工具。請確認工具已啟動並允許本機連線；下載或更新請到「設定 → Windows 開檔工具 → 點擊下載」。"
-    : "電腦檔案路徑請在裝有開檔工具的 Windows 電腦上開啟。";
+    : "檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。";
 }
 async function openCommunityTarget(value){
   const file=localLinkPath(value);
@@ -3986,7 +3987,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
         <label>公司<input id="f_store"></label>
         <div class="form-website">
           <div class="form-website-head"><label for="f_website">網址</label><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
-          <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案路徑">
+          <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案／資料夾路徑">
         </div>
         <div class="form-note-field" role="group" aria-label="物件備註">
         <div class="f-need3">
@@ -5393,7 +5394,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11J";
+const APP_VERSION = "2026.12.11K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8369,7 +8370,7 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   lpTableTarget={itemId,slot,initialLabel:label};
   lpNoneWrap.hidden=false;lpNone.checked=linkIsNone(item,slot);
   setLinkTitle(label);
-  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案路徑":"貼上網址…";
+  lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案／資料夾路徑":"貼上網址…";
   if(slot===COMMUNITY_PROPERTY_LINK_SLOT&&label==="網站")lpKind.hidden=true;
   setLinkCaseName(item.name, tableFields().includes("name"));
   lpInput.value = item[linkUrlField(slot)]||"";
@@ -16820,8 +16821,8 @@ function paintPropertyState(state){
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
     }else{
       const url=communities.get(community)?.[slot]||'';
-      const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟電腦檔案位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
-      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
+      const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟電腦位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
+      dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案／資料夾路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
       const copy=dialog.querySelector('[data-cl-copy]');
       const location=dialog.querySelector('[data-cl-location]');
@@ -16906,7 +16907,7 @@ function paintPropertyState(state){
       }catch(failure){error(failure.message);return;}
       if(!save(next,communities,look,editor.order))return;
     }else{
-      let url;try{url=normalizeURL(dialog.querySelector('#communityLinkURL').value);}catch(_){error('請填入有效網址或完整電腦檔案路徑。');return;}
+      let url;try{url=normalizeURL(dialog.querySelector('#communityLinkURL').value);}catch(_){error('請填入有效網址或完整的檔案、資料夾路徑。');return;}
       const next=new Map(communities),urls=(next.get(editor.community)||Array(slotCount).fill('')).slice();urls[editor.slot]=url;next.set(editor.community,urls);
       if(!save(names,next))return;
     }
@@ -20301,7 +20302,7 @@ function openBulkFill(f){
    choices.append(line);
  }
  custom.value='';custom.inputMode=f==='parkingCount'?'numeric':'text';
- custom.placeholder=isLink?'輸入網址／檔案路徑':choiceLabel?'自訂…':'填入內容';
+ custom.placeholder=isLink?'輸入網址／檔案／資料夾路徑':choiceLabel?'自訂…':'填入內容';
  custom.setAttribute('aria-label',choiceLabel&&!isLink?'自訂'+label:custom.placeholder);
  if(choiceLabel)custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
  else custom.removeAttribute('maxlength');
@@ -20424,7 +20425,7 @@ window.addEventListener('keydown',e=>{
      else if(Object.hasOwn(it,key))it[key]=key==='noteOrder'?[1,2,3]:key.startsWith('noteFont')?100:key===noneKey?false:'';
     }
    }else if(f==='links'){
-    if(v&&v!=='無連結'&&!communityTargetHref(v))throw Error('請貼上有效的網址或電腦檔案路徑');
+    if(v&&v!=='無連結'&&!communityTargetHref(v))throw Error('請貼上有效的網址或完整的檔案、資料夾路徑');
     const url=v==='無連結'?'':v,none=v==='無連結';
     if(String(it[urlKey]??'')!==url)it[urlKey]=url;
     if(linkIsNone(it,slot)!==none)it[noneKey]=none;
