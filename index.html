@@ -2566,7 +2566,9 @@ button.cl-district-bar{cursor:pointer;}
 #communityDefaultsBg select:has(option[data-caf-empty]:checked){text-align:center;text-align-last:center;padding-inline:34px;}
 #communityDefaultsBg .caf-select-arrow{position:absolute;top:20px;right:13px;width:0;height:0;border:3px solid transparent;border-top-color:var(--ink-soft);pointer-events:none;}
 #communityDefaultsBg select[aria-expanded=true]+.caf-select-arrow{transform:rotate(180deg);transform-origin:50% 25%;}
-#communityDefaultsBg .caf-dialog .fo-input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:1px;}
+#communityDefaultsBg .caf-dialog:focus{outline:none;}
+#communityDefaultsBg .caf-dialog .fo-input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
+#communityDefaultsBg[data-pointer-focus] select.fo-input:focus{outline:none;}
 #communityDefaultsBg .caf-custom-input:not([hidden]){display:block;margin-top:6px;}
 #communityDefaultsBg .caf-custom-input[hidden]{display:none;}
 #communityDefaultsBg .caf-sync-scope{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 0;margin:4px 0 0;border-top:1px solid var(--line);font-size:12px;line-height:1.5;color:var(--ink-soft);}
@@ -3143,7 +3145,10 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   }
   function control(e){const s=e.target.closest?.('select:not([multiple]):not([hidden]):not(:disabled)');return s&&s.size<=1?s:null;}
   window.addEventListener('pointerdown',e=>{
-    if(e.button===0)e.target.closest?.('#imageExportPreview')?.setAttribute('data-pointer-focus','');
+    if(e.button===0){
+      const panel=menu?.contains(e.target)?owner?.closest('#imageExportPreview,#communityDefaultsBg'):e.target.closest?.('#imageExportPreview,#communityDefaultsBg');
+      panel?.setAttribute('data-pointer-focus','');
+    }
     if(control(e)&&e.button===0){e.preventDefault();return;}
     if(owner?.closest('#communityDefaultsBg')&&e.target.closest?.('.caf-field-label')){e.preventDefault();return;}
     if(menu?.contains(e.target)){if(e.pointerType==='mouse')e.preventDefault();return;}
@@ -3159,7 +3164,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   },true);
   window.addEventListener('keydown',e=>{
     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Tab','Enter','Escape','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))){
-      e.target.closest?.('#imageExportPreview')?.removeAttribute('data-pointer-focus');
+      e.target.closest?.('#imageExportPreview,#communityDefaultsBg')?.removeAttribute('data-pointer-focus');
     }
     const s=control(e);if(!s||e.isComposing||e.ctrlKey||e.metaKey)return;
     s.removeAttribute('data-pointer-focus');
@@ -5354,7 +5359,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10Y";
+const APP_VERSION = "2026.12.10Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16968,14 +16973,15 @@ function paintPropertyState(state){
   }
   const button=document.createElement('button');button.id='communityDefaultsBtn';button.type='button';button.textContent='社區資料';button.title='同社區共用重劃區與區域';button.setAttribute('aria-haspopup','dialog');
   document.getElementById('communityLinkNames').after(button);
-  const backdrop=document.createElement('div');backdrop.id='communityDefaultsBg';backdrop.className='caf-backdrop';backdrop.innerHTML='<section class="caf-dialog" role="dialog" aria-modal="true" aria-labelledby="communityDefaultsTitle"></section>';document.body.appendChild(backdrop);
+  const backdrop=document.createElement('div');backdrop.id='communityDefaultsBg';backdrop.className='caf-backdrop';backdrop.innerHTML='<section class="caf-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="communityDefaultsTitle"></section>';document.body.appendChild(backdrop);
   const dialog=backdrop.firstElementChild;
   function header(title){return `<div class="caf-head"><div><h2 id="communityDefaultsTitle">${esc(title)}</h2></div><button data-dialog-close type="button" class="fo-close" data-caf-close aria-label="關閉並取消">×</button></div>`;}
   function error(message){const area=dialog.querySelector('.caf-error');if(area)area.textContent=message;else toast(message);}
   function show(content,details){
     if(overlay)close();overlay={...details,resetAt:window._resetAt||0,locationBase:JSON.stringify(CommunityData.read('locations',null)),catalogBase:JSON.stringify(CommunityData.read('catalogs',null)),returnTo:document.activeElement};dialog.innerHTML=content;
     lockOverlay(overlay.returnTo);backdrop.classList.add('open');button.setAttribute('aria-expanded','true');
-    dialog.querySelector('select,input,button')?.focus({preventScroll:true});
+    backdrop.removeAttribute('data-pointer-focus');
+    dialog.focus({preventScroll:true});
   }
   function close(){
     if(!overlay)return;const returnTo=overlay.returnTo;overlay=null;backdrop.classList.remove('open');dialog.innerHTML='';button.setAttribute('aria-expanded','false');unlockOverlay();if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
@@ -17057,7 +17063,7 @@ function paintPropertyState(state){
     ensureState();flushEditing();if(window._saveBlocked)return;closeOtherOverlays('community-defaults');
     const names=communities();if(!names.length){toast('先新增或選擇社區名稱。');return;}
     const name=names.includes(community)?community:names[0],content=communityForm(name);
-    show(content,{kind:'defaults',community:name,snapshot:recordSignature(items),touched:new Set(),unresolved:fieldKeys.filter(field=>state.registry[name][field]===null)});dialog.querySelector('#cafCommunity').focus({preventScroll:true});
+    show(content,{kind:'defaults',community:name,snapshot:recordSignature(items),touched:new Set(),unresolved:fieldKeys.filter(field=>state.registry[name][field]===null)});
   }
   function draftDefaults(){
     return Object.fromEntries(fieldKeys.map(field=>{
