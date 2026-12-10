@@ -2278,7 +2278,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-url-row + .cl-editor-footer button{grid-column:span 4;}
 .cl-url-row + .cl-editor-footer .cl-copy{grid-column:span 12;}
 .cl-url-row + .cl-editor-footer .cl-editor-actions:has([data-cl-location]:not([hidden])) .cl-copy{grid-column:span 4;}
-.cl-url-row + .cl-editor-footer [data-cl-location]{grid-column:span 8;}
+.cl-url-row + .cl-editor-footer [data-cl-location]{grid-column:span 8;font-size:22px;line-height:1.15;padding-block:6px;}
 .cl-url-row + .cl-editor-footer [hidden]{display:none;}
 .cl-url-row + .cl-editor-footer button:disabled{opacity:.45;cursor:default;}
 @media(max-width:819px),(pointer:coarse){
@@ -5392,7 +5392,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11F";
+const APP_VERSION = "2026.12.11G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
