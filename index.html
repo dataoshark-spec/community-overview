@@ -5415,7 +5415,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11S";
+const APP_VERSION = "2026.12.11T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8344,7 +8344,12 @@ const lpLabel = document.getElementById("lpLabel");
 const lpKind = document.getElementById("lpKind");
 const lpNameEdit=document.getElementById("lpNameEdit");
 function setLinkTitle(name){ lpLabel.textContent=name||"連結";lpKind.hidden=!name;lpLabel.disabled=!name;lpLabel.hidden=false;lpNameEdit.hidden=true;lpNameEdit.value=name||""; }
-lpLabel.addEventListener("click",()=>{if(!lpTableTarget)return;lpLabel.hidden=true;lpNameEdit.hidden=false;lpNameEdit.focus();lpNameEdit.select();});
+lpLabel.addEventListener("click",()=>{
+  if(!lpTableTarget)return;
+  lpTableTarget.initialLabel=lpLabel.textContent;
+  lpNameEdit.value=lpTableTarget.initialLabel;
+  lpLabel.hidden=true;lpNameEdit.hidden=false;lpNameEdit.focus();lpNameEdit.select();
+});
 lpNameEdit.addEventListener("keydown",e=>{if(e.isComposing)return;if(e.key==="Enter"){e.preventDefault();finishLinkEditor(true);}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();finishLinkEditor(false);}});
 const lpCaseName = document.getElementById("lpCaseName");
 function setLinkCaseName(name, visible = true){
@@ -8373,7 +8378,7 @@ const websitePathLabels=new Map();
 let websiteTitleTimer;
 function refreshWebsiteTitle(typing,composing){
   clearTimeout(websiteTitleTimer);
-  if(lpTableTarget?.slot!==COMMUNITY_PROPERTY_LINK_SLOT || lpTableTarget.initialLabel!=="網站")return;
+  if(!lpTableTarget?.autoTitle)return;
   lpLabel.textContent="連結";
   const raw=lpInput.value.trim();
   if(!raw || lpNone.checked || composing)return;
@@ -8422,11 +8427,11 @@ function openLinkPop(source,slot=Number(source.dataset.slot)){
   const label=linkName(item,slot);
   lpSession++;
   lpNeed = null;
-  lpTableTarget={itemId,slot,initialLabel:label};
+  lpTableTarget={itemId,slot,initialLabel:label,autoTitle:slot===COMMUNITY_PROPERTY_LINK_SLOT && label==="網站"};
   lpNoneWrap.hidden=false;lpNone.checked=linkIsNone(item,slot);
   setLinkTitle(label);
   lpInput.placeholder=slot===COMMUNITY_PROPERTY_LINK_SLOT?"輸入網址／檔案路徑／資料夾路徑":"貼上網址…";
-  if(slot===COMMUNITY_PROPERTY_LINK_SLOT&&label==="網站")lpKind.hidden=true;
+  if(lpTableTarget.autoTitle)lpKind.hidden=true;
   setLinkCaseName(item.name, tableFields().includes("name"));
   lpInput.value = item[linkUrlField(slot)]||"";
   lpop.classList.add("show");
