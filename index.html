@@ -5354,7 +5354,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.10X";
+const APP_VERSION = "2026.12.10Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15372,9 +15372,15 @@ function paintPropertyState(state){
     }
    }
    const expected=options.resetAt??(window._resetAt||0);
+   let placedRowOnly=false;
    const state=core.local().commit(null,{history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
+    // A concurrent edit or an outstanding notification still needs the ordinary full refresh.
+    placedRowOnly=options.rowAlreadyPlaced===true && !pending && !changes.length &&
+      changedSections.length===1 && changedSections[0]==='orders' &&
+      base.revision===latest.revision && propertySignature(base)===propertySignature(latest) &&
+      equal(items,latest.items) && equal(cats,latest.cats);
     if(options.managerCats){
      if(!equal(latest.cats,base.cats))throw Error('社區清單已在其他視窗變更，請重新開啟。');
      latest.cats=clone(options.managerCats);
@@ -15410,7 +15416,9 @@ function paintPropertyState(state){
    items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
-   refresh('commit');window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
+   refresh(placedRowOnly?'placed-row':'commit');
+   if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
+   window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
    return true;
   }catch(error){lastError=error?.message||'尚未儲存成功，請稍後再試。';if(typeof toast==='function')toast(lastError);return false;}
  }
@@ -16129,7 +16137,7 @@ function paintPropertyState(state){
   menu.addEventListener('focusin',e=>{if(e.target.matches('[data-add-input]'))placeOpen();});
   // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
   tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
-  CommunityData.subscribe(()=>{refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
@@ -16829,7 +16837,7 @@ function paintPropertyState(state){
     features.links.communities=records.filter(entry=>entry.name!==from&&entry.name!==to);
     features.links.communities.push({name:to,urls:old.urls.map((url,index)=>existing?.urls[index]||url)});
   }
-  CommunityData.subscribe(()=>{refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -17494,14 +17502,14 @@ function paintPropertyState(state){
       toast('已套用'+labels[profiles.mode]);return true;
     }catch(error){customAnnounce(error.message||'排序尚未儲存，請再按完成重試。');return false;}
   };
-  window.CommunityData.subscribe(()=>{
-    if(customOrderOpen())return;
+  window.CommunityData.subscribe(({reason})=>{
+    if(customOrderOpen()||reason==='placed-row')return;
     refreshProfiles();renderSortOptions();
     if(listView.classList.contains("active"))applyFilter();
   });
   const originalClose=closeCustomOrder;
   closeCustomOrder=function(...args){const result=originalClose(...args);refreshProfiles();renderSortOptions();return result;};
-  window.CommunitySortProfiles={kind:selectedKind,refresh(){refreshProfiles();renderSortOptions();applyFilter();}};
+  window.CommunitySortProfiles={kind:selectedKind,refreshProfiles,refresh(){refreshProfiles();renderSortOptions();applyFilter();}};
   refreshProfiles();renderSortOptions();
 })();
 
@@ -19096,9 +19104,18 @@ const communityInkHelp=(()=>{
   button.id='communityRowDrag';button.type='button';button.textContent='拖曳模式';
   button.title='按住物件列上下拖曳，調整同社區內的順序';
   document.getElementById('rowHeightControl').after(button);
-  let activeMode=null,cancelDrag=null;
+  let activeMode=null,cancelDrag=null,pendingSave=null;
+  function flushDrop(){
+    const save=pendingSave;
+    pendingSave=null;
+    if(save)save();
+  }
+  // Let the browser present the settled row before writing its durable order.
+  // Flush first when another command starts or the page is leaving.
+  for(const event of ['pointerdown','keydown','pagehide','blur'])window.addEventListener(event,flushDrop,true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrop();});
   const wasBusy=window.isTableBusy;
-  window.isTableBusy=options=>!!cancelDrag||wasBusy(options);
+  window.isTableBusy=options=>!!cancelDrag||!!pendingSave||wasBusy(options);
   function mode(){
     const sort=visibleSort();
     return viewMode==='table'&&!tableRangeOrder()&&listView.classList.contains('active')&&!tselMode&&tableFields().includes('name')
@@ -19162,23 +19179,34 @@ const communityInkHelp=(()=>{
       if(from===to||to<0||to>=shown.length)return;
       const changed=shown.slice();changed.splice(to,0,changed.splice(from,1)[0]);
       const next=replaceCustomOrderSlots(full,changed),members=new Set(full);
-      const ok=CommunityData.transaction(features=>{
-        const profile=CommunitySortModel.read(features.orders,epoch,CommunitySortModel.legacy(PropertyCore.local().current.settings,epoch,sort));
-        const live=new Set(items.map(x=>x.id));
-        profile.orders[key]=[...(profile.orders[key]||[]).filter(id=>!members.has(id)&&live.has(id)),...next];
-        features.orders=profile;
-      },[],{resetAt:epoch,checkLatest(latest){
-        const profile=CommunitySortModel.read(latest.settings.communityFeatures?.values.orders,epoch,CommunitySortModel.legacy(latest.settings,epoch,sort));
-        const natural=PropertyCore.naturalOrder(latest.items.filter(belongs),PropertyCore.local().history.order);
-        const check=tableUnitOrder(natural,profile?.orders[key]||[],byPlan).map(x=>x.id);
-        if((profile&&profile.mode!==sort)||JSON.stringify(check)!==JSON.stringify(full))throw Error('這個社區的物件或順序已更新，請重新拖曳。');
-      }});
-      if(ok){
-        CommunitySortProfiles.refresh();
-        const message=document.createDocumentFragment(),title=document.createElement('strong');
-        title.className='order-saved-name';title.textContent='「'+item.name+'」';
-        message.append('已儲存',title,'的物件順序');toast(message);
-      }
+      const neighbor=rows[to];
+      if(from<to)neighbor.after(row);else neighbor.before(row);
+      lastTableKey=null;lastModeTableKey=null;
+      // A rebuilt table or a concurrent update falls back to a full reconciliation.
+      const save=()=>{
+        const ok=CommunityData.transaction(features=>{
+          const profile=CommunitySortModel.read(features.orders,epoch,CommunitySortModel.legacy(PropertyCore.local().current.settings,epoch,sort));
+          const live=new Set(items.map(x=>x.id));
+          profile.orders[key]=[...(profile.orders[key]||[]).filter(id=>!members.has(id)&&live.has(id)),...next];
+          features.orders=profile;
+        },[],{resetAt:epoch,rowAlreadyPlaced:row.isConnected&&sort===mode()&&sort===activeMode,checkLatest(latest){
+          const profile=CommunitySortModel.read(latest.settings.communityFeatures?.values.orders,epoch,CommunitySortModel.legacy(latest.settings,epoch,sort));
+          const natural=PropertyCore.naturalOrder(latest.items.filter(belongs),PropertyCore.local().history.order);
+          const check=tableUnitOrder(natural,profile?.orders[key]||[],byPlan).map(x=>x.id);
+          if((profile&&profile.mode!==sort)||JSON.stringify(check)!==JSON.stringify(full))throw Error('這個社區的物件或順序已更新，請重新拖曳。');
+        }});
+        if(ok){
+          CommunitySortProfiles.refreshProfiles();
+          const message=document.createDocumentFragment(),title=document.createElement('strong');
+          title.className='order-saved-name';title.textContent='「'+item.name+'」';
+          message.append('已儲存',title,'的物件順序');toast(message);
+        }else{
+          CommunitySortProfiles.refresh();
+          window.applyPropertyRefresh?.(true);
+        }
+      };
+      pendingSave=save;
+      requestAnimationFrame(()=>setTimeout(()=>{if(pendingSave===save)flushDrop();},0));
     }
     return {row,rows,move};
   }
@@ -19520,6 +19548,8 @@ function layout(){
    for(const button of controls.values())visibleMarks.observe(button);
    scroll.prepend(coverBand,gutter);
  }
+ // Hidden mark buttons need no geometry until drag or selection mode closes.
+ if(gutter.classList.contains('mark-disabled'))return;
  const bounds=grid.getBoundingClientRect(),positions=[];
  for(const row of grid.querySelectorAll('tbody > tr[data-id]')){
    const rect=row.getBoundingClientRect();
