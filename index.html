@@ -23,6 +23,7 @@ function communityLocalFilePath(input) {
   }
   path = path.replaceAll('/', '\\');
   if (!/^[a-z]:\\/i.test(path) || path.length > 5000) return null;
+  path = path.replace(/\\{2,}/g, '\\');
   if (path.length > 3 && path.endsWith('\\')) path = path.slice(0,-1);
   const parts = path.length === 3 ? [] : path.slice(3).split('\\');
   if (parts.some(part => !part || /[<>:"|?*\u0000-\u001f]/.test(part) || /[. ]$/.test(part))) return null;
@@ -5394,7 +5395,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.11K";
+const APP_VERSION = "2026.12.11L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
