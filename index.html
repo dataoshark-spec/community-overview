@@ -925,6 +925,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .choice-custom{flex:none;display:grid;gap:7px;margin:0 -6px;padding:9px 15px;border-top:1px solid var(--line);}
   #modalBg .choice-custom input,#choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
   .choice-footer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .choice-footer-actions>button:only-child{grid-column:1/-1;}
   .choice-footer-actions>button{min-width:0;justify-content:center;}
   @media(pointer:coarse){.choice-footer-actions>button{min-height:44px;}}
   .choice-feedback{font-size:.82rem;color:var(--danger);margin:0;}
@@ -5519,7 +5520,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12Y";
+const APP_VERSION = "2026.12.12Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16051,14 +16052,13 @@ function paintPropertyState(state){
   function filterNameOptions(){
     const input=menu.querySelector('[data-full-name]'),term=active.nameQuery||'';
     const key=term.toLowerCase(),draftName=valueOf({name:input.value},'name');
-    let matches=0,exact=false;
+    let matches=0;
     for(const row of menu.querySelectorAll('.fo-line')){
       const button=row.querySelector('[data-select]'),name=active.options[Number(button.dataset.select)].name;
       const index=name.toLowerCase().indexOf(key);
       row.hidden=index<0;
       if(row.hidden)continue;
       matches++;
-      if(name.toLowerCase()===key)exact=true;
       button.setAttribute('aria-pressed',String(name===draftName));
       const label=button.firstElementChild;
       if(!key){if(label.childElementCount)label.textContent=name;continue;}
@@ -16067,17 +16067,15 @@ function paintPropertyState(state){
     }
     menu.querySelector('[data-clear-name]').hidden=!input.value;
     const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName));
-    menu.querySelector('[data-add]').disabled=!term||exact;
     const empty=menu.querySelector('.fo-name-empty');
     empty.hidden=!term||matches>0;
-    empty.textContent=empty.hidden?'':'找不到符合的社區。可按「加入」新增「'+term+'」。';
+    empty.textContent=empty.hidden?'':'找不到符合的社區。按「儲存」即可將「'+term+'」設為這筆物件的社區。';
   }
-  function pickDraftCommunity(name,refreshOptions=false){
+  function pickDraftCommunity(name){
     const suffix=active.nameSuffix??suffixOf(active.fullNameDraft);
     active.fullNameDraft=name+suffix;active.nameQuery='';
-    if(refreshOptions)showMenu(false);
     const input=menu.querySelector('[data-full-name]');
-    if(!refreshOptions){input.value=active.fullNameDraft;filterNameOptions();}
+    input.value=active.fullNameDraft;filterNameOptions();
     menu.querySelector('.fo-values').scrollTop=0;
     input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
   }
@@ -16088,7 +16086,7 @@ function paintPropertyState(state){
     menu.setAttribute('aria-label',labels[active.field]+'選項');
     menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span><button type="button" class="fo-primary" data-save-full-name>儲存</button></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
-      (active.field==='name'?'<p class="fo-name-empty" role="status" hidden></p>':'')+`</div><div class="fo-add">${active.field==='name'?'':`<input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off">` }<div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
+      (active.field==='name'?'<p class="fo-name-empty" role="status" hidden></p>':'')+`</div><div class="fo-add">${active.field==='name'?'':`<input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off">` }<div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>${active.field==='name'?'':'<button type="button" class="fo-primary" data-add>加入</button>'}</div></div><p class="fo-error" role="alert"></p>`;
     if(active.field!=='name'&&active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     if(active.field==='name')filterNameOptions();
@@ -16234,15 +16232,6 @@ function paintPropertyState(state){
   }
   function add(){
     if(!catalogFresh())return;
-    if(active.field==='name'){
-      const name=validName(active.nameQuery);if(!name)return;
-      if(active.options.some(opt=>opt.name.toLowerCase()===name.toLowerCase()))return;
-      if(active.options.some(opt=>opt.name.toLowerCase().includes(name.toLowerCase()))&&!window.confirm('將「'+name+'」加入為新社區？'))return;
-      const next=clone(catalogs);next.name.push(option('name',name));
-      if(!saveCatalog(next)){error(CommunityData.lastError||'新增社區失敗，請重試。');return;}
-      refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);
-      pickDraftCommunity(name,true);return;
-    }
     const name=validName(menu.querySelector('[data-add-input]').value);if(!name)return;
     const next=clone(catalogs);if(!next[active.field].some(x=>x.name===name))next[active.field].push(option(active.field,name));
     choose(name,next);
