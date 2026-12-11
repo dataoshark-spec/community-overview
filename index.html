@@ -1444,6 +1444,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   :is(.discreet-toggle,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
   :is(#discreetDialog,#statusHideDialog){position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   :is(#discreetDialog,#statusHideDialog)::backdrop{background:rgba(12,20,18,.45);}
+  :is(#discreetDialog,#statusHideDialog)[open]{display:flex;flex-direction:column;overflow:hidden;}
+  .visibility-dialog > :is(header,p,.fpanel-foot){flex:none;}
+  :is(#discreetChoices,#statusHideChoices){min-height:0;overflow-y:auto;overscroll-behavior:contain;}
   .visibility-dialog header{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);padding-block:4px;margin-block:-4px 0}
   .visibility-close{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
   :is(#discreetDialog,#statusHideDialog) h2{margin:0;font-size:1.1rem;}
@@ -3232,6 +3235,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   function close(){
     if(!owner)return;
     owner.removeAttribute('aria-controls');owner.removeAttribute('aria-activedescendant');owner.removeAttribute('aria-expanded');
+    window.OptionScrollHints?.forget(results);
     window.OptionScrollHints?.forget(menu);menu.remove();owner=null;menu=null;query=null;results=null;search='';
   }
   function highlight(index){
@@ -3273,7 +3277,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     menu.addEventListener('mousedown',e=>{if(e.target!==query)e.preventDefault();});
     // A modal dialog makes controls outside its top layer inert.
     ((query&&s.closest('.caf-dialog'))||s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
-    if(query){filterSearchOptions(true);query.focus({preventScroll:true});}
+    if(query){filterSearchOptions(true);if(results)window.OptionScrollHints?.watch(results);query?.focus({preventScroll:true});}
     else {position();if(owner){highlight(selected);window.OptionScrollHints?.watch(menu);}}
   }
   function choose(row){
@@ -5555,7 +5559,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13L";
+const APP_VERSION = "2026.12.13M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -21161,7 +21165,7 @@ window.OptionScrollHints=(()=>{
    refresh();
  }
  function forget(list){tracked.get(list)?.dispose();tracked.delete(list);pending.delete(list);}
- const selector='#catmenu,#catList,#fieldOptionMenu,#fltBody,#tableMoreLinks,#sortMenu,#bulkMenu,.cselect-menu:not(.form-choice-menu)';
+ const selector='#catmenu,#catList,#fieldOptionMenu,#fltBody,#tableMoreLinks,#sortMenu,#bulkMenu,#customOrderPanel,#discreetChoices,#statusHideChoices,.cselect-menu:not(.form-choice-menu)';
  const fieldMenu=document.getElementById('fieldOptionMenu');
  let fieldList=null;
  new MutationObserver(()=>{
