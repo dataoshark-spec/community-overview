@@ -4271,7 +4271,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
     <header><h2 id="statusHideTitle">隱藏狀態</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
-    <p id="statusHideDesc">被勾選的狀態，整列物件的欄位會隱藏。</p>
+    <p id="statusHideDesc">被勾選的狀態，對應的物件會從表格與卡片隱藏。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
@@ -5553,7 +5553,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13I";
+const APP_VERSION = "2026.12.13J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
