@@ -2148,7 +2148,8 @@ button.cl-district-bar{cursor:pointer;}
 .cl-community-row .cl-link-grid:not(.cl-editable) .cl-link-slot:not(.has-link){cursor:default;}
 .cl-community-row .cl-link-slot::after{content:"";position:absolute;inset:0;pointer-events:none;background:transparent;z-index:-1;}
 @media(hover:hover){.cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(0,0,0,.075);}[data-theme="dark"] .cl-community-row .cl-editable .cl-link-slot:hover::after{background:rgba(255,255,255,.10);}}
-.ptable .cl-community-row .cl-unnamed{height:var(--cl-row-height,32px);line-height:var(--cl-row-height,32px);}
+.ptable .cl-community-row .cl-unnamed::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:var(--line-soft);pointer-events:none;}
+.ptable .cl-community-row .cl-unnamed{position:relative;height:var(--cl-row-height,32px);line-height:var(--cl-row-height,32px);}
 .cl-dialog.cl-settings-dialog{display:flex;flex-direction:column;max-width:610px;overflow:hidden;}
 .cl-settings-dialog>.cl-editor-head,.cl-settings-dialog>.cl-preview-section,.cl-settings-dialog>.cl-editor-footer{flex:0 0 auto;}
 .cl-settings-dialog>.cl-editor-head{margin-bottom:4px;}
@@ -5518,7 +5519,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12X";
+const APP_VERSION = "2026.12.12Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。

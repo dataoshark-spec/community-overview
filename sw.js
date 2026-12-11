@@ -1,5 +1,5 @@
-/* 社區總覽 2026.12.12X：成功載入完整新版後才啟用，離線保留正常頁面。 */
-const VERSION="20261212X";
+/* 社區總覽 2026.12.12Y：成功載入完整新版後才啟用，離線保留正常頁面。 */
+const VERSION="20261212Y";
 const SCOPE=new URL(self.registration.scope);
 const PREFIX="community-table-v3-shell:"+encodeURIComponent(SCOPE.pathname)+":";
 const CACHE=PREFIX+"v6:"+VERSION;
