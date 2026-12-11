@@ -1762,6 +1762,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 .need-order-menu strong{font-weight:700}
 .need-order-position{white-space:nowrap}
 .need-order-label{color:var(--accent-deep);overflow-wrap:anywhere}
+.need-order-menu{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain}
 
   /* 四格連結：表格維持同排；卡片與表單各以兩格一排。 */
   .property-link .link-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -5559,7 +5560,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13M";
+const APP_VERSION = "2026.12.13N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11442,6 +11443,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  const handles=new Map();
  const instruction="拖曳到另一欄交換；點一下選擇欄位；方向鍵可交換相鄰欄";
  let drag=null,menu=null,suppressClick=false,escapeHandler=null,outsideHandler=null;
+ let menuEvents=null;
  function refresh(){
   const it=readRecord();if(!it)return;
   const order=needOrder(it);
@@ -11511,7 +11513,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const active=drag;drag=null;
   if(active&&active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
   segments.forEach(el=>el.classList.remove("need-order-source","need-order-target"));
-  if(menu){menu.remove();menu=null;}
+  if(menu){
+   menuEvents.abort();menuEvents=null;
+   window.OptionScrollHints?.forget(menu);menu.remove();menu=null;
+  }
   for(const btn of handles.values())btn.setAttribute("aria-expanded","false");
   if(escapeHandler)document.removeEventListener("keydown",escapeHandler,true);
   if(outsideHandler)document.removeEventListener("pointerdown",outsideHandler,true);
@@ -11558,12 +11563,24 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    menu.appendChild(option);
   }
   document.body.appendChild(menu);btn.setAttribute("aria-expanded","true");
-  const r=btn.getBoundingClientRect(),mr=menu.getBoundingClientRect();
-  menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-mr.width-8))+"px";
-  menu.style.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-mr.height-8))+"px";
+  function positionMenu(){
+   const v=window.visualViewport,left=v?.offsetLeft||0,top=v?.offsetTop||0;
+   const width=v?.width||innerWidth,height=v?.height||innerHeight;
+   menu.style.maxHeight=Math.max(1,height-16)+"px";
+   menu.style.maxWidth=Math.max(1,width-16)+"px";
+   const r=btn.getBoundingClientRect(),mr=menu.getBoundingClientRect();
+   menu.style.left=Math.max(left+8,Math.min(r.left,left+width-mr.width-8))+"px";
+   menu.style.top=Math.max(top+8,Math.min(r.bottom+4,top+height-mr.height-8))+"px";
+  }
+  menuEvents=new AbortController();
+  const options={signal:menuEvents.signal,passive:true};
+  window.addEventListener("resize",positionMenu,options);
+  window.visualViewport?.addEventListener("resize",positionMenu,options);
+  window.visualViewport?.addEventListener("scroll",positionMenu,options);
+  positionMenu();window.OptionScrollHints?.watch(menu);
   outsideHandler=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))cleanup();};
   document.addEventListener("pointerdown",outsideHandler,true);
-  menu.firstElementChild.focus();
+  menu.firstElementChild.focus({preventScroll:true});
  }
  for(const seg of segments){
   const sg=+seg.dataset.needFontSeg,head=seg.querySelector(".nseg-head,.dtl-need-head");
