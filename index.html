@@ -3304,7 +3304,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.cl-shared-appearance,#columnTypeDialog,.mark-display-pref'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -3352,7 +3352,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       const match=Array.from(menu.children).findIndex(row=>row.textContent.trim().toLowerCase().startsWith(search));if(match>=0)highlight(match);}
   },true);
   window.addEventListener('focusout',e=>{
-    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus],#columnTypeDialog select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
+    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus],#columnTypeDialog select[data-pointer-focus],.mark-display-pref select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
   });
   window.addEventListener('focusin',e=>{if(owner&&e.target!==owner&&!menu?.contains(e.target))close();});
   document.addEventListener('close',e=>{if(owner&&e.target.contains(owner))close();},true);
@@ -3481,8 +3481,12 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
 #mark-color-dialog .mark-drag-ghost svg{width:18px;height:18px}
-.mark-display-pref{display:flex;align-items:center;gap:6px;margin:8px 0;font-size:13px;color:var(--ink-soft)}
-.mark-display-pref select{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--card);color:inherit}
+.mark-display-pref{position:relative;display:flex;align-items:center;gap:6px;margin:8px 0;font-size:13px;color:var(--ink-soft)}
+.mark-display-pref select{appearance:none;margin-inline-start:auto;border:1px solid var(--line);border-radius:6px;padding:3px 32px 3px 10px;background:var(--card);color:inherit;cursor:pointer}
+.mark-display-pref::after{content:"";pointer-events:none;position:absolute;inset-inline-end:13px;top:50%;width:6px;height:6px;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg)}
+.mark-display-pref select:focus{outline:none;border-color:var(--border-2)}
+.mark-display-pref select:focus-visible:not([data-pointer-focus]){outline:2px solid var(--ink-soft);outline-offset:2px}
+@media(forced-colors:active){.mark-display-pref select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
 </style>
 <style>
 #tableWrap.zone-ready :is(.cl-district-bar,.cl-community-row,.cl-community-row .cl-link-slot){cursor:pointer}
@@ -5560,7 +5564,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13R";
+const APP_VERSION = "2026.12.13S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
