@@ -3702,6 +3702,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #miniColorDialog header,#miniColorDialog footer {flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px;}
 #miniColorDialog header {justify-content:space-between;border-bottom:1px solid var(--line);}
 #miniColorDialog h2 {font:inherit;font-size:1rem;font-weight:650;color:var(--ink);margin:0;}
+#catBg #miniColorTitle {min-width:0;white-space:normal;overflow-wrap:anywhere;}
+#catBg #miniColorTitle .manager-color-detail {color:var(--ink-soft);white-space:nowrap;}
+#catBg #miniColorDialog .mini-close {flex:none;align-self:flex-start;}
 #miniColorDialog .mini-close {width:32px;height:32px;border:0;color:var(--ink-soft);background:var(--surface-2);font:inherit;font-size:20px;border-radius:10px;cursor:pointer;}
 #miniColorDialog .mini-palette {padding:12px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #miniColorDialog .clcp-inline-head {justify-content:flex-end;}
@@ -3753,7 +3756,15 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     const dialog=document.createElement('dialog');
     dialog.id='miniColorDialog';dialog.setAttribute('aria-labelledby','miniColorTitle');
     dialog.innerHTML='<header><h2 id="miniColorTitle"></h2><button data-dialog-close type="button" class="mini-close" aria-label="關閉調色盤">×</button></header><div class="mini-palette"></div><footer><button type="button" data-mini-cancel>取消</button><button type="button" data-mini-apply>套用顏色</button></footer>';
-    dialog.querySelector('h2').textContent=trigger.getAttribute('aria-label');
+    const title=dialog.querySelector('h2');
+    if(trigger.matches('.manager-color')){
+      const detail=document.createElement('span');
+      detail.className='manager-color-detail';
+      detail.textContent='欄位底色';
+      title.append(trigger.closest('.manager-row').dataset.name+' ',detail);
+    }else{
+      title.textContent=trigger.getAttribute('aria-label');
+    }
     const owner=trigger.closest('#catBg,#fieldTintPanel,.cl-dialog');
     (owner||document.body).append(dialog);
     let color=original;
@@ -5533,7 +5544,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13C";
+const APP_VERSION = "2026.12.13D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -14082,7 +14093,7 @@ function renderCatList(){
     const opt=colors.get(name)||{},color=opt.alpha>0&&opt.hex?opt.hex:'#ffffff';
     return `<div class="manager-row" data-name="${text}"><div class="manager-summary">
       <button type="button" class="manager-grip" data-drag aria-label="調整 ${text} 的順序" title="拖曳排序，或按 Alt 與方向鍵">⠿</button>
-      <button type="button" class="tab active manager-color" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${resetAt}" aria-label="${text}欄位底色" aria-haspopup="dialog" value="${esc(color)}" title="${text}"><span>${text}</span></button>
+      <button type="button" class="tab active manager-color" data-color data-original="${esc(color)}" data-alpha="${opt.alpha??0}" data-reset="${resetAt}" aria-label="${text} 欄位底色" aria-haspopup="dialog" value="${esc(color)}" title="${text}"><span>${text}</span></button>
       <div class="manager-actions"><span class="manager-count">${count} 筆</span>
       <button type="button" class="cselect-btn cat-ink" data-ink="${opt.tabInk||'auto'}" aria-label="「${text}」篩選按鈕字色" aria-haspopup="listbox" aria-controls="catInkMenu" aria-expanded="false"><span class="cselect-txt">${CAT_INK_LABELS[opt.tabInk||'auto']}</span><span class="cselect-chev" aria-hidden="true"></span></button>
       <button type="button" data-manage-edit aria-haspopup="dialog" aria-label="重新命名 ${text}">重新命名</button>
