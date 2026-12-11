@@ -2018,6 +2018,13 @@ async function openCommunityTarget(value,showOpenNotice=false){
 .fo-full-name>label{display:block;font-size:12px;font-weight:700;color:var(--ink-soft);margin:0 0 7px;}
 .fo-full-name-row{display:flex;align-items:center;gap:6px;}
 .fo-full-name-row .fo-input{flex:1;min-width:0;height:40px;padding:8px;font-size:14px;}
+.fo-name-entry{position:relative;flex:1;min-width:0;}
+.fo-full-name-row .fo-name-entry input{width:100%;padding-inline-end:40px;}
+.fo-name-clear{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;width:38px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--text-faint);cursor:pointer;}
+.fo-name-clear svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;}
+#fieldOptionMenu[data-field=name] [hidden]{display:none;}
+#fieldOptionMenu .fo-name-empty{font-size:13px;color:var(--ink-soft);padding:8px;}
+#fieldOptionMenu .fo-option mark{background:#fff0b8;color:#302600;}
 .fo-full-name-row .fo-primary{flex:none;min-height:40px;padding:7px 9px;font-size:13px;}
 @media(pointer:coarse){.fo-full-name-row .fo-input{font-size:16px;height:44px;}.fo-full-name-row .fo-primary{min-height:44px;}}
 .fo-text-choices{display:flex;gap:8px;}
@@ -5478,7 +5485,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12T";
+const APP_VERSION = "2026.12.12U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16006,16 +16013,49 @@ function paintPropertyState(state){
     else close();
   }
   function head(text){return `<div class="fo-head"><span>${esc(text)}</span><button data-dialog-close type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
+  function filterNameOptions(){
+    const input=menu.querySelector('[data-full-name]'),term=active.nameQuery||'';
+    const key=term.toLowerCase(),draftName=valueOf({name:input.value},'name');
+    let matches=0,exact=false;
+    for(const row of menu.querySelectorAll('.fo-line')){
+      const button=row.querySelector('[data-select]'),name=active.options[Number(button.dataset.select)].name;
+      const index=name.toLowerCase().indexOf(key);
+      row.hidden=index<0;
+      if(row.hidden)continue;
+      matches++;
+      if(name.toLowerCase()===key)exact=true;
+      button.setAttribute('aria-pressed',String(name===draftName));
+      const label=button.firstElementChild;
+      if(!key){if(label.childElementCount)label.textContent=name;continue;}
+      const mark=document.createElement('mark');mark.textContent=name.slice(index,index+term.length);
+      label.replaceChildren(name.slice(0,index),mark,name.slice(index+term.length));
+    }
+    menu.querySelector('[data-clear-name]').hidden=!input.value;
+    const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName));
+    menu.querySelector('[data-add]').disabled=!term||exact;
+    const empty=menu.querySelector('.fo-name-empty');
+    empty.hidden=!term||matches>0;
+    empty.textContent=empty.hidden?'':'找不到符合的社區。可按「加入」新增「'+term+'」。';
+  }
+  function pickDraftCommunity(name){
+    const input=menu.querySelector('[data-full-name]');
+    const suffix=active.nameSuffix??suffixOf(active.fullNameDraft);
+    input.value=name+suffix;
+    active.fullNameDraft=input.value;active.nameQuery='';
+    filterNameOptions();menu.querySelector('.fo-values').scrollTop=0;
+    input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
+  }
   function showMenu(){
     if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     menu.setAttribute('aria-label',labels[active.field]+'選項');
-    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-primary" data-save-full-name>儲存</button></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(labels[active.field])+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span><button type="button" class="fo-primary" data-save-full-name>儲存</button></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
-      `</div><div class="fo-add"><input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
-    if(active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
+      (active.field==='name'?'<p class="fo-name-empty" role="status" hidden></p>':'')+`</div><div class="fo-add">${active.field==='name'?'':`<input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off">` }<div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button><button type="button" class="fo-primary" data-add>加入</button></div></div><p class="fo-error" role="alert"></p>`;
+    if(active.field!=='name'&&active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
+    if(active.field==='name')filterNameOptions();
     menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;place();
   }
   let optionPress=null;
@@ -16034,7 +16074,7 @@ function paintPropertyState(state){
   function enterOptionOrder(){
     if(active?.mode!=='menu')return;
     active.orderDraft=active.options.map(opt=>({...opt}));
-    active.addDraft=menu.querySelector('[data-add-input]').value;
+    active.addDraft=menu.querySelector('[data-add-input]')?.value;
     active.mode='order';renderOptionOrder();
   }
   function moveOption(from,to){
@@ -16157,6 +16197,15 @@ function paintPropertyState(state){
   }
   function add(){
     if(!catalogFresh())return;
+    if(active.field==='name'){
+      const name=validName(active.nameQuery);if(!name)return;
+      if(active.options.some(opt=>opt.name.toLowerCase()===name.toLowerCase()))return;
+      if(active.options.some(opt=>opt.name.toLowerCase().includes(name.toLowerCase()))&&!window.confirm('將「'+name+'」加入為新社區？'))return;
+      const next=clone(catalogs);next.name.push(option('name',name));
+      if(!saveCatalog(next)){error(CommunityData.lastError||'新增社區失敗，請重試。');return;}
+      refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);
+      showMenu();pickDraftCommunity(name);return;
+    }
     const name=validName(menu.querySelector('[data-add-input]').value);if(!name)return;
     const next=clone(catalogs);if(!next[active.field].some(x=>x.name===name))next[active.field].push(option(active.field,name));
     choose(name,next);
@@ -16418,15 +16467,15 @@ function paintPropertyState(state){
     event.stopPropagation();const b=event.target.closest('button');if(!b||!active)return;
     if(b.hasAttribute('data-close')||b.hasAttribute('data-close-options')){if(mobileFields.matches)dismissFieldLayer();else close();}
     else if(b.hasAttribute('data-order-save'))saveOptionOrder();
-    else if(b.hasAttribute('data-clear'))choose('');
+    else if(b.hasAttribute('data-clear-name')){
+      const input=menu.querySelector('[data-full-name]');
+      active.nameSuffix=active.nameSuffix??suffixOf(active.fullNameDraft);
+      input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true});
+    }
+    else if(b.hasAttribute('data-clear')){if(active.field==='name')pickDraftCommunity('');else choose('');}
     else if(b.hasAttribute('data-select')){
       const name=active.options[Number(b.dataset.select)].name;
-      if(active.field==='name'&&active.keepNameOpen){
-        active.fullNameDraft=name+(suffixOf(active.fullNameDraft)||'／');
-        showMenu();
-        const input=menu.querySelector('[data-full-name]');
-        input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
-      }else choose(name);
+      if(active.field==='name')pickDraftCommunity(name);else choose(name);
     }
     else if(b.hasAttribute('data-color')&&colored.has(active.field))showTint(Number(b.dataset.color));
     else if(b.hasAttribute('data-rename'))showRename(Number(b.dataset.rename));
@@ -16438,7 +16487,17 @@ function paintPropertyState(state){
     else if(b.hasAttribute('data-add'))add();
     else if(b.hasAttribute('data-save-full-name'))saveFullName();
   });
-  menu.addEventListener('input',event=>{if(active?.field==='name'&&event.target.hasAttribute('data-full-name'))active.fullNameDraft=event.target.value;});
+  menu.addEventListener('pointerdown',event=>{if(event.target.closest('[data-clear-name]'))event.preventDefault();});
+  menu.addEventListener('input',event=>{
+    if(active?.field!=='name'||!event.target.hasAttribute('data-full-name'))return;
+    const value=event.target.value,previous=valueOf({name:active.fullNameDraft},'name'),name=valueOf({name:value},'name');
+    const suffix=suffixOf(value);
+    if(suffix||(name===previous&&suffixOf(active.fullNameDraft)))active.nameSuffix=suffix;
+    else if(active.nameSuffix==null)active.nameSuffix=suffixOf(active.fullNameDraft);
+    active.fullNameDraft=value;
+    if(active.nameQuery!==name){active.nameQuery=name;menu.querySelector('.fo-values').scrollTop=0;}
+    filterNameOptions();
+  });
   tint.addEventListener('click',event=>{
     event.stopPropagation();const b=event.target.closest('button');if(!b||!draft)return;
     if(b.hasAttribute('data-cancel-tint')){cancelTint();return;}
@@ -16482,7 +16541,11 @@ function paintPropertyState(state){
         return;
       }
       if(event.altKey&&event.key==='ArrowDown'&&event.target.closest('[data-select]')){event.preventDefault();event.stopPropagation();const index=Number(event.target.closest('[data-select]').dataset.select);enterOptionOrder();menu.querySelectorAll('.fo-order-grip')[index]?.focus();return;}
-      event.stopPropagation();if(event.key==='Enter'&&!event.isComposing&&!event.repeat){if(event.target.hasAttribute('data-full-name')){event.preventDefault();saveFullName();}else if(event.target.hasAttribute('data-add-input')){event.preventDefault();add();}else if(event.target.hasAttribute('data-rename-input')){event.preventDefault();rename();}}return;
+      if(event.key==='ArrowDown'&&!event.isComposing&&event.target.hasAttribute('data-full-name')){
+        const first=menu.querySelector('.fo-line:not([hidden]) [data-select]');
+        if(first){event.preventDefault();first.focus();}
+      }
+      event.stopPropagation();if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229&&!event.repeat){if(event.target.hasAttribute('data-full-name')){event.preventDefault();saveFullName();}else if(event.target.hasAttribute('data-add-input')){event.preventDefault();add();}else if(event.target.hasAttribute('data-rename-input')){event.preventDefault();rename();}}return;
     }
     if(tint.contains(event.target)&&!event.target.closest('#miniColorDialog')){event.stopPropagation();return;}
     if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target,true);}
