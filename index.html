@@ -3537,6 +3537,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 .manager-row{background:var(--surface-1);}
 .manager-summary button{white-space:nowrap;}
 #catBg .manager-grip{touch-action:none;cursor:grab;border:0;background:transparent;width:22px;padding:0;align-self:stretch;font-size:18px;}
+@media(pointer:coarse) and (max-width:500px){#catBg .manager-grip{margin-inline-start:4px;}}
 #catBg .manager-color{justify-self:stretch;justify-content:center;min-width:0;transition:none;}
 #catBg .manager-color span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .manager-count{text-align:right;white-space:nowrap;}
@@ -5412,7 +5413,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12F";
+const APP_VERSION = "2026.12.12G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
