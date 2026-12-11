@@ -3162,7 +3162,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #appChoiceList .active{box-shadow:inset 0 0 0 1px var(--border-2);}
 @media(hover:hover){#appChoiceList [role=option]:hover{background:var(--surface-2);color:var(--ink);}}
 @media(pointer:coarse){#appChoiceList [role=option]{min-height:42px;padding-block:12px;}}
-.ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--district-viewport,100%));}
+.ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
 </style>
 <script>
 /* One rounded list for the remaining single-select controls, including dynamically rendered settings. */
@@ -4940,11 +4940,17 @@ function backup(value){
   resetAt:value.resetAt||0,catsTs:value.catsTs||0,settingsTs:value.settingsTs||0});
 }
 function fieldMerge(a,b){
- a=record(a,0); b=record(b,0);
+ return mergeValidatedRows(record(a,0),record(b,0));
+}
+function mergeValidatedRows(a,b){
  const out={id:a.id,_fieldUpdatedAt:{},updatedAt:Math.max(a.updatedAt,b.updatedAt)};
  for(const f of recordFields(a,b)){
   const at=a._fieldUpdatedAt[f]??-1,bt=b._fieldUpdatedAt[f]??-1;
-  const chosen=at>bt?a:bt>at?b:JSON.stringify(fieldValue(a,f))>=JSON.stringify(fieldValue(b,f))?a:b;
+  let chosen=at>=bt?a:b;
+  if(at===bt){
+   const left=fieldValue(a,f),right=fieldValue(b,f);
+   if(left!==right&&JSON.stringify(left)<JSON.stringify(right))chosen=b;
+  }
   out[f]=chosen[f];out._fieldUpdatedAt[f]=Math.max(at,bt);
   if(f==="due" && chosen.dueUnknown)out.dueUnknown=true;
  }
@@ -5029,7 +5035,7 @@ function merge(local,remote,legacySource=false){
  if(l.resetAt!==r.resetAt) return mainFrom(l.resetAt>r.resetAt?l:r);
  const del={...l.deleted};for(const k of Object.keys(r.deleted)) del[k]=Math.max(del[k]||0,r.deleted[k]);
  const map=new Map(l.items.map(x=>[x.id,x]));
- for(const row of r.items) map.set(row.id,map.has(row.id)?fieldMerge(map.get(row.id),row):row);
+ for(const row of r.items) map.set(row.id,map.has(row.id)?mergeValidatedRows(map.get(row.id),row):row);
  // 舊分頁看不到新版的刪除，也可能在刪除後繼續編輯。跨版本合併時尊重同一資料世代的明確刪除。
  if(legacySource){
   for(const side of [l,r]){
@@ -5527,7 +5533,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13B";
+const APP_VERSION = "2026.12.13C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7071,14 +7077,14 @@ function syncTableMode(){
   const active=viewMode==="table" && listView.classList.contains("active");
   app.classList.toggle("table-mode",active||app.classList.contains("returning-to-cover")||app.classList.contains("table-behind-settings"));
 }
-function setViewMode(vm,resume=null){
+function setViewMode(vm,resume=null,viewport){
   viewMode = (vm==="table") ? "table" : "card"; saveViewMode();
   if (viewMode !== "table"){                                     // 離開表格:收合展開,避免殘留的隱藏展開之後把舊內容寫回
     if (typeof closeNeedExp === "function") closeNeedExp();
     if (typeof hideNeedHover === "function") hideNeedHover();
   }
   syncTableMode();
-  applyFilter(resume);
+  applyFilter(resume,viewport);
 }
 
 // ---- table rendering ----
@@ -7411,6 +7417,8 @@ function updateVisibleRows(list,prior){
   }
   if(list.filter(item=>byId.has(item.id)).some((item,i)=>kept[i]?.dataset.id!==item.id))return false;
   const changed=fields.join()!==prior.fields.join();
+  prior.keepGroups=changed&&kept.length===prior.rows.length&&kept.length===list.length&&
+    ["name","planUnit"].every(field=>fields.includes(field)===prior.fields.includes(field));
   const addedFields=new Set(fields.filter(f=>!prior.fields.includes(f)));
   if(changed){
     const retained=fields.filter(f=>prior.fields.includes(f));
@@ -7643,7 +7651,7 @@ function observeTableEdges(body,previousLeft){
     previousLeft=body.scrollLeft;
     refresh();
   }
-  const resize=new ResizeObserver(refresh);
+  const resize=new ResizeObserver(()=>{if(body.isConnected&&viewMode==="table"){syncTableChrome();refresh();}});
   resize.observe(body);
   body.addEventListener("scroll",onScroll,{passive:true});
   tableWrap._scrollUnbind=()=>{resize.disconnect();body.removeEventListener("scroll",onScroll);};
@@ -8756,6 +8764,7 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   openList("", {fromCoverTable:viewMode==="table"});
 });
 document.getElementById("viewBtn").addEventListener("click", () => {
+  const viewport=[innerWidth,innerHeight];
   const vm = (viewMode === "table") ? "card" : "table";   // 一顆按鈕:在卡片/表格之間切換
   editMode = false; manualTableEdit=false; saveEditMode();     // 切換檢視一律恢復正常模式
   exitSelectMode();                      // 並退出卡片多選(避免刪除列殘留浮在表格上)
@@ -8765,7 +8774,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   const scroller=tableWrap.querySelector(".tbody-wrap");
   if(viewMode==="table"&&scroller)viewPositions.table={top:scroller.scrollTop,left:scroller.scrollLeft};
   if(viewMode==="card")viewPositions.card=window.scrollY;
-  setViewMode(vm,navigationRender);
+  setViewMode(vm,navigationRender,viewport);
   if(vm==="table"){
     const body=tableWrap.querySelector(".tbody-wrap");
     if(body){body.scrollTop=viewPositions.table.top;body.scrollLeft=viewPositions.table.left;}
@@ -9032,11 +9041,10 @@ function tableContentKey(list,emptyText,mode=editMode,viewport=[innerWidth,inner
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,searchEl.value,...viewport,
     mode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
-function applyFilter(resumeTable=null){
+function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   closeTableMoreLinks();
   // 先提交連結，再算結果；避免分類/搜尋切換用到提交前的篩選清單。
   if (lpTableTarget || (lpNeed && tableWrap.contains(lpNeed.ed))) commitLink(false);
-  const currentViewport=[innerWidth,innerHeight];
   websiteLookup = lookupWebUrl(searchEl.value);
   searchEl.closest(".search-box").classList.toggle("url-search-active", !!websiteLookup);
   syncToggleUI();
@@ -16977,8 +16985,8 @@ function paintPropertyState(state){
       }
       cell.appendChild(buildBar(community,names,communities.get(community)||Array(slotCount).fill(''),appearance,false,displayOrder,count));row.before(group);
     }
-    syncTableChrome();
   }
+  const alternateGroupControl=new WeakMap();
   const previousRender=renderTable;
   renderTable=function(...args){
     const before=tableWrap.querySelector('.tbody-wrap');
@@ -16986,22 +16994,30 @@ function paintPropertyState(state){
     const previousTop=fast?null:before?.scrollTop||0;
     previousRender(...args);
     const after=tableWrap.querySelector('.tbody-wrap');
-    if(fast&&after===before){
+    if(args[3]?.keepGroups&&after===args[3].body){
+      const columns=tableColumnCount();
+      for(const row of after.querySelectorAll('.cl-plan-row,.cl-community-row'))row.cells[0].colSpan=columns;
+    }else if(fast&&after===before){
       // The records, sorting, group names and row heights were already checked.
       // Keep the pinned rows attached while replacing only their group controls.
       const columns=tableColumnCount();
       for(const row of after.querySelectorAll('.cl-plan-row,.cl-community-row')){
         const cell=row.cells[0];
         cell.colSpan=columns;
-        if(row.classList.contains('cl-plan-row'))cell.replaceChildren(districtControl(row.dataset.district,false,row.dataset.groupCount));
-        else if(row.dataset.community){
-          const name=row.dataset.community;
-          cell.replaceChildren(buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance,false,displayOrder,row.dataset.groupCount));
-        }
+        const district=row.classList.contains('cl-plan-row'),name=row.dataset.community;
+        if(!district&&!name)continue;
+        const current=cell.firstElementChild,editable=editMode&&manualTableEdit;
+        if(current.matches('button.cl-district-bar,.cl-editable')===editable)continue;
+        // A full data or appearance redraw replaces the group cell and its cached control.
+        const next=alternateGroupControl.get(cell)||(district
+          ?districtControl(row.dataset.district,false,row.dataset.groupCount)
+          :buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance,false,displayOrder,row.dataset.groupCount));
+        alternateGroupControl.set(cell,current);
+        cell.replaceChildren(next);
       }
     }else{
       drawGroups();
-      if(after&&previousTop!==null)after.scrollTop=previousTop;
+      if(after&&previousTop)after.scrollTop=previousTop;
     }
   };
   const previousFilter=applyFilter;
@@ -18467,28 +18483,24 @@ function paintPropertyState(state){
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
     groups=[];districts=[];
-    if(!body||!table)return;
+    if(!body||!table||viewMode!=='table')return;
     headerHeight=table.tHead?.offsetHeight||0;
     const scroll=body.scrollTop, viewportHeight=body.clientHeight;
     const groupRows=table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row');
     if(groupRows.length){
       const origin=body.getBoundingClientRect().top+body.clientTop+headerHeight;
-      const viewportWidth=tableViewportWidth(body)+'px';
       groups=Array.from(groupRows,row=>{
         const cell=row.firstElementChild,rect=row.getBoundingClientRect();
         return {row,cell,top:rect.top-origin+scroll,height:rect.height};
       });
       districts=groups.filter(entry=>entry.row.classList.contains('cl-plan-row'));
-      for(const entry of districts){
-        const bar=entry.cell.querySelector('.cl-district-bar');
-        if(bar&&bar.style.getPropertyValue('--district-viewport')!==viewportWidth)bar.style.setProperty('--district-viewport',viewportWidth);
-      }
+
     }
     configureScrollbar();
     update(scroll,viewportHeight);
   }
-  // Measure before the existing scrollbar-gutter painter's animation frame.
-  function schedule(){if(!scheduled){scheduled=true;queueMicrotask(measure);}}
+  // Rows and their container can both resize within a single update.
+  function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(measure);}}
   function onWheel(event){
     if(!body||!body.contains(event.target)||!event.cancelable||event.ctrlKey||event.metaKey||event.shiftKey)return;
     if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
@@ -19693,13 +19705,13 @@ const communityInkHelp=(()=>{
 @media(pointer:fine){
  #bulkDesktopExit:not([hidden]){display:inline-block;background:#16222a;color:#fff;border-color:#16222a;}
 }
-#tableWrap tr.row-drag-ready{cursor:grab;user-select:none;-webkit-user-select:none;}
+#tableWrap tr.row-drag-ready{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;}
 #tableWrap tr.row-drag-ready>td{position:relative;cursor:inherit;touch-action:pan-x pinch-zoom;}
-#tableWrap tr.row-drag-ready>td::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;background:color-mix(in srgb,var(--surface-2) 32%,transparent);}
+#tableWrap tr.row-drag-ready::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;background:color-mix(in srgb,var(--surface-2) 32%,transparent);}
 #tableWrap tr.row-drag-ready:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #tableWrap tr.row-drag-ready.fo-moving{cursor:grabbing;outline:2px solid var(--accent-deep);outline-offset:-2px;}
-#tableWrap tr.row-drag-ready.fo-moving>td::after{background:transparent;}
-@media(hover:hover){#tableWrap tr.row-drag-ready:hover:not(.fo-moving)>td::after{background:color-mix(in srgb,var(--surface-2) 15%,transparent);}}
+#tableWrap tr.row-drag-ready.fo-moving::after{background:transparent;}
+@media(hover:hover){#tableWrap tr.row-drag-ready:hover:not(.fo-moving)::after{background:color-mix(in srgb,var(--surface-2) 15%,transparent);}}
 #tableWrap .tbody-wrap.is-dragging tr[data-id]{position:relative;transition:transform .13s ease-out;}
 #tableWrap .tbody-wrap.is-dragging tr.fo-moving{z-index:3;transition:none;filter:drop-shadow(0 2px 3px #17232c38);}
 #tableWrap .tbody-wrap.is-dragging tr.fo-moving td{background-color:var(--card);}
@@ -19728,9 +19740,18 @@ const communityInkHelp=(()=>{
     return viewMode==='table'&&!tableRangeOrder()&&listView.classList.contains('active')&&!tselMode&&tableFields().includes('name')
       &&(sort==='group_plan_unit'||sort==='group_community')?sort:null;
   }
+  const dragInert=new WeakSet();
+  function clearDragRows(){
+    for(const row of tableWrap.querySelectorAll('.row-drag-ready')){
+      row.classList.remove('row-drag-ready');row.removeAttribute('tabindex');row.removeAttribute('aria-label');
+      for(const child of row.querySelectorAll('[inert]')){
+        if(dragInert.delete(child))child.inert=false;
+      }
+    }
+  }
   function toolbar(){
     const available=mode();
-    if(activeMode!==available){cancelDrag?.();activeMode=null;}
+    if(activeMode&&activeMode!==available){cancelDrag?.();activeMode=null;clearDragRows();}
     button.hidden=!available;button.setAttribute('aria-pressed',String(!!activeMode));
   }
   function markRows(){
@@ -19742,7 +19763,9 @@ const communityInkHelp=(()=>{
         if(!name||row.classList.contains('row-drag-ready'))continue;
         row.classList.add('row-drag-ready');row.tabIndex=0;
         row.setAttribute('aria-label','移動'+name.textContent+'，可按上下方向鍵排序');
-        for(const cell of row.cells)for(const child of cell.children)child.inert=true;
+        for(const cell of row.cells)for(const child of cell.children){
+          if(!child.inert){child.inert=true;dragInert.add(child);}
+        }
       }
       batch=[];
     }
@@ -19766,7 +19789,9 @@ const communityInkHelp=(()=>{
   button.addEventListener('click',()=>{
     if(!mode()||flushEditing()===false||window._saveBlocked)return;
     if(!activeMode&&openNeedId)closeNeedExp();
-    activeMode=activeMode?null:mode();applyFilter();
+    activeMode=activeMode?null:mode();
+    if(!activeMode)clearDragRows();
+    markRows();
     if(activeMode)toast('調整同社區的物件順序', '按住物件列，上下拖曳。');
   });
   function begin(row){
@@ -20291,6 +20316,7 @@ function paint(){
 function redraw(){if(!frame)frame=requestAnimationFrame(paint)}
 new MutationObserver(redraw).observe(table,{childList:true,subtree:true});
 new MutationObserver(redraw).observe(listView,{attributes:true,attributeFilter:['class']});
+new MutationObserver(redraw).observe(document.getElementById('communityRowDrag'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
 function choose(first,last,base,toggle){
