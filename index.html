@@ -5560,7 +5560,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13N";
+const APP_VERSION = "2026.12.13O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6650,7 +6650,7 @@ function matchesDueFilter(item){
   return dueFilter.has(filterOptionKey(item,"due"));
 }
 let fltField = null;
-const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃區", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價（萬）", agent:"承辦", store:"門市" };
+const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價（萬）", agent:"承辦", store:"門市" };
 const numOrNull = v => { try { const n = PropertyCore.price(v); return n === "" ? null : n; } catch(_){ return NaN; } };
 function anyColFilter(mode=viewMode){
   const filters=listFilters(),range=currentRange(filters,mode);
