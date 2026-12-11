@@ -3595,7 +3595,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #catBg .modal{display:flex;flex-direction:column;}
 #catBg .modal-head{gap:8px;flex-wrap:wrap;}
 #catBg #catManagerTitle{margin:0;font-family:inherit;font-size:1.25rem;line-height:1.4;white-space:nowrap;}
-#catManagerTitle span{font-size:.85em;font-weight:500;color:var(--ink-soft);}
+#catManagerTitle span{font-size:inherit;font-weight:500;color:var(--ink-soft);}
 #catBg .manager-kinds{margin-left:auto;gap:2px;padding:3px;}
 #catBg .manager-kinds button{flex:none;min-height:34px;padding:0 10px;font-size:.86rem;}
 .manager-scope{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:10px;padding:12px 16px 0;}
@@ -4166,21 +4166,21 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   <div class="modal-bg center" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="catManagerTitle">社區／重劃區 <span>管理</span></h2>
+        <h2 id="catManagerTitle">重劃／社區 <span>管理</span></h2>
         <button data-dialog-close class="x" id="catCloseX" aria-label="關閉">×</button>
       </div>
       <div class="manager-scope">
         <span id="managerDisplayLabel">篩選顯示</span>
         <div id="managerTabKind" class="manager-kinds" role="group" aria-labelledby="managerDisplayLabel">
+          <button type="button" data-tab-kind="planUnit" aria-pressed="true">重劃</button>
           <button type="button" data-tab-kind="name" aria-pressed="false">社區</button>
-          <button type="button" data-tab-kind="planUnit" aria-pressed="true">重劃區</button>
         </div>
       </div>
       <div class="manager-scope">
         <span id="managerScopeLabel">管理頁面</span>
         <div id="managerFieldKind" class="manager-kinds" role="group" aria-labelledby="managerScopeLabel">
+          <button type="button" data-kind="planUnit" aria-pressed="false">重劃</button>
           <button type="button" data-kind="name" aria-pressed="true">社區</button>
-          <button type="button" data-kind="planUnit" aria-pressed="false">重劃區</button>
         </div>
       </div>
       <div class="cat-add">
@@ -5544,7 +5544,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13D";
+const APP_VERSION = "2026.12.13E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
