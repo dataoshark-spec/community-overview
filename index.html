@@ -1994,6 +1994,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fieldTintPanel {z-index:12510;width:296px;padding:14px;}
 .fo-head>span{min-width:0;font-size:17px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;}
 .fo-title-detail{color:var(--ink-soft);font-weight:400;}
+#fieldOptionMenu .fo-head>span:has(>.fo-title-detail){display:flex;align-items:baseline;column-gap:.25em;white-space:nowrap;}
+#fieldOptionMenu .fo-head .fo-title-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .fo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px;font-weight:700;}
 .fo-close{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-soft);border-radius:10px;width:44px;height:44px;flex:none;font-size:26px;line-height:1;font-weight:500;display:grid;place-items:center;cursor:pointer;}
 .fo-close:hover{background:var(--surface-3);color:var(--ink);}
@@ -5553,7 +5555,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13K";
+const APP_VERSION = "2026.12.13L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16191,7 +16193,7 @@ function paintPropertyState(state){
     else close();
   }
   function head(text,caseName=''){
-    const detail=caseName?' <span class="fo-title-detail">'+esc(caseName)+'</span>':'';
+    const detail=caseName?' <span class="fo-title-detail" title="'+esc(caseName)+'">'+esc(caseName)+'</span>':'';
     return `<div class="fo-head"><span>${esc(text)}${detail}</span><button data-dialog-close type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
   function filterNameOptions(){
     const input=menu.querySelector('[data-full-name]'),term=active.nameQuery||'';
