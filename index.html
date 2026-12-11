@@ -2707,7 +2707,10 @@ button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
 :is(.cl-community-row,.cl-appearance-preview) :is(.cl-counted-name,.cl-community-name-text:not(:has(.cl-counted-name)),.cl-link-slot:not(.is-blank) .cl-slot-name){
   transform:translateY(-0.5px);
 }
-.cl-unnamed>.cl-group-count{margin-inline-start:5px;}
+.cl-unnamed-label>.cl-group-count{margin-inline-start:5px;}
+@media(max-width:819px){
+  .cl-unnamed-label{display:block;position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
+}
 
 .ptable tbody .cl-plan-row>td.cl-district-pinned,
 .ptable tbody .cl-community-row>td.cl-community-pinned{box-shadow:none;}
@@ -5520,7 +5523,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12Z";
+const APP_VERSION = "2026.12.13A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16937,7 +16940,13 @@ function paintPropertyState(state){
       const count=counts.communities.get(community);
       const group=document.createElement('tr');group.className='cl-community-row';group.dataset.community=community;group.dataset.district=district;group.dataset.groupCount=count;group.style.setProperty('--cl-row-height',appearance.height+'px');
       const cell=document.createElement('td');cell.colSpan=tableColumnCount();group.appendChild(cell);
-      if(!community){cell.className='cl-unnamed';cell.textContent='尚未填社區名稱';cell.append(groupCount(count));row.before(group);continue;}
+      if(!community){
+        cell.className='cl-unnamed';
+        const label=document.createElement('span');
+        label.className='cl-unnamed-label';
+        label.append('尚未填社區名稱',groupCount(count));
+        cell.append(label);row.before(group);continue;
+      }
       cell.appendChild(buildBar(community,names,communities.get(community)||Array(slotCount).fill(''),appearance,false,displayOrder,count));row.before(group);
     }
     syncTableChrome();
