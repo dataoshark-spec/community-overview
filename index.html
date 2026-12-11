@@ -5416,7 +5416,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12I";
+const APP_VERSION = "2026.12.12J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17816,6 +17816,7 @@ function paintPropertyState(state){
       const kind=kinds[draft.profileMode],values=customOrderValues(latest.items)[kind];
       const orderTable=visibilitySnapshot();
       if(orderTable)orderTable.orderOnly=true;
+      let notice='已套用'+labels[draft.profileMode];
       const success=window.CommunityData.transaction(features=>{
         const saved=model.read(features.orders,latest.resetAt,legacyProfile(latest.resetAt));
         if(kind==='planUnit'){
@@ -17827,7 +17828,8 @@ function paintPropertyState(state){
         const next=model.reorder(saved,kind,draft.orders[kind],draft.base[kind],draft.visible[kind],values);
         if(kind==='planUnit'){
           const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-          if(!same(draft.orders.planUnit,draft.base.planUnit)){
+          const districtOrderChanged=!same(draft.orders.planUnit,draft.base.planUnit);
+          if(districtOrderChanged){
             if(!same(saved.orders.planUnit,draft.priorPlans))throw Error('重劃區順序已更新，請重新開啟。');
             const catalogs=managerCatalog(features),entries=new Map(catalogs.planUnit.map(e=>[e.name,e]));
             const names=model.complete(next.orders.planUnit.filter(Boolean),[...new Set([...entries.keys(),...values.filter(Boolean)])]);
@@ -17845,7 +17847,11 @@ function paintPropertyState(state){
             prefs.set(district,model.replaceSlots(model.complete(current,[...edit.base,...names]),edit.order));
           }
           next.orders.districtCommunities=Object.fromEntries(prefs);
-          if(communityOrderChanged||!same(draft.orders.planUnit,draft.base.planUnit)){
+          const changedGroups=[];
+          if(districtOrderChanged)changedGroups.push('重劃區');
+          if(communityOrderChanged)changedGroups.push('區內社區');
+          notice=changedGroups.length?'已套用'+changedGroups.join('與')+'排序':'排序未變更';
+          if(changedGroups.length){
             const catalogs=managerCatalog(features),entries=new Map(catalogs.name.map(entry=>[entry.name,entry]));
             const groups=new Map(),occupied=new Set();
             const add=(district,name)=>{
@@ -17872,7 +17878,7 @@ function paintPropertyState(state){
       if(!success){customAnnounce(window.CommunityData.lastError||'排序尚未儲存，請重試。');return false;}
       closeCustomOrder(false);saveSort();
       if(window._pendingMerge)applyPendingMergeIfAny();
-      toast('已套用'+labels[profiles.mode]);return true;
+      toast(notice);return true;
     }catch(error){customAnnounce(error.message||'排序尚未儲存，請再按完成重試。');return false;}
   };
   window.CommunityData.subscribe(({reason,orderTable})=>{
