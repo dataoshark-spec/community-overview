@@ -5416,7 +5416,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12H";
+const APP_VERSION = "2026.12.12I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7289,6 +7289,15 @@ function updateVisibleRows(list,prior){
   const wanted=new Set(list.map(item=>item.id));
   const kept=prior.rows.filter(row=>wanted.has(row.dataset.id));
   const byId=new Map(prior.rows.map(row=>[row.dataset.id,row]));
+  if(prior.orderOnly){
+    if(list.length!==prior.rows.length||fields.join()!==prior.fields.join()||list.some(item=>!byId.has(item.id)))return false;
+    // Only the ordering changed. Reuse the cells, then let the group renderer rebuild its bars.
+    const batch=document.createDocumentFragment();
+    for(const item of list)batch.append(byId.get(item.id));
+    table.tBodies[0].append(batch);
+    prior.retainedRows=new Set(prior.rows);prior.addedFields=new Set();
+    return true;
+  }
   if(list.filter(item=>byId.has(item.id)).some((item,i)=>kept[i]?.dataset.id!==item.id))return false;
   const changed=fields.join()!==prior.fields.join();
   const addedFields=new Set(fields.filter(f=>!prior.fields.includes(f)));
@@ -15582,10 +15591,10 @@ function paintPropertyState(state){
  function current(){return core.local().current;}
  function snapshot(){return clone(current().settings.communityFeatures?.values||{});}
  function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=core.local().currentSettings.communityFeatures?.values;return values&&Object.hasOwn(values,section)?values[section]:clone(fallback);}
- function refresh(reason='apply'){
+ function refresh(reason='apply',orderTable=null){
   const state=current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
-  if(reason!=='commit'&&signature===lastSignature)return;
-  lastSignature=signature;pending={reason,resetAt:state.resetAt,state};
+  if(reason!=='commit'&&reason!=='order-save'&&signature===lastSignature)return;
+  lastSignature=signature;pending={reason,resetAt:state.resetAt,state,orderTable};
   if(scheduled)return;scheduled=true;
   queueMicrotask(()=>{scheduled=false;const detail=pending;pending=null;for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}});
  }
@@ -15642,7 +15651,7 @@ function paintPropertyState(state){
     }
    }
    const expected=options.resetAt??(window._resetAt||0);
-   let placedRowOnly=false;
+   let placedRowOnly=false,localOrderOnly=false;
    const state=core.local().commit(null,{history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
@@ -15650,6 +15659,11 @@ function paintPropertyState(state){
     placedRowOnly=options.rowAlreadyPlaced===true && !pending && !changes.length &&
       changedSections.length===1 && changedSections[0]==='orders' &&
       base.revision===latest.revision && propertySignature(base)===propertySignature(latest) &&
+      equal(items,latest.items) && equal(cats,latest.cats);
+    localOrderOnly=options.orderSave===true && !pending && !changes.length &&
+      changedSections.every(key=>key==='orders'||key==='catalogs') &&
+      lastAppliedPropertySignature===propertySignature(base) &&
+      base.revision===latest.revision && propertySignature(latest)===lastAppliedPropertySignature &&
       equal(items,latest.items) && equal(cats,latest.cats);
     if(options.managerCats){
      if(!equal(latest.cats,base.cats))throw Error('社區清單已在其他視窗變更，請重新開啟。');
@@ -15686,7 +15700,8 @@ function paintPropertyState(state){
    items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
-   refresh(placedRowOnly?'placed-row':'commit');
+   if(localOrderOnly)lastAppliedPropertySignature=propertySignature(state);
+   refresh(localOrderOnly?'order-save':placedRowOnly?'placed-row':'commit',localOrderOnly?options.orderTable:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
    return true;
@@ -16419,7 +16434,7 @@ function paintPropertyState(state){
   menu.addEventListener('focusin',e=>{if(e.target.matches('[data-add-input]'))placeOpen();});
   // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
   tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshCatalogs();if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshCatalogs();if(reason==='order-save')return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
@@ -17166,7 +17181,7 @@ function paintPropertyState(state){
     features.links.communities=records.filter(entry=>entry.name!==from&&entry.name!==to);
     features.links.communities.push({name:to,urls:old.urls.map((url,index)=>existing?.urls[index]||url)});
   }
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -17799,6 +17814,8 @@ function paintPropertyState(state){
       if(latest.resetAt!==draft.resetAt)throw new Error('資料已重新匯入或還原，請取消後重新開啟排序。');
       rememberDistrict(draft);
       const kind=kinds[draft.profileMode],values=customOrderValues(latest.items)[kind];
+      const orderTable=visibilitySnapshot();
+      if(orderTable)orderTable.orderOnly=true;
       const success=window.CommunityData.transaction(features=>{
         const saved=model.read(features.orders,latest.resetAt,legacyProfile(latest.resetAt));
         if(kind==='planUnit'){
@@ -17851,16 +17868,18 @@ function paintPropertyState(state){
           }
         }
         next.mode=draft.profileMode;features.orders=next;
-      },undefined,{resetAt:draft.resetAt});
+      },undefined,{resetAt:draft.resetAt,orderSave:true,orderTable});
       if(!success){customAnnounce(window.CommunityData.lastError||'排序尚未儲存，請重試。');return false;}
-      refreshProfiles();closeCustomOrder(false);saveSort();applyFilter();applyPendingMergeIfAny();
+      closeCustomOrder(false);saveSort();
+      if(window._pendingMerge)applyPendingMergeIfAny();
       toast('已套用'+labels[profiles.mode]);return true;
     }catch(error){customAnnounce(error.message||'排序尚未儲存，請再按完成重試。');return false;}
   };
-  window.CommunityData.subscribe(({reason})=>{
+  window.CommunityData.subscribe(({reason,orderTable})=>{
     if(customOrderOpen()||reason==='placed-row')return;
     refreshProfiles();renderSortOptions();
-    if(listView.classList.contains("active"))applyFilter();
+    if(reason==='order-save')renderCover();
+    if(listView.classList.contains("active"))applyFilter(orderTable);
   });
   const originalClose=closeCustomOrder;
   closeCustomOrder=function(...args){const result=originalClose(...args);refreshProfiles();renderSortOptions();return result;};
@@ -18026,6 +18045,10 @@ function paintPropertyState(state){
     customDrag={communityOrderDrag:true,pointerId:event.pointerId,row,key:row.dataset.orderKey,kind:customOrderDraft.kind,draft:customOrderDraft,before:customOrderDraft.orders[customOrderDraft.kind].slice(),order:customVisibleOrder().slice(),x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,active:false,valid:true};
     ui.list.setPointerCapture(event.pointerId);
   },true);
+  // Claim only an active one-finger reorder so Chrome treats the next tap as a new gesture.
+  ui.list.addEventListener('touchmove',event=>{
+    if(owned()&&customDrag.active&&event.touches.length===1&&event.cancelable)event.preventDefault();
+  },{passive:false});
   ui.list.addEventListener('pointermove',event=>{
     if(!owned()||event.pointerId!==customDrag.pointerId)return;event.preventDefault();event.stopImmediatePropagation();
     customDrag.x=event.clientX;customDrag.y=event.clientY;
