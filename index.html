@@ -1221,7 +1221,13 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .mode-btn.on{background:var(--ink);border-color:var(--ink);color:#fff;}
   [data-theme="dark"] .mode-btn.on{background:var(--accent);border-color:var(--accent);color:var(--paper);}
   @media (hover:hover){ .mode-btn:not(.on):hover{border-color:var(--border-2);color:var(--ink);} }
-  .mode-btn:active{transform:scale(.94);}
+  @media(hover:hover) and (pointer:fine){.mode-btn:active{transform:scale(.94);}}
+  @media(pointer:coarse){
+    #modeBtn,#app.table-mode #modeBtn{touch-action:manipulation;transition:none;-webkit-tap-highlight-color:transparent;}
+    #modeBtn[data-touch-mode="on"]{background:var(--ink);border-color:var(--ink);color:#fff;}
+    [data-theme="dark"] #modeBtn[data-touch-mode="on"]{background:var(--accent);border-color:var(--accent);color:var(--paper);}
+    #modeBtn[data-touch-mode="off"]{background:var(--card);border-color:var(--line);color:var(--ink-soft);}
+  }
 
   @media(min-width:820px){
     #app.table-mode.returning-to-cover,#app.table-mode.table-behind-settings{max-width:480px;}
@@ -5544,7 +5550,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13F";
+const APP_VERSION = "2026.12.13G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9003,7 +9009,40 @@ for(const panel of [discreetDialog,statusHideDialog]){
 for(const dialog of [discreetDialog,statusHideDialog])dialog.addEventListener("close", () => {
   if (window._pendingMerge) applyPendingMergeIfAny();
 });
-document.getElementById("modeBtn").addEventListener("click", () => setEditMode(!editMode));
+(function setupModeButton(button){
+  let contact=null, releaseTimer, cancelledId=null;
+  function clearPress(){
+    clearTimeout(releaseTimer);
+    contact=null;
+    delete button.dataset.touchMode;
+  }
+  function cancelPress(){
+    if(contact)cancelledId=contact.id;
+    clearPress();
+  }
+  button.addEventListener("pointerdown",event=>{
+    clearPress();
+    cancelledId=null;
+    if(!event.isPrimary||event.pointerType!=="touch")return;
+    contact={id:event.pointerId,x:event.clientX,y:event.clientY};
+    button.dataset.touchMode=button.getAttribute("aria-pressed")==="true"?"off":"on";
+  });
+  button.addEventListener("pointermove",event=>{
+    if(contact?.id===event.pointerId&&Math.hypot(event.clientX-contact.x,event.clientY-contact.y)>8)cancelPress();
+  });
+  button.addEventListener("pointercancel",cancelPress);
+  button.addEventListener("pointerup",event=>{
+    if(contact?.id===event.pointerId)releaseTimer=setTimeout(clearPress,160);
+  });
+  button.addEventListener("click",event=>{
+    clearPress();
+    if(event.detail&&event.pointerType==="touch"&&event.pointerId===cancelledId){
+      cancelledId=null;event.preventDefault();event.stopImmediatePropagation();
+    }
+  },true);
+  window.addEventListener("blur",cancelPress);
+  button.addEventListener("click",()=>setEditMode(!editMode));
+})(document.getElementById("modeBtn"));
 
 function updateListSearchHelp(){
   const table = viewMode==="table";
