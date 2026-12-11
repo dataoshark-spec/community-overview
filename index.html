@@ -1189,7 +1189,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .toast .notice-detail{display:block;margin-top:6px;padding-top:6px;border-top:1px solid #ffffff38;
     color:#e0e7ea;font-size:.84rem;font-weight:400;line-height:1.55;white-space:pre-line;}
   .toast .copy-result{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
-  .toast .copied-value{color:#ffda83;}
+  .toast .copied-value,.toast .order-highlight{color:#ffda83;}
   .toast .order-saved-name{display:block;margin:3px 0;color:#ffda83;font-size:1rem;font-weight:700;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
   @media(prefers-reduced-motion:reduce){.toast{transition:none;}}
@@ -5416,7 +5416,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12J";
+const APP_VERSION = "2026.12.12K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17806,6 +17806,19 @@ function paintPropertyState(state){
   customOrderUI.bg.addEventListener('click',event=>{
     if(event.target.closest('[data-custom-kind]')){event.preventDefault();event.stopImmediatePropagation();}
   },true);
+  function orderNotice(groups){
+    const message=document.createDocumentFragment();
+    message.append(groups.length?'已套用 ':'排序 ');
+    const words=groups.length?groups:['無任何變更'];
+    words.forEach((word,index)=>{
+      if(index)message.append('／');
+      const highlight=document.createElement('span');
+      highlight.className='order-highlight';highlight.textContent=word;
+      message.append(highlight);
+    });
+    if(groups.length)message.append(' 排序');
+    return message;
+  }
   saveCustomOrder=function(){
     const draft=customOrderDraft;if(!draft?.profileMode||window._saveBlocked)return false;
     stopCustomDrag();
@@ -17849,8 +17862,8 @@ function paintPropertyState(state){
           next.orders.districtCommunities=Object.fromEntries(prefs);
           const changedGroups=[];
           if(districtOrderChanged)changedGroups.push('重劃區');
-          if(communityOrderChanged)changedGroups.push('區內社區');
-          notice=changedGroups.length?'已套用'+changedGroups.join('與')+'排序':'排序未變更';
+          if(communityOrderChanged)changedGroups.push('社區');
+          notice=orderNotice(changedGroups);
           if(changedGroups.length){
             const catalogs=managerCatalog(features),entries=new Map(catalogs.name.map(entry=>[entry.name,entry]));
             const groups=new Map(),occupied=new Set();
