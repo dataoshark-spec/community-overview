@@ -629,9 +629,12 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #tabs{user-select:none;}
   #tabs.is-dragging,#tabs.is-dragging .tab{cursor:grabbing;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
-    color:var(--ink-soft);font-size:1.25rem;line-height:1;cursor:pointer;display:grid;place-items:center;
+    color:var(--ink-soft);padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation;
     transition:background .15s ease,border-color .15s ease,color .15s ease;}
-  .cat-manage:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-tint);}
+  .cat-manage svg{display:block;width:18px;height:18px;pointer-events:none;}
+  @media (hover:hover) and (pointer:fine){
+    .cat-manage:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-tint);}
+  }
   .tab{flex:none;font-family:inherit;font-size:.88rem;font-weight:700;color:var(--ink-soft);
     background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;
     white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;
@@ -3954,7 +3957,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
           <button type="button" aria-label="向左捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
           <button type="button" aria-label="向右捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
         </div>
-        <button class="cat-manage" id="catManage" aria-label="社區／重劃區管理" title="社區／重劃區管理" aria-haspopup="dialog" aria-controls="catBg">＋</button>
+        <button class="cat-manage" id="catManage" aria-label="社區／重劃區管理" title="社區／重劃區管理" aria-haspopup="dialog" aria-controls="catBg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 2v14M2 9h14"/></svg></button>
       </div>
       <div class="search">
         <div class="search-box">
@@ -5550,7 +5553,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13H";
+const APP_VERSION = "2026.12.13I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -14815,7 +14818,7 @@ bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>{
 bindTablePanelSwipe(lpop,()=>!!lpTableTarget&&matchMedia('(max-width:819px)').matches,()=>finishLinkEditor(false),true);
 bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').matches,()=>{
   if(catInkAnchor)closeCatInkMenu(true);else closeCatManager();
-});
+},true);
 (function(){
   let sx = 0, sy = 0, st = 0, track = false, skip = false, detailWasOpen = false;
 
