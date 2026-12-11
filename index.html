@@ -5474,7 +5474,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
+ return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -5550,7 +5550,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13G";
+const APP_VERSION = "2026.12.13H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7415,6 +7415,30 @@ function visibilitySnapshot(){
   if(!rows.length||tableContentKey(rows.map(row=>byId.get(row.dataset.id)),"",false)!==lastModeTableKey)return null;
   return {body,rows,fields:tableFields()};
 }
+function sortViewSnapshot(){
+  if(!listView.classList.contains('active'))return null;
+  if(viewMode==='table'){
+    const prior=visibilitySnapshot();
+    if(prior)prior.orderOnly=true;
+    return prior;
+  }
+  if(selectMode||!lastCardKey||cardsEl.firstElementChild!==lastCardNode)return null;
+  const cards=Array.from(cardsEl.children);
+  const byId=new Map(items.map(item=>[item.id,item]));
+  const rows=cards.map(card=>byId.get(card.dataset.id));
+  if(!rows.length||rows.some(item=>!item)||tableContentKey(rows,'')!==lastCardKey)return null;
+  return {cards};
+}
+function reorderCards(cards,list){
+  if(!cards||cards.length!==list.length||cards.some(card=>card.parentElement!==cardsEl))return false;
+  if(list.every((item,i)=>item.id===cards[i].dataset.id))return true;
+  const byId=new Map(cards.map(card=>[card.dataset.id,card]));
+  if(list.some(item=>!byId.has(item.id)))return false;
+  const fragment=document.createDocumentFragment();
+  for(const item of list)fragment.append(byId.get(item.id));
+  cardsEl.append(fragment);
+  return true;
+}
 function updateVisibleRows(list,prior){
   if(!prior?.rows||!list.length||!tableWrap.contains(prior.body))return false;
   const table=prior.body.querySelector(".ptable"),fields=tableFields();
@@ -7426,8 +7450,8 @@ function updateVisibleRows(list,prior){
   if(prior.orderOnly){
     if(list.length!==prior.rows.length||fields.join()!==prior.fields.join()||list.some(item=>!byId.has(item.id)))return false;
     // The filter buttons can change order while the visible records stay in place.
-    if(prior.catalogOrderOnly && list.every((item,i)=>prior.rows[i].dataset.id===item.id)){
-      prior.keepGroups=true;
+    if(list.every((item,i)=>prior.rows[i].dataset.id===item.id)){
+      prior.keepGroups=!!prior.catalogOrderOnly;
       prior.retainedRows=new Set(prior.rows);prior.addedFields=new Set();
       return true;
     }
@@ -9164,7 +9188,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     tableWrap.style.display = "none"; cardsEl.style.display = "";
     const key=!selectMode?tableContentKey(list,emptyText,editMode,currentViewport):null;
     const reuseCardView=resumeTable===settingsCardReturn||(!editMode&&resumeTable===navigationRender);
-    if(!reuseCardView||!key||key!==lastCardKey||lastCardNode!==cardsEl.firstElementChild){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!reorderCards(resumeTable?.cards,list)){
       cardsEl.innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty">${emptyText}</p>`;
     }
     if (selectMode) alignCardSelectionMarks();
@@ -9544,12 +9568,17 @@ function renderSortOptions(){
   sortMenu.dataset.view=viewMode;
   sortMenu.dataset.selected=selected;
   sortMenu.dataset.rangeOrder=rangeOrderKey();
-  sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.map(s => `
+  if (!sortMenu.childElementCount) sortMenu.innerHTML = '<div class="sort-menu-caption" role="presentation">排列依據</div>' + SORTS.map(s => `
     <button type="button" class="cselect-opt${s.description ? " sort-group" : ""}" data-key="${s.key}" role="option">
       <span class="sort-copy"><span class="nm">${s.label}${s.suffix ? `<span class="sort-label-suffix">${s.suffix}</span>` : ""}</span>${s.description ? `<span class="sort-help">${s.description}</span>` : ""}</span>
       <span class="chk">✓</span>
     </button>`).join("");
-  sortMenu.querySelectorAll(".cselect-opt").forEach(o => o.classList.toggle("sel", !tableRangeOrder() && o.dataset.key === visibleSortOption()));
+  const selectedKey=sortMenu.dataset.rangeOrder ? null : selected;
+  for(const option of sortMenu.querySelectorAll(".cselect-opt")){
+    const active=option.dataset.key===selectedKey;
+    option.classList.toggle("sel",active);
+    option.setAttribute("aria-selected",String(active));
+  }
 }
 function setSort(key){
   currentSort = SORTS.some(s => s.key === key) ? key : "group_plan_unit";
@@ -15807,7 +15836,7 @@ function paintPropertyState(state){
  function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=core.local().currentSettings.communityFeatures?.values;return values&&Object.hasOwn(values,section)?values[section]:clone(fallback);}
  function refresh(reason='apply',orderTable=null){
   const state=current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
-  if(reason!=='commit'&&reason!=='order-save'&&signature===lastSignature)return;
+  if(reason!=='commit'&&reason!=='order-save'&&reason!=='sort-switch'&&signature===lastSignature)return;
   lastSignature=signature;pending={reason,resetAt:state.resetAt,state,orderTable};
   if(scheduled)return;scheduled=true;
   queueMicrotask(()=>{scheduled=false;const detail=pending;pending=null;for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}});
@@ -15836,7 +15865,7 @@ function paintPropertyState(state){
        groups.get(key).push(row);
      }
      let ranks=profile.orders.planRows||[];
-     const natural=core.naturalOrder(sourceItems,core.local().history.order);
+     const natural=core.naturalOrder(sourceItems,core.local().naturalOrderIds);
      for(const [key,added] of groups){
        const peers=natural.filter(row=>!incoming.has(row.id)&&scope(row)===key);
        if(!peers.length)continue;
@@ -15915,7 +15944,7 @@ function paintPropertyState(state){
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
    if(localOrderOnly)lastAppliedPropertySignature=propertySignature(state);
-   refresh(localOrderOnly?'order-save':placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':'commit',localOrderOnly?options.orderTable:null);
+   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':'commit',localOrderOnly?options.orderTable:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
    return true;
@@ -16713,7 +16742,7 @@ function paintPropertyState(state){
     }
     close();
   },true);
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshCatalogs();if(reason==='order-save')return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save')return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
@@ -17474,7 +17503,7 @@ function paintPropertyState(state){
     features.links.communities=records.filter(entry=>entry.name!==from&&entry.name!==to);
     features.links.communities.push({name:to,urls:old.urls.map((url,index)=>existing?.urls[index]||url)});
   }
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -17915,7 +17944,7 @@ function paintPropertyState(state){
     if(viewMode==='table'&&kind!=='property'&&rows?.length){
       // Use the full community so filtering out a manually positioned sibling
       // cannot change where the remaining units appear.
-      const all=PropertyCore.naturalOrder(items,PropertyCore.local().history.order);
+      const all=PropertyCore.naturalOrder(items,PropertyCore.local().naturalOrderIds);
       const visible=new Set(list.map(row=>row.id));
       source=tableUnitOrder(all,rows||[],kind==='planUnit').filter(row=>visible.has(row.id));
     }
@@ -17971,11 +18000,12 @@ function paintPropertyState(state){
     const epoch=resetAt();
     // A legacy-only selection still needs its first durable order profile.
     if(choice===visibleSortOption() && !tableRangeOrder() && CommunityData.read('orders',null)?.resetAt===epoch)return true;
+    const snapshot=tableRangeOrder()?null:sortViewSnapshot();
     const saved=window.CommunityData.transaction(features=>{
       const next=model.read(features.orders,epoch,legacyProfile(epoch));next.mode=mode;
       if(choice==='group_plan_simple')next.hideGroupBars=true;else delete next.hideGroupBars;
       features.orders=next;
-    },undefined,{resetAt:epoch});
+    },undefined,{resetAt:epoch,orderSave:true,sortSwitch:true,orderTable:snapshot});
     if(!saved)return false;
     if(tableRangeOrder()){
       listFilters().tableNumericOrder=null;
@@ -19209,7 +19239,7 @@ function paintPropertyState(state){
     }
   }
   tools.addEventListener('pointerdown',e=>{if(e.button===0)e.preventDefault();});
-  const originalSort=sortList;sortList=list=>originalSort(PropertyCore.naturalOrder(list,PropertyCore.local().history.order));
+  const originalSort=sortList;sortList=list=>originalSort(PropertyCore.naturalOrder(list,PropertyCore.local().naturalOrderIds));
   $('tryUndo').onclick=()=>travel(true);$('tryRedo').onclick=()=>travel(false);
   window.propertyUndo={
     refresh:controls,
@@ -19894,7 +19924,7 @@ const communityInkHelp=(()=>{
           features.orders=profile;
         },[],{resetAt:epoch,rowAlreadyPlaced:row.isConnected&&sort===mode()&&sort===activeMode,checkLatest(latest){
           const profile=CommunitySortModel.read(latest.settings.communityFeatures?.values.orders,epoch,CommunitySortModel.legacy(latest.settings,epoch,sort));
-          const natural=PropertyCore.naturalOrder(latest.items.filter(belongs),PropertyCore.local().history.order);
+          const natural=PropertyCore.naturalOrder(latest.items.filter(belongs),PropertyCore.local().naturalOrderIds);
           const check=tableUnitOrder(natural,profile?.orders[key]||[],byPlan).map(x=>x.id);
           if((profile&&profile.mode!==sort)||JSON.stringify(check)!==JSON.stringify(full))throw Error('這個社區的物件或順序已更新，請重新拖曳。');
         }});
