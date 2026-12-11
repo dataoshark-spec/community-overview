@@ -3648,7 +3648,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 .manager-summary button{white-space:nowrap;}
 #catBg .manager-grip{touch-action:none;cursor:grab;border:0;background:transparent;width:22px;padding:0;align-self:stretch;font-size:18px;}
 @media(pointer:coarse) and (max-width:500px){#catBg .manager-grip{margin-inline-start:4px;}}
-#catBg .manager-color{justify-self:stretch;justify-content:center;min-width:0;transition:none;}
+#catBg .manager-color{touch-action:none;user-select:none;cursor:grab;justify-self:stretch;justify-content:center;min-width:0;transition:none;}
 #catBg .manager-color span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .manager-count{text-align:right;white-space:nowrap;}
   .cat-ink.cselect-btn{flex:0 0 62px;height:34px;padding:0 7px;gap:4px;border-radius:8px;font-size:.78rem;color:var(--ink-soft);}
@@ -3793,7 +3793,11 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   }
   window.addEventListener('click',event=>{
     const trigger=event.target.closest?.('.mini-color-control,.manager-color');
-    if(!active&&trigger){event.preventDefault();event.stopImmediatePropagation();open(trigger);}
+    if(!active&&trigger){
+      event.preventDefault();event.stopImmediatePropagation();
+      if(event.detail&&trigger.hasAttribute('data-dragged-name'))return;
+      open(trigger);
+    }
   },true);
   window.addEventListener('keydown',event=>{
     if(active&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}
@@ -5523,7 +5527,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13A";
+const APP_VERSION = "2026.12.13B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13613,12 +13617,19 @@ function restoreStartupList(){
 function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
   const list=scope.scroller||row.parentElement,rows=scope.rows||Array.from(list.children);
   if(rows.length<2)return;
-  down.preventDefault();
+  if(!scope.threshold)down.preventDefault();
   const from=rows.indexOf(row),rects=rows.map(el=>el.getBoundingClientRect());
   const height=rects[from].height,origin=rects[from].top,startScroll=list.scrollTop;
   const stops=rects.map((rect,i)=>i<=from?rect.top:rect.bottom-height);
   let x=down.clientX,y=down.clientY,target=from,frame=0,last=0;
-  list.classList.add('is-dragging');row.classList.add('fo-moving');handle.setPointerCapture(down.pointerId);
+  let started=false;
+  function start(){
+    started=true;
+    list.classList.add('is-dragging');row.classList.add('fo-moving');
+    scope.onStart?.();
+  }
+  if(!scope.threshold)start();
+  handle.setPointerCapture(down.pointerId);
   function position(){
     const top=Math.max(stops[0],Math.min(stops.at(-1),origin+y-down.clientY+list.scrollTop-startScroll));
     row.style.transform='translateY('+(top-origin)+'px)';
@@ -13643,8 +13654,16 @@ function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
     position();
     if(list.scrollTop!==before){last=now;frame=requestAnimationFrame(tick);}else last=0;
   }
-  function move(e){if(e.pointerId===down.pointerId){x=e.clientX;y=e.clientY;if(!frame)frame=requestAnimationFrame(tick);}}
-  function up(e){if(e.pointerId===down.pointerId){y=e.clientY;position();finish(!scope.canDrop||scope.canDrop(e,rects,startScroll));}}
+  function move(e){
+    if(e.pointerId!==down.pointerId)return;
+    x=e.clientX;y=e.clientY;
+    if(!started){
+      if(Math.hypot(x-down.clientX,y-down.clientY)<scope.threshold)return;
+      start();
+    }
+    if(!frame)frame=requestAnimationFrame(tick);
+  }
+  function up(e){if(e.pointerId===down.pointerId){y=e.clientY;if(started)position();finish(started&&(!scope.canDrop||scope.canDrop(e,rects,startScroll)));}}
   function cancel(e){if(e.pointerId==null||e.pointerId===down.pointerId)finish(false);}
   let finished=false;
   function finish(commit){
@@ -14326,14 +14345,23 @@ function moveManagerEntry(base,field,from,to){
   managerSession.draft={...base,features:{...features,catalogs}};
   managerError('');
 }
+catListEl.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&e.cancelable&&e.target.closest('.manager-color'))e.preventDefault();
+},{passive:false});
 catListEl.addEventListener('touchstart',e=>{
   if(e.target.closest('[data-drag]')&&e.touches.length===1)e.preventDefault();
 },{passive:false});
 catListEl.addEventListener('pointerdown',e=>{
-  const grip=e.target.closest('[data-drag]');if(!grip||e.button!==0||!e.isPrimary)return;
+  const handle=e.target.closest('[data-drag],.manager-color');if(!handle||e.button!==0||!e.isPrimary)return;
+  const nameButton=handle.matches('.manager-color');
+  handle.removeAttribute('data-dragged-name');
   const field=managerField,base=managerSession.draft;
-  dragOrderRow(e,grip,grip.closest('.manager-row'),()=>catBg.classList.contains('open')&&managerField===field,
-    (from,to)=>moveManagerEntry(base,field,from,to),{gap:parseFloat(getComputedStyle(catListEl).rowGap)||0});
+  dragOrderRow(e,handle,handle.closest('.manager-row'),()=>catBg.classList.contains('open')&&managerField===field,
+    (from,to)=>moveManagerEntry(base,field,from,to),{
+      gap:parseFloat(getComputedStyle(catListEl).rowGap)||0,
+      threshold:nameButton?6:0,
+      onStart(){if(nameButton)handle.setAttribute('data-dragged-name','');}
+    });
 });
 catListEl.addEventListener('keydown',e=>{
   const grip=e.target.closest('[data-drag]');if(!grip||!e.altKey||!['ArrowDown','ArrowUp'].includes(e.key))return;
@@ -14647,7 +14675,7 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false){
     start=null;
     if(!isOpen())return;
     event.stopPropagation();
-    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.custom-order-row.group .custom-order-copy b,.fo-order-grip,.manager-grip,[data-shape],.ix-stage'))return;
+    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.custom-order-row.group .custom-order-copy b,.fo-order-grip,.manager-grip,.manager-color,[data-shape],.ix-stage'))return;
     const t=event.touches[0];
     start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp};
   },{passive:true});
