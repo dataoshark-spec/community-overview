@@ -1925,7 +1925,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .custom-order-subtitle{font-weight:400;color:var(--ink-soft);white-space:nowrap;}
   #customOrderBg :is(#customOrderBack,.custom-order-enter,.custom-order-grip):focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
   #customOrderBack[hidden]{display:none;}
-  .custom-order-enter{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;min-height:40px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--accent-deep);font:inherit;font-size:.82rem;line-height:1.4;font-weight:600;cursor:pointer;}
+  .custom-order-enter{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;width:calc(3.28rem + 36px);min-height:40px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:15px;line-height:1.4;font-weight:650;white-space:nowrap;cursor:pointer;}
   .custom-order-enter::after{content:"";width:6px;height:6px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);}
   @media(hover:hover){#customOrderBack:hover{background:var(--surface-3);color:var(--ink);}}
   @media(hover:hover) and (pointer:fine){
@@ -5412,7 +5412,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12E";
+const APP_VERSION = "2026.12.12F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
