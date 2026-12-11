@@ -1910,6 +1910,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .custom-order-types button:disabled{opacity:.4;cursor:default;}
   .order-community-count{color:#806115;}
   [data-theme="dark"] .order-community-count{color:#efcf79;}
+  @media(min-width:820px){
+    .order-community-count{color:#a26800;font-weight:600;}
+    [data-theme="dark"] .order-community-count{color:#ffdb67;}
+  }
   #customOrderHelp.district-order-help{color:var(--ink-soft);}
   #customOrderHelp{font-weight:400;font-size:.8rem;line-height:1.5;margin:10px 0 2px;}
   .custom-order-tip{font-size:.75rem;color:var(--ink-soft);margin:0;}
@@ -5416,7 +5420,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12L";
+const APP_VERSION = "2026.12.12M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
