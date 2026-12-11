@@ -5560,7 +5560,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13P";
+const APP_VERSION = "2026.12.13Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17168,7 +17168,7 @@ function paintPropertyState(state){
   tabModeToggleAllowed=function(){return !editor&&previousTabAllowed();};
   tabTrapTarget=function(){return editor?dialog:previousTabTarget();};
   function error(message){const output=editor&&dialog.querySelector('.cl-error');if(output)output.textContent=message;else toast(message);}
-  function header(title){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}</h2><button data-dialog-close type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
+  function header(title,detail){return `<div class="cl-editor-head"><h2 id="communityLinkTitle" tabindex="-1">${esc(title)}${detail?` <span class="fo-title-detail">${esc(detail)}</span>`:''}</h2><button data-dialog-close type="button" class="fo-close" data-cl-close aria-label="關閉並取消">×</button></div>`;}
   function footer(extra=''){return `<div class="cl-editor-footer"><p class="cl-error" role="alert"></p><div class="cl-editor-actions">${extra}<button type="button" class="fo-secondary" data-cl-close>取消</button><button type="button" class="fo-primary" data-cl-save>儲存</button></div></div>`;}
   function renderNameRows(){
     const list=dialog.querySelector('.cl-link-name-fields');
@@ -17328,7 +17328,7 @@ function paintPropertyState(state){
       editor.baseColor={mode:color.mode,background:color.background};
       editor.draft={...districtShared,...editor.baseColor};
       const name=community||'未填寫';
-      dialog.innerHTML=header(name+' · 重劃區橫桿')+'<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後套用</span></div><div class="cl-appearance-preview"></div></div>'+
+      dialog.innerHTML=header(name,'重劃區橫桿')+'<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後套用</span></div><div class="cl-appearance-preview"></div></div>'+
         '<div class="cl-settings-body">'+sharedSettingsHTML()+'<fieldset class="cl-shared-appearance cl-district-colors"><legend>'+esc(name)+' 的橫桿底色</legend><div class="cl-district-mode" role="group" aria-label="此區橫桿底色"><button type="button" data-district-mode="follow">沿用重劃區顏色</button><button type="button" data-district-mode="custom">自訂橫桿顏色</button></div><div class="cl-inline-color-host"></div></fieldset></div>'+footer();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{
         color:editor.draft.background,
@@ -19589,7 +19589,7 @@ const communityInkHelp=(()=>{
 }
 </style>
 <div id="columnTypeDialog" class="cl-backdrop"><section class="cl-dialog" role="dialog" aria-modal="true" aria-labelledby="columnTypeTitle" tabindex="-1">
-<div class="cl-editor-head"><h2 id="columnTypeTitle"></h2><button data-dialog-close type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
+<div class="cl-editor-head"><h2 id="columnTypeTitle"><span data-ct-name></span> <span class="fo-title-detail">欄位文字</span></h2><button data-dialog-close type="button" data-ct-close class="fo-close" aria-label="關閉">×</button></div>
 <div class="ct-preview-label"></div><div class="ct-preview" aria-label="預覽"><div data-preview="head"></div><div data-preview="body"></div></div>
 <div class="ct-controls"><div class="ct-active-frame" aria-hidden="true"></div><div class="ct-palette" id="columnTypePalette"></div></div><p class="cl-error" role="alert"></p>
 <div class="cl-editor-actions"><button type="button" class="fo-secondary" data-ct-reset>恢復預設</button><button type="button" class="fo-secondary" data-ct-close>取消</button><button type="button" class="fo-primary" data-ct-save>儲存</button></div>
@@ -19738,7 +19738,7 @@ const communityInkHelp=(()=>{
     const bodyLegend=controls.querySelector('[data-part="body"] legend');
     bodyLegend.textContent=labels.body;
     if(field==='name')communityInkHelp.attach(bodyLegend,'column');
-    panel.querySelector('h2').textContent=title+' · 欄位文字';
+    panel.querySelector('[data-ct-name]').textContent=title;
     panel.querySelector('.cl-error').textContent='';preview();lockOverlay(th.querySelector('button')||document.activeElement);
     panel.classList.add('open');panel.querySelector('[role=dialog]').focus({preventScroll:true});
   }
