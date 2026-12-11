@@ -2327,7 +2327,7 @@ button.cl-district-bar{cursor:pointer;}
 }
 
 /* Keep the URL caption beside its input on one compact row. */
-.cl-url-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;}
+.cl-url-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;}
 .cl-url-row + .cl-editor-footer .cl-editor-actions{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;}
 .cl-url-row + .cl-editor-footer button{grid-column:span 4;}
 .cl-url-row + .cl-editor-footer .cl-copy{grid-column:span 12;}
@@ -5560,7 +5560,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13O";
+const APP_VERSION = "2026.12.13P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5620,6 +5620,11 @@ function lookupWebUrl(value){
     const href = new URL(text).href;
     return href.startsWith(COMMUNITY_FILE_SERVICE) ? "" : href;
   } catch { return ""; }
+}
+function isRecognizedWebAddress(raw,href){
+  if(!href)return false;
+  const host=new URL(href).hostname;
+  return !!host && (/^https?:\/\//i.test(raw) || host.includes(".") || host==="localhost");
 }
 function matchesWebsiteLookup(item){
   if (!websiteLookup || linkIsNone(item, COMMUNITY_PROPERTY_LINK_SLOT)) return false;
@@ -8637,8 +8642,7 @@ function refreshWebsiteTitle(typing,composing){
     const path=localLinkPath(raw);
     if(!path){
       const href=lookupWebUrl(safeUrl(raw));
-      const host=href && new URL(href).hostname;
-      if(host && (/^https?:\/\//i.test(raw) || host.includes(".") || host==="localhost"))showKind("網址");
+      if(isRecognizedWebAddress(raw,href))showKind("網址");
       return;
     }
     const key=path.toLowerCase();
@@ -16912,7 +16916,10 @@ function paintPropertyState(state){
   function normalizeURL(raw){
     const value=String(raw||'').trim();if(!value)return '';
     const path=localLinkPath(value);
-    if(path)return COMMUNITY_FILE_MARK+encodeURIComponent(path);
+    if(path){
+      const keepSlash=!path.endsWith('\\') && /[\\/]$/.test(value.replace(/"$/,''));
+      return COMMUNITY_FILE_MARK+encodeURIComponent(path+(keepSlash?'\\':''));
+    }
     if(/[\u0000-\u0020\u007f]/.test(value))throw new Error('網址中不能有空格或換行。');
     const url=new URL(/^[a-z][a-z\d+.-]*:/i.test(value)?value:'https://'+value);
     if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('請填入 http 或 https 網址。');
@@ -17343,6 +17350,9 @@ function paintPropertyState(state){
       const tools='<button type="button" class="fo-secondary" data-cl-open-url hidden>開啟連結</button><button type="button" class="fo-secondary cl-copy" data-cl-copy>複製連結</button><button type="button" class="fo-secondary" data-cl-location hidden>開啟位置</button><button type="button" class="fo-secondary cl-clear" data-cl-clear>清空連結</button>';
       dialog.innerHTML=header(community+' · '+(names[slot]||'第 '+(displayOrder.indexOf(slot+1)+1)+' 格'))+`<div class="cl-url-row"><label class="cl-url-label" for="communityLinkURL">連結</label><input id="communityLinkURL" class="fo-input" type="text" placeholder="輸入網址／檔案路徑／資料夾路徑" value="${esc(localLinkPath(url)||url)}" autocomplete="off" spellcheck="false"></div>`+footer(tools);
       const input=dialog.querySelector('#communityLinkURL');
+      const typeLabel=dialog.querySelector('.cl-url-label');
+      // Retain an explicitly marked directory even when its name has an extension.
+      if(url.startsWith(COMMUNITY_FILE_MARK) && /%5c$/i.test(url) && !input.value.endsWith('\\'))input.value+='\\';
       const copy=dialog.querySelector('[data-cl-copy]');
       const location=dialog.querySelector('[data-cl-location]');
       const clear=dialog.querySelector('[data-cl-clear]');
@@ -17350,21 +17360,23 @@ function paintPropertyState(state){
       const webAddress=()=>lookupWebUrl(safeUrl(input.value));
       let inspectionTimer;
       function showKind(kind){
+        const type=kind==='file'?'檔案':kind==='folder'?'資料夾':kind==='web'?'網址':'';
+        typeLabel.textContent=type?'連結'+type+'路徑':'連結';
         location.textContent=kind==='file'?'開啟檔案位置':kind==='folder'?'開啟資料夾位置':'開啟位置';
       }
       function updateActions(){
         copy.hidden=clear.disabled=!input.value.trim();
-        const path=localLinkPath(input.value);
+        const raw=input.value.trim(),path=localLinkPath(raw),href=webAddress();
         location.hidden=!(supportsWindowsFiles() && path);
-        openUrl.hidden=!webAddress();
+        openUrl.hidden=!href;
         clearTimeout(inspectionTimer);
         const looksLikeFile=path && !/[\\/]$/.test(input.value.trim().replace(/"$/,'')) && /\.[^\\.\s]+$/.test(path);
-        showKind(path?(looksLikeFile?'file':'folder'):'');
+        showKind(path?(looksLikeFile?'file':'folder'):isRecognizedWebAddress(raw,href)?'web':'');
         if(!location.hidden)inspectionTimer=setTimeout(async ()=>{
           if(!input.isConnected || localLinkPath(input.value)!==path)return;
           try{
             const result=await requestLocalFile(path,'kind');
-            if(result.ok && input.isConnected && localLinkPath(input.value)===path)showKind(result.message);
+            if(result.ok && input.isConnected && input.value.trim()===raw && ['file','folder'].includes(result.message))showKind(result.message);
           }catch{}
         },160);
       }
