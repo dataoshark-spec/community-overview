@@ -2612,6 +2612,7 @@ button.cl-district-bar{cursor:pointer;}
 /* Community dialog choices share the table option catalog. */
 #communityDefaultsBg .caf-dialog{max-width:470px;padding:18px 20px 20px;}
 #communityDefaultsBg .caf-head{margin-bottom:18px;}
+#communityDefaultsBg .caf-help{margin:0 0 14px;font-size:13px;line-height:1.55;color:var(--ink-soft);}
 #communityDefaultsBg .caf-field{grid-template-columns:54px minmax(0,1fr);gap:10px;}
 #communityDefaultsBg .caf-field>.caf-field-label{font-size:13px;line-height:1.4;margin:0;color:var(--ink-soft);}
 #communityDefaultsBg .caf-fields{gap:12px;margin:12px 0 16px;}
@@ -5420,7 +5421,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12R";
+const APP_VERSION = "2026.12.12S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15674,7 +15675,7 @@ function paintPropertyState(state){
      latest.cats=clone(options.managerCats);
     }
     const feature=clone(latest.settings.communityFeatures||empty()),baseClocks=base.settings.communityFeatures?.clocks||{};
-    if(options.catalogBase!=null&&options.catalogBase!==JSON.stringify(feature.values.catalogs??null))throw Error('欄位選項已更新，請取消後重新開啟社區資料。');
+    if(options.catalogBase!=null&&options.catalogBase!==JSON.stringify(feature.values.catalogs??null))throw Error('欄位選項已更新，請取消後重新開啟「區域調整」。');
     for(const name of affectedCommunities){
      const members=list=>list.filter(item=>communityOf(item)===name).map(item=>item.id).sort();
      if(!equal(members(sourceItems),members(latest.items)))throw Error('同社區的物件已在其他視窗變動，請重新開啟後再試。');
@@ -16161,7 +16162,7 @@ function paintPropertyState(state){
         if(field==='name'){
           if(to){
             const shared=own(resolved.registry,to)?resolved.registry[to]:resolved.registry[from]||{planUnit:'',area:''};
-            if(['planUnit','area'].some(key=>typeof shared[key]!=='string'))throw Error('請先在「社區資料」確認「'+(own(resolved.registry,to)?to:from)+'」的重劃區與區域，再合併。');
+            if(['planUnit','area'].some(key=>typeof shared[key]!=='string'))throw Error('請先在「區域調整」確認「'+(own(resolved.registry,to)?to:from)+'」的重劃區與區域，再合併。');
             for(const item of after){
               if(community(item)===from)item.name=to+suffix(item.name);
               if(community(item)===to){item.planUnit=shared.planUnit;item.area=shared.area;}
@@ -17211,7 +17212,7 @@ function paintPropertyState(state){
   if(window.CommunityShared)return;
   // model:start
   const fieldKeys=['planUnit','area'];
-  const fieldLabels={planUnit:'重劃區',area:'區域'};
+  const fieldLabels={planUnit:'重劃',area:'區域'};
   const copy=value=>JSON.parse(JSON.stringify(value));
   const text=value=>String(value??'').trim();
   const communityOf=name=>text(String(name||'').split(/[／/]/,1)[0]);
@@ -17314,7 +17315,7 @@ function paintPropertyState(state){
   function ensureState(){
     state=createState(items,window._resetAt||0,CommunityData.read('locations',null));return state;
   }
-  const button=document.createElement('button');button.id='communityDefaultsBtn';button.type='button';button.textContent='社區資料';button.title='同社區共用重劃區與區域';button.setAttribute('aria-haspopup','dialog');
+  const button=document.createElement('button');button.id='communityDefaultsBtn';button.type='button';button.textContent='區域調整';button.title='同社區共用重劃區與區域';button.setAttribute('aria-haspopup','dialog');
   document.getElementById('communityLinkNames').after(button);
   const backdrop=document.createElement('div');backdrop.id='communityDefaultsBg';backdrop.className='caf-backdrop';backdrop.innerHTML='<section class="caf-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="communityDefaultsTitle"></section>';document.body.appendChild(backdrop);
   const dialog=backdrop.firstElementChild;
@@ -17355,7 +17356,7 @@ function paintPropertyState(state){
   function commit(next,changes,message,context={}){
     if(window._saveBlocked){error('請先完成目前的資料儲存。');return false;}
     if(context.locationBase!=null&&context.locationBase!==JSON.stringify(CommunityData.read('locations',null))){error('社區資料已更新，這次輸入仍保留，請重新確認。');return false;}
-    if(context.catalogBase!=null&&context.catalogBase!==JSON.stringify(CommunityData.read('catalogs',null))){error('欄位選項已更新，請取消後重新開啟社區資料。');return false;}
+    if(context.catalogBase!=null&&context.catalogBase!==JSON.stringify(CommunityData.read('catalogs',null))){error('欄位選項已更新，請取消後重新開啟「區域調整」。');return false;}
     const options={resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase};
     const ok=CommunityData.transaction(features=>{
       if(context.catalogs)features.catalogs=context.catalogs;
@@ -17400,7 +17401,7 @@ function paintPropertyState(state){
   function communities(){const names=new Set([...Object.keys(state.registry),...items.map(item=>communityOf(item.name))]);names.delete('');return [...names].sort((a,b)=>a.localeCompare(b,'zh-Hant',{numeric:true}));}
   function communityForm(name){
     const values=ensureCommunity(state,name,items),unresolved=fieldKeys.filter(field=>values[field]===null),allNames=communities();
-    return header('社區資料')+`<div class="caf-field caf-community-row"><span class="caf-field-label" id="cafCommunityLabel">社區</span><div class="caf-field-control"><select id="cafCommunity" class="fo-input" aria-labelledby="cafCommunityLabel">${cafOptions(allNames,name)}</select><span class="caf-select-arrow" aria-hidden="true"></span></div></div><div class="caf-fields">${fieldForm(name,values,unresolved)}</div><div class="caf-sync-scope"><span>同步範圍</span><span>同社區 <strong>${members(items,name).length}</strong> 筆物件</span></div><p class="caf-error" role="alert"></p><div class="caf-actions"><button type="button" class="fo-secondary" data-caf-close>取消</button><button type="button" class="fo-primary" data-caf-save>儲存並同步</button></div>`;
+    return header('區域調整')+`<p class="caf-help">請優先選擇社區後，在選擇社區要變更到哪一個 重劃／區域。</p><div class="caf-field caf-community-row"><span class="caf-field-label" id="cafCommunityLabel">社區</span><div class="caf-field-control"><select id="cafCommunity" class="fo-input" aria-labelledby="cafCommunityLabel">${cafOptions(allNames,name)}</select><span class="caf-select-arrow" aria-hidden="true"></span></div></div><div class="caf-fields">${fieldForm(name,values,unresolved)}</div><div class="caf-sync-scope"><span>同步範圍</span><span>同社區 <strong>${members(items,name).length}</strong> 筆物件</span></div><p class="caf-error" role="alert"></p><div class="caf-actions"><button type="button" class="fo-secondary" data-caf-close>取消</button><button type="button" class="fo-primary" data-caf-save>儲存並同步</button></div>`;
   }
   function openDefaults(community){
     ensureState();flushEditing();if(window._saveBlocked)return;closeOtherOverlays('community-defaults');
@@ -17520,7 +17521,7 @@ function paintPropertyState(state){
   const previousTabTarget=tabTrapTarget;tabTrapTarget=function(){return overlay?dialog:previousTabTarget();};
   CommunityData.subscribe(()=>{
     state=null;resetFormCommunityName();
-    if(overlay&&overlay.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟社區資料。');}
+    if(overlay&&overlay.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟「區域調整」。');}
   });
   window.CommunityShared={edit,decorateMenu,renameFeatures,openDefaults,saveFormRecord,resetFormCommunityName,model:{createState,planEdit,planDefaults,finalizePlan,renameState}};
   resetFormCommunityName();
@@ -20648,7 +20649,7 @@ window.addEventListener('keydown',e=>{
     if(!communityOnly&&String(it[f]??'')===v)continue;
     const field=f==='name'&&!communityOnly?'fullName':f;
     const plan=model.planEdit(locations,[...work.values()],{id,field,value:v});
-    if(plan.needsResolution.length)throw Error('此社區的區域資料待確認，請先在社區資料統一設定');
+    if(plan.needsResolution.length)throw Error('此社區的區域資料待確認，請先在「區域調整」統一設定');
     if(clearing){
      for(const next of plan.changes){
       const old=work.get(next.id);
