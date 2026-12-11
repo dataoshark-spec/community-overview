@@ -4132,7 +4132,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
     <header><h2 id="statusHideTitle">隱藏狀態</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
-    <p id="statusHideDesc">被勾選此狀態，整列欄位會隱藏。</p>
+    <p id="statusHideDesc">被勾選的狀態,整列物件的欄位會隱藏。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
@@ -4141,7 +4141,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   </dialog>
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
     <header><h2 id="discreetTitle">低調模式</h2><button data-dialog-close type="button" class="visibility-close" data-cancel aria-label="關閉低調模式">×</button></header>
-    <p id="discreetDesc">被勾選的標題，整欄欄位會隱藏。</p>
+    <p id="discreetDesc">被勾選的標題,整個標題及欄位會隱藏。</p>
     <div id="discreetChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="discreetCancel">取消</button>
@@ -5408,7 +5408,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12A";
+const APP_VERSION = "2026.12.12B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
