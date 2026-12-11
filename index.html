@@ -1916,7 +1916,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .custom-order-row.dragging{background:var(--surface-2);box-shadow:inset 3px 0 var(--ink-soft);}
   .custom-order-grip{flex:none;width:28px;height:40px;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--ink-soft);font-size:22px;touch-action:none;cursor:grab;user-select:none;}
   .custom-order-grip:active{cursor:grabbing;}
-  .custom-order-position{font:500 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;}
+  .custom-order-position{font:700 .91rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;}
   .custom-order-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
   .custom-order-copy b{font-size:.875rem;line-height:1.4;overflow-wrap:anywhere;}
   .custom-order-row.group .custom-order-copy b{font-size:1rem;display:inline-block;touch-action:none;user-select:none;}
@@ -2439,9 +2439,9 @@ button.cl-district-bar{cursor:pointer;}
 @media(hover:hover) and (pointer:fine){
   #customOrderBg.community-order-drag .custom-order-row:hover:not(:has(.custom-order-enter:hover)){background:var(--surface-2);}
 }
-#customOrderBg.community-order-drag .custom-order-grip{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:52px;height:40px;padding:0 7px;border:1px solid transparent;border-radius:8px;background:transparent;color:#687980;}
-[data-theme="dark"] #customOrderBg.community-order-drag .custom-order-grip{color:var(--ink-soft);}
-#customOrderBg .custom-order-grip::before{content:"⠿";flex:none;font:400 18px/1 Arial,sans-serif;}
+#customOrderBg.community-order-drag .custom-order-grip{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:52px;height:40px;padding:0 7px;border:1px solid var(--accent-tint-bd);border-radius:8px;background:var(--accent-tint);color:var(--accent-deep);}
+:root:not([data-theme="dark"]) #customOrderBg.community-order-drag .custom-order-grip{background-color:#fff;}
+#customOrderBg .custom-order-grip::before{content:"";flex:none;width:7px;height:12px;background:radial-gradient(circle,currentColor 1px,transparent 1.25px) 0 0/3.5px 4px;opacity:.65;}
 #customOrderBg .custom-order-row{column-gap:10px;padding-inline:12px;}
 @media(max-width:480px){#customOrderBg .custom-order-row{padding-inline:8px;}}
 #customOrderBg.community-order-drag .custom-order-moves button{cursor:pointer;}
@@ -5409,7 +5409,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12C";
+const APP_VERSION = "2026.12.12D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
