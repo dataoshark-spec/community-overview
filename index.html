@@ -1908,7 +1908,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .custom-order-types button{border:0;border-radius:7px;background:transparent;color:var(--ink);font-family:inherit;font-weight:700;font-size:1.125rem;line-height:1.4;min-height:40px;padding:6px;cursor:pointer;}
   .custom-order-types button[aria-selected="true"]{background:var(--accent);color:#27353D;}
   .custom-order-types button:disabled{opacity:.4;cursor:default;}
-  #customOrderHelp{font-size:.8rem;line-height:1.5;margin:10px 0 2px;}
+  .order-community-count{color:#806115;}
+  [data-theme="dark"] .order-community-count{color:#efcf79;}
+  #customOrderHelp strong{font-weight:700;white-space:nowrap;}
+  #customOrderHelp{font-weight:400;font-size:.8rem;line-height:1.5;margin:10px 0 2px;}
   .custom-order-tip{font-size:.75rem;color:var(--ink-soft);margin:0;}
   #customOrderPanel{overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 18px;touch-action:pan-y;}
   #customOrderList{list-style:none;padding:0;margin:0;border-top:1px solid var(--line);}
@@ -5413,7 +5416,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12G";
+const APP_VERSION = "2026.12.12H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9395,6 +9398,12 @@ function customRowText(key){
     return {name,detail};
   }
   const counts=d.counts[d.kind].get(key),name=key||(d.kind==="planUnit"?"未填重劃區":"未填社區名稱");
+  if(d.profileMode==='group_plan_unit'&&d.kind==='planUnit'){
+    const names=d.communitiesByDistrict.get(key);
+    const communityCount=d.fields.has('name')?(names?.size||0)-(names?.has('')?1:0):null;
+    const filtered=counts.visible===counts.all?'':`（目前顯示 ${counts.visible} 筆）`;
+    return {name,communityCount,detail:`${counts.all} 筆物件${filtered}`};
+  }
   return {name,detail:counts.all===counts.visible?`${counts.all}筆 物件一起移動`:`全組 ${counts.all} 筆 · 目前顯示 ${counts.visible} 筆`};
 }
 function customAnnounce(text){document.getElementById("customOrderStatus").textContent=text;}
@@ -9414,7 +9423,7 @@ function renderCustomOrder(focusKey,step){
   const top=customOrderUI.panel.scrollTop;
   customOrderUI.list.innerHTML=order.length?order.map((key,index)=>{
     const info=customRowText(key);
-    return `<li class="custom-order-row${d.kind!=="property"?" group":""}" data-order-key="${esc(key)}"><button type="button" class="custom-order-grip" data-order-grip aria-label="拖曳 ${esc(info.name)} 調整順序"><span class="custom-order-position">${String(index+1).padStart(2,"0")}</span></button><span class="custom-order-copy"><b>${esc(info.name)}</b><small>${esc(info.detail)}</small></span>${d.profileMode==='group_plan_unit'?(d.kind==='planUnit'&&d.fields.has('name')?`<button type="button" class="custom-order-enter" data-enter-district aria-label="調整${esc(info.name)}的社區排列">社區清單</button>`:''):`<span class="custom-order-moves"><button type="button" data-order-step="-1" aria-label="上移 ${esc(info.name)}" ${index===0?"disabled":""}>↑</button><button type="button" data-order-step="1" aria-label="下移 ${esc(info.name)}" ${index===order.length-1?"disabled":""}>↓</button></span>`}</li>`;
+    return `<li class="custom-order-row${d.kind!=="property"?" group":""}" data-order-key="${esc(key)}"><button type="button" class="custom-order-grip" data-order-grip aria-label="拖曳 ${esc(info.name)} 調整順序"><span class="custom-order-position">${String(index+1).padStart(2,"0")}</span></button><span class="custom-order-copy"><b>${esc(info.name)}</b><small>${info.communityCount!=null?`<span class="order-community-count">${info.communityCount} 個社區</span> ／ `:''}${esc(info.detail)}</small></span>${d.profileMode==='group_plan_unit'?(d.kind==='planUnit'&&d.fields.has('name')?`<button type="button" class="custom-order-enter" data-enter-district aria-label="調整${esc(info.name)}的社區排列">社區清單</button>`:''):`<span class="custom-order-moves"><button type="button" data-order-step="-1" aria-label="上移 ${esc(info.name)}" ${index===0?"disabled":""}>↑</button><button type="button" data-order-step="1" aria-label="下移 ${esc(info.name)}" ${index===order.length-1?"disabled":""}>↓</button></span>`}</li>`;
   }).join(""):'<li class="custom-order-empty">目前清單沒有可排序的物件。</li>';
   customOrderUI.panel.scrollTop=top;
   if(focusKey!==undefined){
@@ -14522,7 +14531,7 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false){
     start=null;
     if(!isOpen())return;
     event.stopPropagation();
-    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.fo-order-grip,.manager-grip,[data-shape],.ix-stage'))return;
+    if(event.touches.length!==1||event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.custom-order-row.group .custom-order-copy b,.fo-order-grip,.manager-grip,[data-shape],.ix-stage'))return;
     const t=event.touches[0];
     start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp};
   },{passive:true});
@@ -14546,7 +14555,11 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false){
     cancel();
   },{passive:false});
 }
-bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>closeCustomOrder());
+bindTablePanelSwipe(customOrderUI.bg,customOrderOpen,()=>{
+  const back=document.getElementById('customOrderBack');
+  if(!back.hidden)back.click();
+  else closeCustomOrder();
+},true);
 bindTablePanelSwipe(lpop,()=>!!lpTableTarget&&matchMedia('(max-width:819px)').matches,()=>finishLinkEditor(false),true);
 bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').matches,()=>{
   if(catInkAnchor)closeCatInkMenu(true);else closeCatManager();
@@ -17675,8 +17688,20 @@ function paintPropertyState(state){
       const subtitle=document.createElement('span');subtitle.className='custom-order-subtitle';
       subtitle.textContent=inside?'社區排列':'排列調整';title.append(' ',subtitle);
     }
-    document.getElementById('customOrderHelp').textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
-    document.getElementById('customOrderScope').textContent=inside?draft.orders.community.length+' 個社區':'目前清單 '+draft.visible.property.size+' 筆';
+    const help=document.getElementById('customOrderHelp'),scope=document.getElementById('customOrderScope');
+    if(districtList&&!inside){
+      help.textContent='拖曳名稱可調整重劃區順序（社區內物件會一起移動）';
+      if(draft.fields.has('name')){
+        const entry=document.createElement('strong');entry.textContent='社區清單';
+        help.append('，點 ',entry,' 可進入調整區內社區排列順序。');
+      }else help.append('。');
+      const districtCount=draft.visible.planUnit.size-Number(draft.visible.planUnit.has(''));
+      const communities=draft.fields.has('name')?` ／ ${draft.scopeCommunityCount} 個社區`:'';
+      scope.textContent=`${districtCount} 個重劃區${communities} ／ 清單 ${draft.visible.property.size} 筆`;
+    }else{
+      help.textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
+      scope.textContent=inside?draft.orders.community.filter(Boolean).length+' 個社區':'目前清單 '+draft.visible.property.size+' 筆';
+    }
     document.getElementById('customOrderBack').hidden=!inside;
     document.getElementById('customOrderApplyNote').textContent='';
     customOrderUI.panel.setAttribute('role','group');
@@ -17703,7 +17728,15 @@ function paintPropertyState(state){
       count.all++;if(visibleIds.has(item.id))count.visible++;counts[group].set(key,count);
     }
     for(const key of values.planUnit)if(!counts.planUnit.has(key))counts.planUnit.set(key,{all:0,visible:0});
+    const communitiesByDistrict=kind==='planUnit'?indexDistrictCommunities(items,CommunityData.read('locations',null)?.registry):null;
+    const currentNames=new Set(visibleValues.community.filter(Boolean));
+    if(communitiesByDistrict&&scope.length===items.length){
+      for(const district of visibleValues.planUnit){
+        for(const name of communitiesByDistrict.get(district)?.keys()||[])if(name)currentNames.add(name);
+      }
+    }
     customOrderDraft={resetAt:resetAt(),kind,profileMode:mode,activeDistrict:null,districtDrafts:new Map(),
+      communitiesByDistrict,scopeCommunityCount:currentNames.size,
       priorDistricts:new Map(Object.entries(profiles.orders.districtCommunities||{})),priorPlans:profiles.orders.planUnit.slice(),orders,base:clone(orders),
       visible:Object.fromEntries(Object.entries(visibleValues).map(([key,values])=>[key,new Set(values)])),
       records:new Map(items.map(item=>[item.id,{...item}])),allIds:values.property,counts,fields};
@@ -17712,17 +17745,21 @@ function paintPropertyState(state){
     customOrderUI.bg.classList.add('open');customOrderUI.button.setAttribute('aria-expanded','true');lockOverlay(customOrderUI.button);
     (customOrderUI.list.querySelector('[data-order-grip]')||customOrderUI.bg.querySelector('[data-custom-cancel]')).focus({preventScroll:true});
   };
-  function communitiesInDistrict(records,registry,district){
-    const counts=new Map(),occupied=new Set();
+  function indexDistrictCommunities(records,registry){
+    const districts=new Map(),occupied=new Set();
+    function add(district,name,amount){
+      let counts=districts.get(district);
+      if(!counts){counts=new Map();districts.set(district,counts);}
+      counts.set(name,(counts.get(name)||0)+amount);
+    }
     for(const item of records){
       const name=namedCommunity(item);
-      occupied.add(name);
-      if(districtOf(item)===district)counts.set(name,(counts.get(name)||0)+1);
+      occupied.add(name);add(districtOf(item),name,1);
     }
     for(const [name,loc] of Object.entries(registry||{})){
-      if(loc.planUnit===district&&!occupied.has(name))counts.set(name,0);
+      if(!occupied.has(name))add(loc.planUnit,name,0);
     }
-    return counts;
+    return districts;
   }
   function rememberDistrict(d){
     if(d.activeDistrict!==null)d.districtDrafts.get(d.activeDistrict).order=d.orders.community.slice();
@@ -17731,7 +17768,7 @@ function paintPropertyState(state){
     const button=event.target.closest('[data-enter-district]'),d=customOrderDraft;
     if(!button||!d||d.activeDistrict!==null)return;
     const district=button.closest('[data-order-key]').dataset.orderKey;
-    const counts=communitiesInDistrict(d.records.values(),CommunityData.read('locations',null)?.registry,district);
+    const counts=d.communitiesByDistrict.get(district)||new Map();
     const names=[...counts.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:windowsNameCompare(a,b));
     if(!d.districtDrafts.has(district)){
       const order=model.complete(d.priorDistricts.get(district)||[],names);
@@ -17780,12 +17817,13 @@ function paintPropertyState(state){
             catalogs.planUnit=names.map(name=>entries.get(name)||{name});
           }else next.orders.planUnit=saved.orders.planUnit;
           const prefs=new Map(Object.entries(saved.orders.districtCommunities||{}));
-          let communityOrderChanged=false;
+          let communityOrderChanged=false,latestDistrictCounts;
           for(const [district,edit] of draft.districtDrafts){
             if(same(edit.order,edit.base))continue;
             communityOrderChanged=true;
             const current=prefs.get(district)||[];
-            const names=[...communitiesInDistrict(latest.items,features.locations?.registry,district).keys()];
+            latestDistrictCounts??=indexDistrictCommunities(latest.items,features.locations?.registry);
+            const names=[...(latestDistrictCounts.get(district)?.keys()||[])];
             if(!same(current,draft.priorDistricts.get(district)||[])||edit.base.some(name=>!names.includes(name)))throw Error('區內社區已更新，請重新開啟。');
             prefs.set(district,model.replaceSlots(model.complete(current,[...edit.base,...names]),edit.order));
           }
