@@ -5512,7 +5512,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12V";
+const APP_VERSION = "2026.12.12W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16012,6 +16012,7 @@ function paintPropertyState(state){
     menu.style.removeProperty('max-width');
     menu.style.maxHeight=Math.max(0,bottom-top-20)+'px';
     const r=cell.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight;
+    if(active.field==='name')active.nameAnchor={x:r.left,y:r.top};
     menu.style.left=Math.max(left+10,Math.min(r.left,right-mw-10))+'px';
     menu.style.top=Math.max(top+10,Math.min(r.bottom+5,bottom-mh-10))+'px';
     if(document.activeElement===menu.querySelector('[data-add-input]')){
@@ -16064,15 +16065,16 @@ function paintPropertyState(state){
     empty.hidden=!term||matches>0;
     empty.textContent=empty.hidden?'':'找不到符合的社區。可按「加入」新增「'+term+'」。';
   }
-  function pickDraftCommunity(name){
-    const input=menu.querySelector('[data-full-name]');
+  function pickDraftCommunity(name,refreshOptions=false){
     const suffix=active.nameSuffix??suffixOf(active.fullNameDraft);
-    input.value=name+suffix;
-    active.fullNameDraft=input.value;active.nameQuery='';
-    filterNameOptions();menu.querySelector('.fo-values').scrollTop=0;
+    active.fullNameDraft=name+suffix;active.nameQuery='';
+    if(refreshOptions)showMenu(false);
+    const input=menu.querySelector('[data-full-name]');
+    if(!refreshOptions){input.value=active.fullNameDraft;filterNameOptions();}
+    menu.querySelector('.fo-values').scrollTop=0;
     input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
   }
-  function showMenu(){
+  function showMenu(reposition=true){
     if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
@@ -16083,7 +16085,8 @@ function paintPropertyState(state){
     if(active.field!=='name'&&active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     if(active.field==='name')filterNameOptions();
-    menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;place();
+    menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;
+    if(reposition)place();
   }
   let optionPress=null;
   function cancelOptionPress(){
@@ -16231,7 +16234,7 @@ function paintPropertyState(state){
       const next=clone(catalogs);next.name.push(option('name',name));
       if(!saveCatalog(next)){error(CommunityData.lastError||'新增社區失敗，請重試。');return;}
       refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);
-      showMenu();pickDraftCommunity(name);return;
+      pickDraftCommunity(name,true);return;
     }
     const name=validName(menu.querySelector('[data-add-input]').value);if(!name)return;
     const next=clone(catalogs);if(!next[active.field].some(x=>x.name===name))next[active.field].push(option(active.field,name));
@@ -16578,6 +16581,16 @@ function paintPropertyState(state){
     if(editMode&&!tselMode&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target,true);}
   },true);
   const placeOpen=()=>{if(active)place();};
+  // Search can expand the menu after the anchored position was measured.
+  const nameMenuSizeObserver=new ResizeObserver(()=>{
+    if(active?.field!=='name'||active.mode!=='menu'||mobileFields.matches)return;
+    const rect=menu.getBoundingClientRect(),view=window.visualViewport;
+    const top=view?.offsetTop??0,left=view?.offsetLeft??0;
+    const bottom=top+(view?.height??innerHeight),right=left+(view?.width??innerWidth);
+    if(rect.bottom>bottom-10)menu.style.top=Math.max(top+10,bottom-10-rect.height)+'px';
+    if(rect.right>right-10)menu.style.left=Math.max(left+10,right-10-rect.width)+'px';
+  });
+  nameMenuSizeObserver.observe(menu,{box:'border-box'});
   const tintSizeObserver=new ResizeObserver(()=>{if(draft)place();});
   tintSizeObserver.observe(tint,{box:'border-box'});
   window.addEventListener('resize',placeOpen);
@@ -16585,7 +16598,15 @@ function paintPropertyState(state){
   window.visualViewport?.addEventListener('scroll',placeOpen);
   menu.addEventListener('focusin',e=>{if(e.target.matches('[data-add-input]'))placeOpen();});
   // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
-  tableWrap.addEventListener('scroll',()=>{if(active && !mobileFieldOpen())close();},true);
+  tableWrap.addEventListener('scroll',()=>{
+    if(!active||mobileFieldOpen())return;
+    // Restoring the same offset on a rebuilt table fires scroll without moving the anchor.
+    if(active.nameAnchor){
+      const rect=cellForActive()?.getBoundingClientRect();
+      if(rect&&Math.abs(rect.left-active.nameAnchor.x)<0.5&&Math.abs(rect.top-active.nameAnchor.y)<0.5)return;
+    }
+    close();
+  },true);
   CommunityData.subscribe(({reason})=>{if(reason==='placed-row')return;refreshCatalogs();if(reason==='order-save')return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
