@@ -3144,6 +3144,9 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #appChoiceList .community-query:placeholder-shown+.fo-name-clear{display:none;}
 #appChoiceList .community-results [role=option].choice-empty{justify-content:center;}
 #appChoiceList .community-query{box-sizing:border-box;width:100%;min-height:42px;padding:8px 40px 8px 10px;border:1px solid var(--border-2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;}
+#communityDefaultsBg #appChoiceList .community-query:focus{outline:none;border-color:var(--border-2);}
+#communityDefaultsBg:not([data-pointer-focus]) #appChoiceList .community-query:focus-visible{outline:2px solid var(--ink-soft);outline-offset:-2px;}
+@media(forced-colors:active){#communityDefaultsBg #appChoiceList .community-query:focus{outline:2px solid Highlight;outline-offset:-2px;}}
 #appChoiceList .community-results{min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #appChoiceList .community-results [role=option]{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);}
 #appChoiceList .community-results small{max-width:50%;color:var(--ink-soft);text-align:end;font-size:12px;}
@@ -3285,7 +3288,10 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
   },true);
   window.addEventListener('keydown',e=>{
     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Tab','Enter','Escape','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))){
-      e.target.closest?.('#imageExportPreview,#communityDefaultsBg')?.removeAttribute('data-pointer-focus');
+      // Typing in a pointer-opened search keeps its quiet border. Navigating its options switches to keyboard focus.
+      if(e.target!==query||['Tab','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key)){
+        e.target.closest?.('#imageExportPreview,#communityDefaultsBg')?.removeAttribute('data-pointer-focus');
+      }
     }
     if(query&&e.target===query.nextElementSibling){
       if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();const s=owner;close();s.focus({preventScroll:true});}
@@ -5512,7 +5518,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12W";
+const APP_VERSION = "2026.12.12X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
