@@ -5420,7 +5420,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12P";
+const APP_VERSION = "2026.12.12Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17710,13 +17710,13 @@ function paintPropertyState(state){
     const help=document.getElementById('customOrderHelp'),scope=document.getElementById('customOrderScope');
     help.classList.toggle('district-order-help',districtList&&!inside);
     if(districtList&&!inside){
-      help.textContent='拖曳名稱可調整重劃區順序（社區內物件會跟隨一起移動）'+
+      help.textContent='拖曳名稱可調整重劃區順序（社區物件會跟隨一起移動）'+
         (draft.fields.has('name')?'，點社區清單可進入調整社區排列順序。':'。');
       const districtCount=draft.visible.planUnit.size-Number(draft.visible.planUnit.has(''));
       const communities=draft.fields.has('name')?` ／ ${draft.scopeCommunityCount}個 社區`:'';
       scope.textContent=`${districtCount}個 重劃區${communities} ／ 物件總共 ${draft.visible.property.size} 筆`;
     }else{
-      help.textContent=inside?'拖曳名稱調整社區順序。':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
+      help.textContent=inside?'拖曳名稱可調整社區順序。（社區內物件會跟隨一起移動）':'拖曳名稱調整重劃區順序，點「社區清單」可調整區內排列。';
       scope.textContent=inside?draft.orders.community.filter(Boolean).length+'個 社區':'目前清單 '+draft.visible.property.size+' 筆';
     }
     document.getElementById('customOrderBack').hidden=!inside;
