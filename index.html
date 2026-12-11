@@ -3140,7 +3140,10 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #appChoiceList{position:fixed;inset:auto;z-index:2147483646;box-sizing:border-box;margin:0;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink-soft);box-shadow:0 6px 20px #17232c24;overflow:auto;overscroll-behavior:contain;text-align:start;}
 #appChoiceList [role=option]{display:block;box-sizing:border-box;min-height:34px;padding:8px 10px;border-radius:7px;font:inherit;font-size:13px;line-height:18px;cursor:pointer;overflow-wrap:anywhere;}
 #appChoiceList.community-picker{display:flex;flex-direction:column;overflow:hidden;padding:6px;gap:4px;}
-#appChoiceList .community-query{flex:none;box-sizing:border-box;width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--border-2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;}
+#appChoiceList .query-wrap{position:relative;flex:none;}
+#appChoiceList .community-query:placeholder-shown+.fo-name-clear{display:none;}
+#appChoiceList .community-results [role=option].choice-empty{justify-content:center;}
+#appChoiceList .community-query{box-sizing:border-box;width:100%;min-height:42px;padding:8px 40px 8px 10px;border:1px solid var(--border-2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;}
 #appChoiceList .community-results{min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #appChoiceList .community-results [role=option]{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);}
 #appChoiceList .community-results small{max-width:50%;color:var(--ink-soft);text-align:end;font-size:12px;}
@@ -3158,38 +3161,54 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 (()=>{
   let owner=null,menu=null,active=-1,search='',typedAt=0;
   let query=null,results=null;
-  function filterCommunities(initial=false){
+  function filterSearchOptions(initial=false){
     const term=query.value.trim().toLowerCase(),fragment=document.createDocumentFragment();
     let selected=0,visible=0;
     for(const option of owner.options){
+      if(option.hidden||option.disabled||option.parentElement?.disabled)continue;
       const name=option.label,at=name.toLowerCase().indexOf(term);
       if(at<0)continue;
-      const row=document.createElement('div'),label=document.createElement('span'),detail=document.createElement('small');
+      const row=document.createElement('div'),label=document.createElement('span');
       row.id='appChoice'+option.index;row.dataset.index=option.index;
       row.setAttribute('role','option');row.setAttribute('aria-selected',String(option.selected));
       if(term){
         const match=document.createElement('mark');match.textContent=name.slice(at,at+term.length);
         label.append(name.slice(0,at),match,name.slice(at+term.length));
       }else label.textContent=name;
-      detail.textContent=option.dataset.location;
-      row.append(label,detail);fragment.append(row);
+      row.append(label);
+      if(option.hasAttribute('data-location')){
+        const detail=document.createElement('small');
+        detail.textContent=option.dataset.location;row.append(detail);
+      }
+      if(option.hasAttribute('data-caf-empty'))row.classList.add('choice-empty');
+      fragment.append(row);
       if(option.selected)selected=visible;
       visible++;
     }
     results.replaceChildren(fragment);active=-1;query.removeAttribute('aria-activedescendant');
     if(!visible){
-      const empty=document.createElement('p');empty.className='no-community';empty.setAttribute('role','status');empty.textContent='找不到符合的社區';results.append(empty);
+      const empty=document.createElement('p');empty.className='no-community';empty.setAttribute('role','status');empty.textContent='找不到符合的'+menu.getAttribute('aria-label');results.append(empty);
     }
     position();if(visible)highlight(initial?selected:0);
   }
-  function openCommunitySearch(){
+  function openLocationSearch(){
+    const fieldLabel=menu.getAttribute('aria-label');
     menu.classList.add('community-picker');menu.removeAttribute('role');
-    query=document.createElement('input');query.className='community-query';query.type='search';query.autocomplete='off';
-    query.placeholder='輸入部分社區名稱搜尋';query.setAttribute('aria-label','搜尋社區');query.setAttribute('role','combobox');
+    query=document.createElement('input');query.className='community-query';query.type='text';query.autocomplete='off';
+    query.placeholder='輸入部分'+fieldLabel+'名稱搜尋';query.setAttribute('aria-label','搜尋'+fieldLabel);query.setAttribute('role','combobox');
     query.setAttribute('aria-autocomplete','list');query.setAttribute('aria-expanded','true');query.setAttribute('aria-controls','communitySearchResults');
     results=document.createElement('div');results.id='communitySearchResults';results.className='community-results';
-    results.setAttribute('role','listbox');results.setAttribute('aria-label','符合的社區');menu.append(query,results);
-    query.addEventListener('input',()=>filterCommunities());
+    results.setAttribute('role','listbox');results.setAttribute('aria-label','符合的'+fieldLabel);
+    const wrap=document.createElement('div');wrap.className='query-wrap';
+    const clear=document.createElement('button');clear.type='button';clear.className='fo-name-clear';
+    clear.setAttribute('aria-label','清除'+fieldLabel+'搜尋');clear.title='清除搜尋';
+    clear.innerHTML='<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg>';
+    wrap.append(query,clear);menu.append(wrap,results);
+    clear.addEventListener('pointerdown',e=>e.preventDefault());
+    clear.addEventListener('click',()=>{
+      query.value='';filterSearchOptions(true);query.focus({preventScroll:true});
+    });
+    query.addEventListener('input',()=>filterSearchOptions());
   }
   function close(){
     if(!owner)return;
@@ -3223,7 +3242,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     menu=document.createElement('div');menu.id='appChoiceList';if(s.closest('#columnTypeDialog'))menu.classList.add('ct-size-menu');menu.setAttribute('role','listbox');
     menu.setAttribute('aria-label',document.getElementById(s.getAttribute('aria-labelledby')||'')?.textContent.trim()||s.getAttribute('aria-label')||s.labels?.[0]?.firstChild?.textContent?.trim()||'選項');
     let selected=0;
-    if(s.id==='cafCommunity')openCommunitySearch();
+    if(s.closest('#communityDefaultsBg')?.querySelector('#cafCommunity'))openLocationSearch();
     else for(const o of s.options){
       if(o.hidden||o.disabled||o.parentElement?.disabled)continue;
       const row=document.createElement('div');row.id='appChoice'+o.index;row.dataset.index=o.index;
@@ -3235,7 +3254,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     menu.addEventListener('mousedown',e=>{if(e.target!==query)e.preventDefault();});
     // A modal dialog makes controls outside its top layer inert.
     ((query&&s.closest('.caf-dialog'))||s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
-    if(query){filterCommunities(true);query.focus({preventScroll:true});}
+    if(query){filterSearchOptions(true);query.focus({preventScroll:true});}
     else {position();if(owner){highlight(selected);window.OptionScrollHints?.watch(menu);}}
   }
   function choose(row){
@@ -3268,9 +3287,17 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Tab','Enter','Escape','Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))){
       e.target.closest?.('#imageExportPreview,#communityDefaultsBg')?.removeAttribute('data-pointer-focus');
     }
+    if(query&&e.target===query.nextElementSibling){
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();const s=owner;close();s.focus({preventScroll:true});}
+      else if(e.key==='Tab'){
+        if(e.shiftKey){e.preventDefault();e.stopImmediatePropagation();query.focus();}
+        else{const s=owner;close();s.focus({preventScroll:true});}
+      }
+      return;
+    }
     if(query&&e.target===query){
       if(e.isComposing||e.keyCode===229){e.stopImmediatePropagation();return;}
-      if(e.key==='Tab'){const s=owner;close();s.focus({preventScroll:true});return;}
+      if(e.key==='Tab'){if(!e.shiftKey&&query.value){e.preventDefault();e.stopImmediatePropagation();query.nextElementSibling.focus();return;}const s=owner;close();s.focus({preventScroll:true});return;}
       if(!['Escape','Enter','ArrowDown','ArrowUp'].includes(e.key))return;
       e.preventDefault();e.stopImmediatePropagation();
       if(e.key==='Escape'){const s=owner;close();s.focus({preventScroll:true});}
@@ -3289,7 +3316,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     e.stopImmediatePropagation();e.preventDefault();const wasOpen=owner===s;
     if(!wasOpen)open(s);
     if(!owner)return;
-    if(query){if(e.key.length===1&&e.key!==' '){query.value=e.key;filterCommunities();}return;}
+    if(query){if(e.key.length===1&&e.key!==' '){query.value=e.key;filterSearchOptions();}return;}
     if(e.key==='Home')highlight(0);
     else if(e.key==='End')highlight(menu.childElementCount-1);
     else if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(wasOpen)highlight(active+(e.key==='ArrowDown'?1:-1));}
@@ -5485,7 +5512,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.12U";
+const APP_VERSION = "2026.12.12V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
