@@ -2041,8 +2041,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fieldOptionMenu[data-field=name] [hidden]{display:none;}
 #fieldOptionMenu .fo-name-empty{font-size:13px;color:var(--ink-soft);padding:8px;}
 #fieldOptionMenu .fo-option mark{background:#fff0b8;color:#302600;}
-.fo-full-name-row .fo-primary{flex:none;min-height:40px;padding:7px 9px;font-size:13px;}
-@media(pointer:coarse){.fo-full-name-row .fo-input{font-size:16px;height:44px;}.fo-full-name-row .fo-primary{min-height:44px;}}
+
+@media(pointer:coarse){.fo-full-name-row .fo-input{font-size:16px;height:44px;}}
 .fo-text-choices{display:flex;gap:8px;}
 .fo-text-choice{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:44px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
 .fo-text-choice[aria-pressed="true"]{border-color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent-deep);background:var(--surface-2);}
@@ -5593,7 +5593,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AE";
+const APP_VERSION = "2026.12.13AF";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -16307,9 +16307,9 @@ function paintPropertyState(state){
     const label=active.field==='planUnit'?'重劃':labels[active.field];
     const caseName=tableFields().includes('name')?(String(item.name||'').trim()||'未填案名'):'';
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
-    menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span><button type="button" class="fo-primary" data-save-full-name>儲存</button></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:'')+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
-      (active.field==='name'?'<p class="fo-name-empty" role="status" hidden></p>':'')+`</div><div class="fo-add">${active.field==='name'?'':`<input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off">` }<div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>${active.field==='name'?'':'<button type="button" class="fo-primary" data-add>加入</button>'}</div></div><p class="fo-error" role="alert"></p>`;
+      (active.field==='name'?'<p class="fo-name-empty" role="status" hidden></p>':'')+`</div><div class="fo-add">${active.field==='name'?'':`<input class="fo-input" data-add-input placeholder="自訂…" aria-label="新增自訂${labels[active.field]}" ${active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"'} autocomplete="off">` }<div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>${active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-add>加入</button>'}</div></div><p class="fo-error" role="alert"></p>`;
     if(active.field!=='name'&&active.addDraft!=null){menu.querySelector('[data-add-input]').value=active.addDraft;delete active.addDraft;}
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     if(active.field==='name')filterNameOptions();
