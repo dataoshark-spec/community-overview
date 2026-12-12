@@ -3481,6 +3481,15 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #mark-color-dialog .mark-palette .mark-follow{min-height:24px}
 #mark-color-dialog .mark-shapes>button[data-shape]{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
 #mark-color-dialog .mark-follow{order:20}
+#mark-color-dialog .mark-inheritance{display:inline-flex;align-items:center;gap:7px;min-height:36px;white-space:nowrap;font:inherit;font-size:13px;font-weight:400;line-height:1.4;color:var(--ink-soft);cursor:pointer}
+#mark-color-dialog .mark-inheritance input{appearance:none;box-sizing:border-box;flex:none;position:relative;width:30px;height:18px;margin:0;padding:0;border:1px solid #87969d;border-radius:12px;background:#aab6bb;cursor:pointer}
+#mark-color-dialog .mark-inheritance input::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+#mark-color-dialog .mark-inheritance input:checked{background:#283a42;border-color:#70858e}
+#mark-color-dialog .mark-inheritance input:checked::after{left:14px}
+#mark-color-dialog .mark-inheritance input:focus-visible{outline:2px solid var(--ink-soft);outline-offset:3px}
+#mark-color-dialog .mark-shapes legend>.mark-fill-toggle{display:flex;width:max-content;margin-inline-start:auto}
+#mark-color-dialog .clcp-inline-head:has(.mark-inheritance) h3{margin:0}
+@media(forced-colors:active){#mark-color-dialog .mark-inheritance input{appearance:auto}}
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
 #mark-color-dialog .mark-drag-ghost svg{width:18px;height:18px}
@@ -5567,7 +5576,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13T";
+const APP_VERSION = "2026.12.13U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20218,6 +20227,12 @@ function enableIconDrag(section,tail){
 }
 
 const modeDrafts=new Map();
+function addMarkSwitch(header,caption,checked,onChange){
+ const label=document.createElement('label'),input=document.createElement('input');
+ label.className='mark-inheritance';input.type='checkbox';input.setAttribute('role','switch');input.checked=checked;
+ input.onchange=()=>onChange(input.checked);label.append(input,caption);header.append(label);
+ return input;
+}
 function setMode(next){
  const keepScroll=colorDialog.scrollTop;
  if(picker&&colorDialog.open){if(!picker.validate())return;modeDrafts.set(custom,{draft,draftShape,inherit})}
@@ -20229,7 +20244,11 @@ function setMode(next){
 
  const palette=document.createElement('div');palette.className='mark-swatches';palette.setAttribute('role','group');palette.setAttribute('aria-label','基本顏色');
  const panel=document.createElement('div');host.append(palette,panel);
- const syncSwatches=()=>{for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft)};
+ let colorSwitch;
+ const syncSwatches=()=>{
+   for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft);
+   if(colorSwitch)colorSwitch.checked=inherit;
+ };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
    b.onclick=()=>picker.setColor(hex);palette.append(b);
@@ -20238,8 +20257,18 @@ function setMode(next){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
- colorReset.textContent=custom?'跟隨預設色':'恢復預設';
- colorReset.onclick=event=>{event.stopPropagation();picker.setColor(custom?defaultInk:factoryInk);inherit=custom;};
+ if(custom){
+   colorReset.hidden=true;
+   const head=colorReset.parentElement;
+   colorSwitch=addMarkSwitch(head,'跟隨預設顏色',inherit,checked=>{
+     picker.setColor(checked?defaultInk:draft);
+     inherit=checked;syncSwatches();
+   });
+   head.after(palette);
+ }else{
+   colorReset.textContent='恢復預設';
+   colorReset.onclick=event=>{event.stopPropagation();picker.setColor(factoryInk)};
+ }
  syncSwatches();
  const section=document.createElement('fieldset');section.className='mark-shapes';
  const legend=document.createElement('legend');section.append(legend);
@@ -20252,10 +20281,18 @@ function setMode(next){
    const b=document.createElement('button');b.type='button';b.dataset.fill=style;b.textContent=caption;styleButtons.push(b);toggle.append(b);
    b.onclick=()=>{const current=shapeParts(draftShape||defaultShape);browseFill=lastFill=style;remember('last-fill',style);if(style!==current.style)draftShape=shapeID(current.key,style);showShape()};
  }
- let follow=null;
- {
-   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent=custom?'跟隨預設圖示':'恢復預設';
-   follow.onclick=()=>{draftShape=custom?'':'star';if(!custom)picker.setColor(factoryInk);browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape()};section.append(follow);
+ let follow=null,shapeSwitch;
+ function syncFill(){
+   browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape();
+ }
+ if(custom){
+   legend.append(toggle);
+   shapeSwitch=addMarkSwitch(header,'跟隨預設圖示',!draftShape,checked=>{
+     draftShape=checked?'':defaultShape;syncFill();
+   });
+ }else{
+   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent='恢復預設';
+   follow.onclick=()=>{draftShape='star';picker.setColor(factoryInk);syncFill()};section.append(follow);
  }
  const tiles=new Map();
  for(const key of iconOrder){
@@ -20268,6 +20305,7 @@ function setMode(next){
    const current=shapeParts(draftShape||defaultShape);
    for(const b of styleButtons)b.setAttribute('aria-pressed',b.dataset.fill===browseFill);
    follow?.setAttribute('aria-pressed',!draftShape);
+   if(shapeSwitch)shapeSwitch.checked=!draftShape;
    for(const [key,[b,caption]] of tiles){
      b.setAttribute('aria-pressed',key===current.key&&browseFill===current.style);
      b.innerHTML=markIconHTML(shapeID(key,browseFill))+'<span>'+caption+'</span>';
