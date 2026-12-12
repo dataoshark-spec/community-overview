@@ -3453,7 +3453,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-color-dialog .mark-shapes{margin:4px 0 10px;padding:0;border:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #mark-color-dialog legend{font-size:13px;font-weight:600;margin-bottom:6px}
 #mark-color-dialog .mark-shapes button{display:grid;justify-items:center;align-content:center;gap:4px;padding:6px 1px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-soft);font-size:12px;cursor:pointer}
-#mark-color-dialog .mark-shapes .mark-follow[aria-pressed=true]{background:var(--surface-2);color:var(--ink);border-color:var(--border-2)}
 #mark-color-dialog .mark-shapes button[data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink-soft);background:var(--surface-2);color:var(--ink)}
 .mark-shapes svg{height:18px;width:18px}
 .mark-action svg{display:block;width:15px;height:15px}
@@ -3461,7 +3460,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-outside .mark-action .mark-star-glyph{display:block;font:inherit;line-height:1;font-weight:400}
 .mark-shapes .mark-star-glyph{display:grid;place-items:center;height:18px;font-size:18px;line-height:1;font-weight:400}
 #mark-color-dialog .mark-shapes legend{width:100%}
-#mark-color-dialog .mark-shapes .mark-follow{float:right;display:inline-block;padding:2px 7px;font-size:12px;font-weight:400}
 #mark-color-dialog .mark-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
 #mark-color-dialog .mark-dialog-head h3{margin:0}
 #mark-color-dialog .mark-dialog-head .fo-close{width:44px;height:44px;display:grid;place-items:center;font:500 22px/1 system-ui;background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--line);border-radius:10px;cursor:pointer}
@@ -3471,12 +3469,9 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-color-dialog .mark-fill-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--surface-2)}
 #mark-color-dialog .mark-fill-toggle button{padding:4px 10px;border:0;background:transparent;box-shadow:none;border-radius:6px}
 #mark-color-dialog .mark-fill-toggle button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #24373e35}
-#mark-color-dialog .mark-shapes .mark-follow{grid-column:1/-1;justify-self:end;float:none}
 #mark-color-dialog .mark-swatches{margin-bottom:10px}
 #mark-color-dialog .mark-palette .clcp-inline{padding:0}
-#mark-color-dialog .mark-palette .mark-follow{min-height:24px}
 #mark-color-dialog .mark-shapes>button[data-shape]{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
-#mark-color-dialog .mark-follow{order:20}
 #mark-color-dialog .mark-inheritance{display:inline-flex;align-items:center;gap:7px;min-height:36px;white-space:nowrap;font:inherit;font-size:13px;font-weight:400;line-height:1.4;color:var(--ink-soft);cursor:pointer}
 #mark-color-dialog .mark-inheritance input{appearance:none;box-sizing:border-box;flex:none;position:relative;width:30px;height:18px;margin:0;padding:0;border:1px solid #87969d;border-radius:12px;background:#aab6bb;cursor:pointer}
 #mark-color-dialog .mark-inheritance input::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
@@ -3484,7 +3479,8 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-color-dialog .mark-inheritance input:checked::after{left:14px}
 #mark-color-dialog .mark-inheritance input:focus-visible{outline:2px solid var(--ink-soft);outline-offset:3px}
 #mark-color-dialog .mark-shapes legend>.mark-fill-toggle{display:flex;width:max-content;margin-inline-start:auto}
-#mark-color-dialog .clcp-inline-head:has(.mark-inheritance) h3{margin:0}
+#mark-color-dialog .mark-palette button.mark-section-reset{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;font-weight:400;line-height:1.4;white-space:nowrap;cursor:pointer}
+#mark-color-dialog .clcp-inline-head h3{margin:0}
 @media(forced-colors:active){#mark-color-dialog .mark-inheritance input{appearance:auto}}
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
@@ -5566,7 +5562,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13V";
+const APP_VERSION = "2026.12.13W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20166,7 +20162,7 @@ try{
 }catch{}
 function remember(key,value){try{localStorage.setItem('community-table-mark-'+key,value)}catch{}}
 let stopIconDrag=()=>{};
-function enableIconDrag(section,tail){
+function enableIconDrag(section){
  let gesture=null,suppressClick=false;
  function display(order){order.forEach((key,i)=>section.querySelector('[data-shape="'+key+'"]').style.order=i)}
  function end(commit){
@@ -20177,7 +20173,7 @@ function enableIconDrag(section,tail){
    g.ghost.remove();g.tile.classList.remove('drag-source');suppressClick=true;
    if(commit){iconOrder=g.order;remember('icon-order',JSON.stringify(iconOrder))}
    display(iconOrder);
-   for(const key of iconOrder)section.insertBefore(section.querySelector('[data-shape="'+key+'"]'),tail);
+   for(const key of iconOrder)section.append(section.querySelector('[data-shape="'+key+'"]'));
  }
  section.addEventListener('click',e=>{if(suppressClick&&e.detail){e.stopImmediatePropagation();e.preventDefault();suppressClick=false}},true);
  section.addEventListener('contextmenu',e=>{if(e.target.closest('[data-shape]'))e.preventDefault()});
@@ -20245,15 +20241,16 @@ function setMode(next){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
+ const head=colorReset.parentElement;
+ head.after(palette);
  if(custom){
    colorReset.hidden=true;
-   const head=colorReset.parentElement;
    colorSwitch=addMarkSwitch(head,'跟隨預設顏色',inherit,checked=>{
      picker.setColor(checked?defaultInk:draft);
      inherit=checked;syncSwatches();
    });
-   head.after(palette);
  }else{
+   colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復預設');
    colorReset.textContent='恢復預設';
    colorReset.onclick=event=>{event.stopPropagation();picker.setColor(factoryInk)};
  }
@@ -20262,44 +20259,43 @@ function setMode(next){
  const legend=document.createElement('legend');section.append(legend);
  const header=document.createElement('div');header.className='mark-shape-head';legend.append(header);
  const label=document.createElement('span');label.textContent='標記圖示';header.append(label);
- const toggle=document.createElement('div');toggle.className='mark-fill-toggle';toggle.setAttribute('role','group');toggle.setAttribute('aria-label','圖示類型');header.append(toggle);
+ const toggle=document.createElement('div');toggle.className='mark-fill-toggle';toggle.setAttribute('role','group');toggle.setAttribute('aria-label','圖示類型');legend.append(toggle);
  let browseFill=lastFill||shapeParts(draftShape||defaultShape).style;
  const styleButtons=[];
  for(const [style,caption] of [['solid','實心'],['outline','空心']]){
    const b=document.createElement('button');b.type='button';b.dataset.fill=style;b.textContent=caption;styleButtons.push(b);toggle.append(b);
    b.onclick=()=>{const current=shapeParts(draftShape||defaultShape);browseFill=lastFill=style;remember('last-fill',style);if(style!==current.style)draftShape=shapeID(current.key,style);showShape()};
  }
- let follow=null,shapeSwitch;
+ let shapeSwitch;
  function syncFill(){
    browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape();
  }
  if(custom){
-   legend.append(toggle);
    shapeSwitch=addMarkSwitch(header,'跟隨預設圖示',!draftShape,checked=>{
      draftShape=checked?'':defaultShape;syncFill();
    });
  }else{
-   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent='恢復預設';
-   follow.onclick=()=>{draftShape='star';picker.setColor(factoryInk);syncFill()};section.append(follow);
+   const reset=document.createElement('button');reset.type='button';reset.className='mark-section-reset';
+   reset.textContent='恢復預設';reset.setAttribute('aria-label','標記圖示恢復預設');
+   reset.onclick=()=>{draftShape='star';syncFill()};header.append(reset);
  }
  const tiles=new Map();
  for(const key of iconOrder){
    const button=document.createElement('button');button.type='button';button.dataset.shape=key;
    const caption=key==='star'?'星星':markIcons[key][0];button.setAttribute('aria-label',caption);
    button.onclick=()=>{draftShape=shapeID(key,browseFill);showShape()};
-   tiles.set(key,[button,caption]);section.insertBefore(button,follow);
+   tiles.set(key,[button,caption]);section.append(button);
  }
  function showShape(){
    const current=shapeParts(draftShape||defaultShape);
    for(const b of styleButtons)b.setAttribute('aria-pressed',b.dataset.fill===browseFill);
-   follow?.setAttribute('aria-pressed',!draftShape);
    if(shapeSwitch)shapeSwitch.checked=!draftShape;
    for(const [key,[b,caption]] of tiles){
      b.setAttribute('aria-pressed',key===current.key&&browseFill===current.style);
      b.innerHTML=markIconHTML(shapeID(key,browseFill))+'<span>'+caption+'</span>';
    }
  }
- host.prepend(section);showShape();stopIconDrag=enableIconDrag(section,follow);colorDialog.scrollTop=keepScroll;
+ host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
 for(const b of modesUI)b.onclick=()=>setMode(b.dataset.mode==='custom');
