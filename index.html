@@ -3479,7 +3479,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-color-dialog .mark-inheritance input:checked::after{left:14px}
 #mark-color-dialog .mark-inheritance input:focus-visible{outline:2px solid var(--ink-soft);outline-offset:3px}
 #mark-color-dialog .mark-shapes legend>.mark-fill-toggle{display:flex;width:max-content;margin-inline-start:auto}
-#mark-color-dialog :is(.mark-shape-head,.clcp-inline-head):has(> .mark-section-reset){justify-content:flex-start;gap:8px}
 #mark-color-dialog .mark-palette button.mark-section-reset{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;min-height:20px;padding:0 10px;border:0;border-radius:99px;background:var(--mark-reset-bg,#edf1f2);color:var(--ink-soft);font:inherit;font-size:12px;font-weight:400;line-height:1.4;white-space:nowrap;cursor:pointer}
 [data-theme=dark] #mark-color-dialog{--mark-reset-bg:var(--surface-2)}
 @media(pointer:coarse){#mark-color-dialog .mark-section-reset::after{content:"";position:absolute;inset:-4px 0;}}
@@ -5565,7 +5564,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AA";
+const APP_VERSION = "2026.12.13AB";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
