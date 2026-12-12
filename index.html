@@ -3466,9 +3466,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .cl-community-row .cl-settings-entry[tabindex="-1"]:focus{outline:none;}
 .cl-community-row .cl-settings-entry .cl-community-name-text{flex:1 1 auto;align-self:center;text-align:center;min-width:0}
 #mark-color-dialog .mark-shape-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 3px}
-#mark-color-dialog .mark-fill-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--surface-2)}
-#mark-color-dialog .mark-fill-toggle button{padding:4px 10px;border:0;background:transparent;box-shadow:none;border-radius:6px}
-#mark-color-dialog .mark-fill-toggle button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #24373e35}
 #mark-color-dialog .mark-swatches{margin-bottom:10px}
 #mark-color-dialog .mark-palette .clcp-inline{padding:0}
 #mark-color-dialog .mark-shapes>button[data-shape]{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
@@ -3478,7 +3475,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-color-dialog .mark-inheritance input:checked{background:#283a42;border-color:#70858e}
 #mark-color-dialog .mark-inheritance input:checked::after{left:14px}
 #mark-color-dialog .mark-inheritance input:focus-visible{outline:2px solid var(--ink-soft);outline-offset:3px}
-#mark-color-dialog .mark-shapes legend>.mark-fill-toggle{display:flex;width:max-content;margin-inline-start:auto}
 #mark-color-dialog .mark-palette button.mark-section-reset{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;min-height:20px;padding:0 10px;border:0;border-radius:99px;background:var(--mark-reset-bg,#edf1f2);color:var(--ink-soft);font:inherit;font-size:12px;font-weight:400;line-height:1.4;white-space:nowrap;cursor:pointer}
 [data-theme=dark] #mark-color-dialog{--mark-reset-bg:var(--surface-2)}
 @media(pointer:coarse){#mark-color-dialog .mark-section-reset::after{content:"";position:absolute;inset:-4px 0;}}
@@ -5564,7 +5560,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AB";
+const APP_VERSION = "2026.12.13AC";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20155,12 +20151,10 @@ document.body.append(colorDialog);
 const modesUI=[...colorDialog.querySelectorAll('[data-mode]')], host=colorDialog.querySelector('.mark-palette'),apply=colorDialog.querySelector('[data-apply]');
 
 const shapeKeys=Object.keys(markIcons).filter(k=>k!=='heart').map(k=>k==='outlineStar'?'heart':k);
-let iconOrder=[...shapeKeys],lastFill=null;
+let iconOrder=[...shapeKeys];
 try{
  const order=JSON.parse(localStorage.getItem('community-table-mark-icon-order'));
  if(Array.isArray(order))iconOrder=[...new Set([...order.filter(k=>shapeKeys.includes(k)),...shapeKeys])];
- const fill=localStorage.getItem('community-table-mark-last-fill');
- if(['solid','outline'].includes(fill))lastFill=fill;
 }catch{}
 function remember(key,value){try{localStorage.setItem('community-table-mark-'+key,value)}catch{}}
 let stopIconDrag=()=>{};
@@ -20261,40 +20255,35 @@ function setMode(next){
  const legend=document.createElement('legend');section.append(legend);
  const header=document.createElement('div');header.className='mark-shape-head';legend.append(header);
  const label=document.createElement('span');label.textContent='標記圖示';header.append(label);
- const toggle=document.createElement('div');toggle.className='mark-fill-toggle';toggle.setAttribute('role','group');toggle.setAttribute('aria-label','圖示類型');legend.append(toggle);
- let browseFill=lastFill||shapeParts(draftShape||defaultShape).style;
- const styleButtons=[];
- for(const [style,caption] of [['solid','實心'],['outline','空心']]){
-   const b=document.createElement('button');b.type='button';b.dataset.fill=style;b.textContent=caption;styleButtons.push(b);toggle.append(b);
-   b.onclick=()=>{const current=shapeParts(draftShape||defaultShape);browseFill=lastFill=style;remember('last-fill',style);if(style!==current.style)draftShape=shapeID(current.key,style);showShape()};
- }
- let shapeSwitch;
- function syncFill(){
-   browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape();
- }
+ let lastPickedKey=null,shapeSwitch;
  if(custom){
    shapeSwitch=addMarkSwitch(header,'跟隨預設圖示',!draftShape,checked=>{
-     draftShape=checked?'':defaultShape;syncFill();
+     draftShape=checked?'':defaultShape;lastPickedKey=null;showShape();
    });
  }else{
    const reset=document.createElement('button');reset.type='button';reset.className='mark-section-reset';
    reset.textContent='恢復預設';reset.setAttribute('aria-label','標記圖示恢復預設');
-   reset.onclick=()=>{draftShape='star';syncFill()};header.append(reset);
+   reset.onclick=()=>{draftShape='star';lastPickedKey=null;showShape()};header.append(reset);
  }
  const tiles=new Map();
  for(const key of iconOrder){
    const button=document.createElement('button');button.type='button';button.dataset.shape=key;
    const caption=key==='star'?'星星':markIcons[key][0];button.setAttribute('aria-label',caption);
-   button.onclick=()=>{draftShape=shapeID(key,browseFill);showShape()};
+   button.onclick=()=>{
+     let {style}=shapeParts(draftShape||defaultShape);
+     if(lastPickedKey===key)style=style==='solid'?'outline':'solid';
+     draftShape=shapeID(key,style);lastPickedKey=key;showShape();
+   };
    tiles.set(key,[button,caption]);section.append(button);
  }
  function showShape(){
    const current=shapeParts(draftShape||defaultShape);
-   for(const b of styleButtons)b.setAttribute('aria-pressed',b.dataset.fill===browseFill);
    if(shapeSwitch)shapeSwitch.checked=!draftShape;
    for(const [key,[b,caption]] of tiles){
-     b.setAttribute('aria-pressed',key===current.key&&browseFill===current.style);
-     b.innerHTML=markIconHTML(shapeID(key,browseFill))+'<span>'+caption+'</span>';
+     b.setAttribute('aria-pressed',key===current.key);
+     b.title=caption+'（'+(current.style==='solid'?'實心':'空心')+'）點選圖示，再點切換整組實心／空心';
+     b.setAttribute('aria-description',b.title);
+     b.innerHTML=markIconHTML(shapeID(key,current.style))+'<span>'+caption+'</span>';
    }
  }
  host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
@@ -20326,7 +20315,7 @@ apply.onclick=()=>{
 colorDialog.addEventListener('keydown',event=>{
  if(!custom||event.key!=='Enter'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
  if(event.isComposing||event.keyCode===229)return;
- if(event.target.closest('button[value="cancel"],select,textarea,[aria-expanded="true"]'))return;
+ if(event.target.closest('button[value="cancel"],button[data-shape],select,textarea,[aria-expanded="true"]'))return;
  event.preventDefault();event.stopPropagation();
  if(!event.repeat)apply.click();
 },true);
