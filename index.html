@@ -3304,7 +3304,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
     if(!s&&!row)return;
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
-    if(trigger?.closest('.cl-shared-appearance,#columnTypeDialog,.mark-display-pref'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
+    if(trigger?.closest('.cl-shared-appearance,#columnTypeDialog'))trigger.toggleAttribute('data-pointer-focus',e.detail>0);
     if(row)choose(row);else if(owner===s)close();else open(s);
   },true);
   window.addEventListener('keydown',e=>{
@@ -3352,7 +3352,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
       const match=Array.from(menu.children).findIndex(row=>row.textContent.trim().toLowerCase().startsWith(search));if(match>=0)highlight(match);}
   },true);
   window.addEventListener('focusout',e=>{
-    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus],#columnTypeDialog select[data-pointer-focus],.mark-display-pref select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
+    if(e.target.matches?.('.cl-shared-appearance select[data-pointer-focus],#columnTypeDialog select[data-pointer-focus]'))e.target.removeAttribute('data-pointer-focus');
   });
   window.addEventListener('focusin',e=>{if(owner&&e.target!==owner&&!menu?.contains(e.target))close();});
   document.addEventListener('close',e=>{if(owner&&e.target.contains(owner))close();},true);
@@ -3366,7 +3366,6 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .mark-action[aria-pressed=false]{opacity:0}
 
 .mark-action:focus-visible{outline:2px solid #39718d;outline-offset:-2px;border-radius:4px}
-html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;border-radius:4px;background:currentColor}
 #tableWrap{margin-inline-start:max(28px,1.6vw)}
 /* Use the same native scroll surface for the gutter and its property rows.
    The negative margin reuses the existing outer gutter; data columns retain their width. */
@@ -3432,7 +3431,6 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
 
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:manipulation;}
 #mark-outside .mark-action:hover,#mark-outside .mark-action:focus-visible{opacity:1}
-html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';position:absolute;right:1px;top:18%;bottom:18%;width:2px;background:currentColor;border-radius:2px}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
 #mark-color-dialog{width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--card);color:var(--ink);box-shadow:0 10px 35px #13283130}
@@ -3459,11 +3457,9 @@ html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';positio
 #mark-color-dialog .mark-shapes button[data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink-soft);background:var(--surface-2);color:var(--ink)}
 .mark-shapes svg{height:18px;width:18px}
 .mark-action svg{display:block;width:15px;height:15px}
-html[data-mark-style=rail] #mark-outside .mark-action svg{display:none}
 #mark-color-dialog .mark-reset{display:block}
 #mark-outside .mark-action .mark-star-glyph{display:block;font:inherit;line-height:1;font-weight:400}
 .mark-shapes .mark-star-glyph{display:grid;place-items:center;height:18px;font-size:18px;line-height:1;font-weight:400}
-html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:none}
 #mark-color-dialog .mark-shapes legend{width:100%}
 #mark-color-dialog .mark-shapes .mark-follow{float:right;display:inline-block;padding:2px 7px;font-size:12px;font-weight:400}
 #mark-color-dialog .mark-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
@@ -3493,12 +3489,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
 #mark-color-dialog .mark-drag-ghost svg{width:18px;height:18px}
-.mark-display-pref{position:relative;display:flex;align-items:center;gap:6px;margin:8px 0;font-size:13px;color:var(--ink-soft)}
-.mark-display-pref select{appearance:none;margin-inline-start:auto;border:1px solid var(--line);border-radius:6px;box-sizing:border-box;min-height:30px;font:inherit;line-height:20px;padding:4px 32px 4px 10px;background:var(--card);color:inherit;cursor:pointer}
-.mark-display-pref::after{content:"";pointer-events:none;position:absolute;inset-inline-end:13px;top:50%;width:6px;height:6px;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg)}
-.mark-display-pref select:focus{outline:none;border-color:var(--border-2)}
-.mark-display-pref select:focus-visible:not([data-pointer-focus]){outline:2px solid var(--ink-soft);outline-offset:2px}
-@media(forced-colors:active){.mark-display-pref select:focus-visible:not([data-pointer-focus]){outline-color:Highlight}}
 </style>
 <style>
 #tableWrap.zone-ready :is(.cl-district-bar,.cl-community-row,.cl-community-row .cl-link-slot){cursor:pointer}
@@ -5576,7 +5566,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13U";
+const APP_VERSION = "2026.12.13V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20142,13 +20132,11 @@ const colors=[['金棕',factoryInk],['藍色','#2563EB'],['青綠','#0E8078'],['
 let defaultInk=factoryInk;
 try{const prior=localStorage.getItem(prefKey);if(/^#[0-9a-f]{6}$/i.test(prior||''))defaultInk=prior.toUpperCase()}catch{}
 
-let defaultShape='star',draftShape='star',baseMark='',openEpoch=0,displayMode='star',draftDisplay='star';
+let defaultShape='star',draftShape='star',baseMark='',openEpoch=0;
 function validShape(id){if(typeof id!=='string'||!id)return false;const p=shapeParts(id);return Object.hasOwn(markIcons,p.key)&&shapeID(p.key,p.style)===id}
 try{
  const saved=localStorage.getItem(prefKey+'-shape');if(validShape(saved))defaultShape=saved;
- const style=localStorage.getItem(prefKey+'-display');if(['star','rail','combo'].includes(style))displayMode=style;
 }catch{}
-document.documentElement.dataset.markStyle=displayMode;
 function markParts(value){
  const [,shape,color]=String(value||'').split('|');
  return {shape:validShape(shape)?shape:'',color:/^#[0-9a-f]{6}$/i.test(color||'')?color:''};
@@ -20311,15 +20299,14 @@ function setMode(next){
      b.innerHTML=markIconHTML(shapeID(key,browseFill))+'<span>'+caption+'</span>';
    }
  }
- const view=document.createElement('label');view.className='mark-display-pref';view.textContent='表格標記樣式';
- const select=document.createElement('select');for(const [key,name] of [['star','圖示'],['rail','側線'],['combo','圖示＋側線']])select.add(new Option(name,key));select.value=draftDisplay;select.onchange=()=>{draftDisplay=select.value};view.append(select);host.prepend(section,view);showShape();stopIconDrag=enableIconDrag(section,follow);colorDialog.scrollTop=keepScroll;
+ host.prepend(section);showShape();stopIconDrag=enableIconDrag(section,follow);colorDialog.scrollTop=keepScroll;
 
 }
 for(const b of modesUI)b.onclick=()=>setMode(b.dataset.mode==='custom');
 function openMark(b){
  if(colorDialog.open||isBlocked())return;
  const item=items.find(i=>i.id===b.dataset.markId);if(!item)return;
- editingId=item.id;baseMark=item.priorityMark||'';openEpoch=window._resetAt||0;draftDisplay=displayMode;
+ editingId=item.id;baseMark=item.priorityMark||'';openEpoch=window._resetAt||0;
  modeDrafts.clear();const mark=markParts(baseMark);setMode(!!(mark.shape||mark.color));colorDialog.showModal();
 }
 gutter.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-mark-id]');if(b){e.preventDefault();openMark(b)}});
@@ -20335,7 +20322,7 @@ apply.onclick=()=>{
  }else{
    defaultInk=draft;defaultShape=draftShape;try{localStorage.setItem(prefKey,defaultInk);localStorage.setItem(prefKey+'-shape',defaultShape)}catch{}
  }
- displayMode=draftDisplay;document.documentElement.dataset.markStyle=displayMode;remember('preferred-color-display',displayMode);colorDialog.close();
+ colorDialog.close();
 };
 // In the per-property editor Enter applies the draft through the same validation as the button.
 colorDialog.addEventListener('keydown',event=>{
