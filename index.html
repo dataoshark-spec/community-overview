@@ -4821,6 +4821,30 @@ function mergeCommunityFeatures(left,right){
  return out;
 }
 
+// Each property has its own clock. A null value explicitly restores the theme default.
+const textColumns=new Set([...TABLE_ADDITIONS,"name","addr","layout","floor","links","price","agent","tel","store","note"]);
+function columnTextEntries(value){
+ if(!obj(value))fail("欄位文字設定格式不正確");
+ const out={};
+ for(const key of Object.keys(value).sort()){
+  const [field,part,prop,...rest]=key.split("."),entry=value[key];
+  if(!textColumns.has(field)||!["head","body"].includes(part)||!["size","color","weight"].includes(prop)||rest.length||
+     !Array.isArray(entry)||entry.length!==2||!Number.isSafeInteger(entry[0])||entry[0]<0)fail("欄位文字設定格式不正確");
+  const [time,v]=entry;
+  if(v!==null && !(prop==="size"?Number.isInteger(v)&&v>=10&&v<=24:
+      prop==="weight"?[300,500,900].includes(v):typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))fail("欄位文字設定值不正確");
+  out[key]=[time,typeof v==="string"?v.toUpperCase():v];
+ }
+ return out;
+}
+function mergeColumnText(a={},b={}){
+ const result={...a};
+ for(const [key,entry] of Object.entries(b)){
+  const prior=result[key];
+  if(!prior||entry[0]>prior[0]||(entry[0]===prior[0]&&JSON.stringify(entry[1])>JSON.stringify(prior[1])))result[key]=entry;
+ }
+ return columnTextEntries(result);
+}
 function settings(value){
  if(!obj(value)) fail("設定格式不正確");
  const s={};
@@ -4927,6 +4951,7 @@ function settings(value){
    s.linkSlotMeta={order:meta.order,fields};
   }
  }
+ if(value.columnText!=null)s.columnText=columnTextEntries(value.columnText);
  if(value._updatedAt!=null){if(!stamp(value._updatedAt)) fail("設定時間不正確");s._updatedAt=value._updatedAt;}
  return s;
 }
@@ -5076,10 +5101,16 @@ function merge(local,remote,legacySource=false){
  }
  const list=Array.from(map.values()).filter(x=>!(del[x.id]>=x.updatedAt));
  const pick=(a,b,at,bt)=>at>bt?a:bt>at?b:JSON.stringify(a)>=JSON.stringify(b)?a:b;
- const preferred=pick(l.settings,r.settings,l.settingsTs,r.settingsTs);
+ // Column appearance has independent clocks; it must not break ties between other preferences.
+ let preferred;
+ if(l.settingsTs===r.settingsTs&&(l.settings.columnText||r.settings.columnText)){
+  const {columnText:ignoredLeft,...leftPrefs}=l.settings,{columnText:ignoredRight,...rightPrefs}=r.settings;
+  preferred=pick(leftPrefs,rightPrefs,l.settingsTs,r.settingsTs)===leftPrefs?l.settings:r.settings;
+ }else preferred=pick(l.settings,r.settings,l.settingsTs,r.settingsTs);
  const left=preferred===l.settings;
  const mergedSettings=mergeLinkSettings(preferred,left?r.settings:l.settings,left?l.settingsTs:r.settingsTs,left?r.settingsTs:l.settingsTs);
  const otherSettings=left?r.settings:l.settings;
+ if(l.settings.columnText||r.settings.columnText)mergedSettings.columnText=mergeColumnText(l.settings.columnText,r.settings.columnText);
  const features=mergeCommunityFeatures(l.settings.communityFeatures,r.settings.communityFeatures);
  if(features)mergedSettings.communityFeatures=features;
  if(mergedSettings.tableColwVersion!==1 && otherSettings.tableColwVersion===1){
@@ -5297,6 +5328,13 @@ function createStore(storage){
  let history=emptyHistory(0);
  const prefix=KEY+":pending:";
  let current=null,blocked=false,legacyState=null,compacting=null;
+ let textBase=null;
+ // Reuse a validated snapshot only while both generations have identical durable heads and no pending journals.
+ function headValue(entries,headKey){
+  if(!entries.length)return null;
+  if(entries.length===1&&entries[0].key===headKey)return entries[0].raw;
+  return undefined;
+ }
  const stable=v=>JSON.stringify((function order(x){if(Array.isArray(x))return x.map(order);if(x&&typeof x==="object"){const y={};for(const k of Object.keys(x).sort())y[k]=order(x[k]);return y;}return x})(v));
  const prefValue=s=>{const v=clone(s);delete v._updatedAt;return v};
  const content=s=>{const v=validateState(s);delete v.revision;v.settings=prefValue(v.settings);v.items.sort((a,b)=>String(a.id).localeCompare(String(b.id)));return stable(v)};
@@ -5348,9 +5386,12 @@ function createStore(storage){
   if(unresolved.length&&!allowCorrupt)throw new Error("本機資料無法安全讀取："+unresolved[0].error.message);
   let state=null;for(const s of valid)state=join(state,s);
   const primaryState=state;
+  let oldHead;
   if(!source){
    // 只讀取舊主檔與尚未整併的修改。舊分頁無法覆寫 v6 的主檔或日誌。
-   const previous=capture(allowCorrupt || !!primaryState,previousBatches[0]).state;
+   const prior=capture(allowCorrupt || !!primaryState,previousBatches[0]);
+   const previous=prior.state;
+   oldHead=headValue(prior.entries,previousBatches[0].key);
    if(previous && primaryState){
     state=stateFromMain(merge(mainFrom(primaryState),mainFrom(previous),true));
     state.revision=Math.max(primaryState.revision,previous.revision);
@@ -5363,7 +5404,11 @@ function createStore(storage){
    events.sort((a,b)=>a.revision-b.revision||a.key.localeCompare(b.key));
    for(const e of events)if(!seen.has(e.key))foldHistory(history,e.event);
   }
-  return {state,primaryState,entries,bad:unresolved,eventKeys:events.map(e=>e.key)};
+  if(!source&&!allowCorrupt&&state){
+   const head=headValue(entries,KEY);
+   textBase=head!==undefined&&oldHead!==undefined?{head,oldHead,state}:null;
+  }
+  return {state,primaryState,entries,oldHead,bad:unresolved,eventKeys:events.map(e=>e.key)};
  }
  function load(){
   if(current)return clone(current);
@@ -5403,7 +5448,9 @@ function createStore(storage){
     let old=null;try{old=validateState(JSON.parse(previous.raw))}catch(e){}
     if(old&&content(old)!==content(snap.state))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:old}));
    }
-   storage.setItem(KEY,JSON.stringify({...snap.state,localHistory:history,appliedLocalEvents:snap.eventKeys}));
+   const head=JSON.stringify({...snap.state,localHistory:history,appliedLocalEvents:snap.eventKeys});
+   storage.setItem(KEY,head);
+   if(snap.oldHead!==undefined)textBase={head,oldHead:snap.oldHead,state:snap.state};
    // Keys are unique and never reused. Only the immutable entries included in
    // this head are removed; a concurrent commit remains in its own journal.
    for(const e of journals)if(storage.getItem(e.key)===e.raw)storage.removeItem(e.key);
@@ -5485,6 +5532,28 @@ function createStore(storage){
  }
  // The focus toggle changes a single preference. Keep other tabs' latest
  // settings and records, and persist through the normal immutable journal.
+ function saveColumnText(changes,epoch,migrate=false){
+  if(blocked)fail("資料需要先還原，已停止覆寫");
+  const oldKey=previousBatches[0].key;
+  const cached=textBase&&headValue(rawEntries(oldKey),oldKey)===textBase.oldHead&&headValue(rawEntries(),KEY)===textBase.head;
+  const latest=cached?textBase.state:readLatest();
+  if(latest.resetAt!==epoch)fail("資料已還原，請重新開啟欄位文字設定。");
+  const entries={...latest.settings.columnText};
+  let changed=false;
+  for(const {key,value,expected} of changes){
+   const prior=entries[key],actual=prior?.[1]??null;
+   if(actual===value||(migrate&&prior))continue;
+   if(!migrate&&actual!==expected)fail("這個設定已在其他視窗變更，請重新開啟。");
+   entries[key]=[migrate?0:Math.max(Date.now(),(prior?.[0]??0)+1),value];
+   changed=true;
+  }
+  if(changed){
+   const next={...latest,revision:latest.revision+1,settings:{...latest.settings,columnText:columnTextEntries(entries)}};
+   writeJournal(next,null,null,true);
+   return next.settings.columnText;
+  }
+  return entries;
+ }
  function setFocusPreference(on,epoch){
   const latest=readLatest();
   if(latest.resetAt!==epoch)fail("資料已還原，請重新開啟列表。");
@@ -5496,7 +5565,7 @@ function createStore(storage){
   writeJournal(next,null);
   return {before,after:JSON.stringify(mainFrom(next)),time};
  }
- function writeJournal(next,event,bad){
+ function writeJournal(next,event,bad,afterPaint=false){
   const packet={app:"community-table-v3-pending",version:1,state:next};
   if(bad?.length)packet.recovery={replaced:bad.map(({key,raw})=>({key,raw}))};
   let key;
@@ -5508,7 +5577,8 @@ function createStore(storage){
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
   current=next;blocked=false;
-  Promise.resolve().then(()=>compact()).catch(noteError);
+  if(afterPaint)setTimeout(()=>compact().catch(noteError),180);
+  else Promise.resolve().then(()=>compact()).catch(noteError);
  }
  function rawBackup(){
   const out={app:"community-table-v3-recovery",exportedAt:new Date().toISOString(),raw:{}};
@@ -5517,7 +5587,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,commitMark,setFocusPreference,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
+ return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -5593,7 +5663,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AF";
+const APP_VERSION = "2026.12.13AG";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -14040,11 +14110,12 @@ function renderLinkSettings(){
 function collectSettings(){
   const fs = serializeColFilterState();
   const stored=PropertyCore.local().currentSettings,communityFeatures=stored.communityFeatures;
-  return { ...(communityFeatures?{communityFeatures}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(stored,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
+  return { ...(stored.columnText?{columnText:stored.columnText}:{}), ...(communityFeatures?{communityFeatures}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(stored,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
 }
 function applySettings(s,renderList=true){
   if (!s || typeof s !== "object") return;
   s=PropertyCore.settings(s);
+  window.applyColumnText?.(s.columnText);
   districtTabs=s.communityFeatures?.values.districtTabs||{order:[],initial:''};
   columnOrder=resolveColumnOrder(s.communityFeatures?.values.columnOrder);
   linkPreferences={linkSlots:PropertyCore.linkSlots(s),deletedLinkSlots:(s.deletedLinkSlots||[]).slice(),renamedLinkColor:s.renamedLinkColor||"#687f95",renamedLinkTextColor:s.renamedLinkTextColor||"auto"};
@@ -15857,6 +15928,26 @@ function showFormConflict(message){
 function propertySignature(state){return JSON.stringify(PropertyCore.mainFrom(state));}
 let lastAppliedPropertySignature=propertySignature(PropertyCore.local().current);
 function paintPropertyState(state){
+ const signature=propertySignature(state);
+ // Compare with the last visible state, not the store, which may already have received a remote edit.
+ const previous=JSON.parse(lastAppliedPropertySignature);
+ const stylesChanged=JSON.stringify(previous.settings.columnText)!==JSON.stringify(state.settings.columnText);
+ if(stylesChanged){
+  if(state.settings.columnText)previous.settings.columnText=state.settings.columnText;
+  else delete previous.settings.columnText;
+  const next=PropertyCore.mainFrom(state);
+  previous.settings._updatedAt=state.settingsTs;
+  // Compare settings independently of key insertion order.
+  const sameSettings=Object.keys(previous.settings).length===Object.keys(next.settings).length&&
+    Object.keys(previous.settings).every(k=>JSON.stringify(previous.settings[k])===JSON.stringify(next.settings[k]));
+  if(sameSettings&&JSON.stringify({...previous,settings:next.settings})===signature){
+   PropertyCore.local().acknowledge(state);
+   window.__settingsTs=state.settingsTs;
+   window.applyColumnText?.(state.settings.columnText);
+   lastAppliedPropertySignature=signature;
+   return;
+  }
+ }
  PropertyCore.local().acknowledge(state);
  window.propertyUndo?.refresh();
  items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
@@ -15864,7 +15955,7 @@ function paintPropertyState(state){
  applySettings(state.settings,false);visiblePreferences=PropertyCore.clone(collectSettings());
  renderCover();renderSortOptions();
  if(listView.classList.contains("active"))applyFilter();
- lastAppliedPropertySignature=propertySignature(state);
+ lastAppliedPropertySignature=signature;
 }
 (function(){
  let timer=null,pending=false,refreshing=false;
@@ -19648,7 +19739,7 @@ const communityInkHelp=(()=>{
 (()=>{
   const desktop=matchMedia('(min-width:820px)'), keyPrefix='community_table_v3_column_text_';
   const panel=document.getElementById('columnTypeDialog'), controls=panel.querySelector('.ct-controls');
-  const rules=document.createElement('style');document.head.append(rules);
+  const fieldRules=new Map();
   const labels={head:'表頭',body:'內容'}, parts=Object.keys(labels);
   const weights=[[300,'細'],[500,'中'],[900,'粗']];
   const legacyWeights={400:300,600:500,700:900};
@@ -19666,38 +19757,63 @@ const communityInkHelp=(()=>{
     }
     return result;
   };
-  function read(field){return clean(JSON.parse(localStorage.getItem(keyPrefix+field)||'{}'));}
   const saved=new Map();
-  function reload(field){try{saved.set(field,read(field));}catch{saved.delete(field);}}
+  function applyEntries(entries={}){
+    saved.clear();
+    for(const [key,[,value]] of Object.entries(entries)){
+      if(value===null)continue;
+      const [field,part,prop]=key.split('.');
+      if(!saved.has(field))saved.set(field,{});
+      (saved.get(field)[part]??={})[prop]=value;
+    }
+    paint();
+  }
   function selectors(field){
     const body=field==='links'?'.single-property-link .property-link':field==='note'?'.tcell.tneed':'.tcell[data-field="'+field+'"]';
     return {head:'#tableWrap th[data-col="'+field+'"] .th-label',body:'#tableWrap .tbody-wrap tr[data-id] '+body};
   }
   function paint(skip){
-    const css=[];
-    if(skip){
-      // Read the underlying style, not a color still transitioning from a saved override.
-      const {head,body}=selectors(skip);
-      css.push(head+', '+body+', '+body+' *{transition:none!important;}');
-    }
-    for(const [field,looks] of saved){
-      if(field===skip)continue;
-      const targets=selectors(field);
-      for(const part of parts){
-        const look=looks[part];if(!look)continue;
+    for(const field of new Set([...fieldRules.keys(),...saved.keys(),...(skip?[skip]:[])])){
+      const targets=selectors(field),css=[];
+      if(field===skip){
+        // Measure the underlying style without transitions from a saved override.
+        css.push(targets.head+', '+targets.body+', '+targets.body+' *{transition:none!important;}');
+      }else for(const part of parts){
+        const look=saved.get(field)?.[part];if(!look)continue;
         const nameBody=field==='name'&&part==='body';
         const color=nameBody&&look.color?'var(--community-name-ink, '+look.color+')':look.color;
         if(nameBody&&look.color)css.push('#fieldTintPanel{--name-column-ink:'+look.color+';}');
         const target=targets[part],selector=part==='body'?target+', '+target+' :is(span,a,b,strong,em)':target;
         css.push(selector+'{'+(look.size?'font-size:'+look.size+'px!important;':'')+(color?'color:'+color+'!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'')+'}');
       }
+      const text=css.join('\n');
+      let sheet=fieldRules.get(field);
+      if(!text){sheet?.remove();fieldRules.delete(field);continue;}
+      if(!sheet){sheet=document.createElement('style');fieldRules.set(field,sheet);document.head.append(sheet);}
+      if(sheet.textContent!==text)sheet.textContent=text;
     }
-    rules.textContent=css.join('\n');
   }
-  T_FIELDS.forEach(reload);paint();
-  window.addEventListener('storage',e=>{if(e.key===null){T_FIELDS.forEach(reload);paint();return;}
-    if(e.key.startsWith(keyPrefix)){const field=e.key.slice(keyPrefix.length);if(T_FIELDS.includes(field)){reload(field);paint();}}
-  });
+  window.applyColumnText=applyEntries;
+  function migrateLocalStyles(){
+    const changes=[],keys=[];
+    for(const field of T_FIELDS){
+      const key=keyPrefix+field,raw=localStorage.getItem(key);
+      if(!raw)continue;
+      let looks;
+      try{looks=clean(JSON.parse(raw));}catch{continue;}
+      for(const [part,look] of Object.entries(looks))for(const [prop,value] of Object.entries(look)){
+        changes.push({key:field+'.'+part+'.'+prop,value});
+      }
+      keys.push(key);
+    }
+    if(!keys.length)return;
+    const entries=PropertyCore.local().saveColumnText(changes,window._resetAt||0,true);
+    applyEntries(entries);
+    for(const key of keys)localStorage.removeItem(key);
+    if(changes.length)window.scheduleSync?.();
+  }
+  applyEntries(PropertyCore.local().currentSettings?.columnText);
+  try{migrateLocalStyles();}catch{toast('舊欄位文字設定尚未移轉，請確認本機可儲存後重新開啟。');}
   const options=sizes.map(n=>'<option value="'+n+'">'+n+' px</option>').join('');
   for(const part of parts){
     const weightButtons=weights.map(([n,label])=>'<button type="button" style="font-weight:'+n+'" data-ct-weight="'+n+'" aria-pressed="false">'+label+'</button>').join('');
@@ -19763,7 +19879,7 @@ const communityInkHelp=(()=>{
   function open(th){
     const field=th.dataset.col;if(!T_FIELDS.includes(field)||current)return;
     const title=th.querySelector('.th-label').textContent,targets=selectors(field);
-    reload(field);paint(field);
+    applyEntries(PropertyCore.local().currentSettings.columnText);paint(field);
     const inherited=field==='name'?previewBody(targets.body+':not(td[data-community-ink] > *)'):null;
     const base={},body=inherited?.text?inherited:previewBody(targets.body);
     const pixel=document.createElement("canvas").getContext("2d");
@@ -19782,7 +19898,7 @@ const communityInkHelp=(()=>{
     }
     paint();
     const original=saved.get(field)||{};
-    current={field,base,original,draft:{head:{...original.head},body:{...original.body}}};
+    current={field,base,original,epoch:window._resetAt||0,draft:{head:{...original.head},body:{...original.body}}};
     panel.querySelector('.ct-preview-label').textContent=body.text?'即時預覽':'格式示例 · 目前清單此欄皆空白';
     parts.forEach(syncHex);
     const bodyLegend=controls.querySelector('[data-part="body"] legend');
@@ -19798,16 +19914,19 @@ const communityInkHelp=(()=>{
     for(const box of controls.querySelectorAll('[data-ct-hex]'))if(!box.reportValidity())return;
     const {field,original,draft}=current,error=panel.querySelector('.cl-error');
     try{
-      const latest=read(field);
+      const changes=[];
       for(const part of parts)for(const prop of ['size','color','weight']){
-        const before=original[part]?.[prop],value=draft[part][prop];if(value===before)continue;
-        if(latest[part]?.[prop]!==before&&latest[part]?.[prop]!==value){error.textContent='這個設定已在其他視窗變更，請重新開啟。';return;}
-        (latest[part]||={})[prop]=value;
+        const expected=original[part]?.[prop]??null,value=draft[part][prop]??null;
+        if(expected!==value)changes.push({key:field+'.'+part+'.'+prop,value,expected});
       }
-      const next=clean(latest);
-      if(Object.keys(next).length)localStorage.setItem(keyPrefix+field,JSON.stringify(next));else localStorage.removeItem(keyPrefix+field);
-      saved.set(field,next);paint();close();toast('已儲存欄位文字設定');
-    }catch{error.textContent='尚未儲存，請確認瀏覽器可儲存設定後再試。';}
+      const entries=changes.length?PropertyCore.local().saveColumnText(changes,current.epoch):null;
+      close();
+      if(entries){
+        applyEntries(entries);
+        window.queuePropertyRefresh?.();window.scheduleSync?.();
+      }
+      toast('已儲存欄位文字設定');
+    }catch(e){error.textContent=e.message||'尚未儲存，請確認瀏覽器可儲存設定後再試。';}
   }
   bindTablePanelSwipe(panel,()=>!!current&&!desktop.matches,()=>{
     if(!picker){close();return;}
