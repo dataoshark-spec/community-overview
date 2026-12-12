@@ -3430,7 +3430,9 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .mark-gutter-cover::before{content:"";display:block;height:var(--mark-cover-height,0px);background:var(--paper);border-inline-end:1px solid var(--line);pointer-events:auto;}
 
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:manipulation;}
-#mark-outside .mark-action:hover,#mark-outside .mark-action:focus-visible{opacity:1}
+#mark-outside .mark-action:focus-visible{opacity:1}
+@media(hover:hover){#mark-outside .mark-action[aria-pressed=false]:hover:not(.just-cleared){opacity:.36}}
+#mark-outside .mark-action.just-cleared[aria-pressed=false]:focus-visible>span{visibility:hidden}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
 #mark-color-dialog{width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--card);color:var(--ink);box-shadow:0 10px 35px #13283130}
@@ -5462,20 +5464,38 @@ function createStore(storage){
    return clone(current);
   }
   next.revision=Math.max(base?base.revision:0,latest?latest.revision:0,next.revision||0)+1;
+  const event=replay?.event||(opts.history&&historyChange(base,original,latest,next,opts.group,history.order));
+  writeJournal(next,event,opts.recover?snap.bad:null);
+  return clone(current);
+ }
+ // A mark has no effect on grouping, filters or order. Track just its field
+ // against the latest durable row, using the same journal and undo format.
+ function commitMark(id,previous,value,epoch,group){
+  const latest=readLatest();
+  const index=latest.items.findIndex(row=>row.id===id);
+  const before=latest.items[index];
+  if(latest.resetAt!==epoch||!before||(before.priorityMark||'')!==previous)
+   fail("物件標記已更新，請重新開啟。");
+  const [after]=track([{...before,priorityMark:value}],[before],Date.now());
+  const next={...latest,revision:latest.revision+1,items:latest.items.slice()};
+  next.items[index]=after;
+  const oldRow={...latest,items:[before]},newRow={...next,items:[after]};
+  writeJournal(next,historyChange(oldRow,newRow,oldRow,newRow,group,history.order));
+  return {before:JSON.stringify(mainFrom(latest)),after:JSON.stringify(mainFrom(next)),row:clone(after)};
+ }
+ function writeJournal(next,event,bad){
   const packet={app:"community-table-v3-pending",version:1,state:next};
-  if(opts.recover&&snap.bad.length)packet.recovery={replaced:snap.bad.map(({key,raw})=>({key,raw}))};
+  if(bad?.length)packet.recovery={replaced:bad.map(({key,raw})=>({key,raw}))};
   let key;
   do{const id=root.crypto&&typeof root.crypto.randomUUID==="function"?root.crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2);key=prefix+id}while(storage.getItem(key)!==null);
   // Success is reported only after this window's immutable write is durable.
   // Concurrent windows cannot replace one another's pending writes.
-  const event=replay?.event||(opts.history&&historyChange(base,original,latest,next,opts.group,history.order));
   if(event){if(!event.move)event.id=key;packet.localEvent=event;}
   storage.setItem(key,JSON.stringify(packet));
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
   current=next;blocked=false;
   Promise.resolve().then(()=>compact()).catch(noteError);
-  return clone(current);
  }
  function rawBackup(){
   const out={app:"community-table-v3-recovery",exportedAt:new Date().toISOString(),raw:{}};
@@ -5484,7 +5504,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
+ return {load,commit,commitMark,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -5560,7 +5580,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AC";
+const APP_VERSION = "2026.12.13AD";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20135,11 +20155,31 @@ function markParts(value){
  const [,shape,color]=String(value||'').split('|');
  return {shape:validShape(shape)?shape:'',color:/^#[0-9a-f]{6}$/i.test(color||'')?color:''};
 }
+function paintValue(button,value){
+ const mark=markParts(value),color=mark.color||defaultInk;
+ if(button.style.getPropertyValue('--marked-ink')!==color)button.style.setProperty('--marked-ink',color);
+ paint(button,!!value,mark.shape||defaultShape);
+}
 function setMark(id,previous,value,epoch){
  const item=items.find(i=>i.id===id);
  if(!item||epoch!==(window._resetAt||0)||(item.priorityMark||'')!==previous){toast('物件標記已更新，請重新開啟。');return false;}
  if(previous===value)return true;
- return CommunityData.transaction(()=>{},[{...item,priorityMark:value}],{baseItems:items,resetAt:epoch});
+ if(window._saveBlocked){toast('請先完成目前的資料儲存。');return false;}
+ try{
+   const saved=PropertyCore.local().commitMark(id,previous,value,epoch,window.propertyUndo?.group());
+   item.priorityMark=saved.row.priorityMark;
+   item.updatedAt=Math.max(item.updatedAt||0,saved.row.updatedAt);
+   item._metaAt=item.updatedAt;
+   item._fieldUpdatedAt={...item._fieldUpdatedAt,priorityMark:saved.row._fieldUpdatedAt.priorityMark};
+   if(lastAppliedPropertySignature===saved.before)lastAppliedPropertySignature=saved.after;
+   const button=controls.get(id);
+   if(button){
+     button.classList.toggle('just-cleared',!value);
+     paintValue(button,value);
+   }
+   window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
+   return true;
+ }catch(error){toast(error.message||'標記儲存失敗，請再試一次。');window.queuePropertyRefresh?.();return false;}
 }
 let editingId='',picker=null,custom=false,draft='',inherit=false;
 const colorDialog=document.createElement('dialog');
@@ -20359,9 +20399,7 @@ function layout(){
      button.tabIndex=-1;button.append(document.createElement('span'));controls.set(id,button);track.append(button);visibleMarks.observe(button);
    }
    styleIfChanged(button,'top',y+'px');styleIfChanged(button,'height',height+'px');
-   const value=records.get(id)?.priorityMark||'',mark=markParts(value),color=mark.color||defaultInk;
-   if(button.style.getPropertyValue('--marked-ink')!==color)button.style.setProperty('--marked-ink',color);
-   paint(button,!!value,mark.shape||defaultShape);
+   paintValue(button,records.get(id)?.priorityMark||'');
  }
  for(const [id,button] of controls)if(!current.has(id)){visibleMarks.unobserve(button);button.remove();controls.delete(id);}
 }
@@ -20382,10 +20420,11 @@ window.addEventListener('resize',schedule);
 schedule();
 CommunityData.subscribe(schedule);
 window.addEventListener('pageshow',schedule);
+gutter.addEventListener('pointerout',e=>{const button=e.target.closest('[data-mark-id]');if(button&&!button.contains(e.relatedTarget))button.classList.remove('just-cleared')});
 gutter.addEventListener('click',e=>{
  const b=e.target.closest('[data-mark-id]');if(!b||isBlocked()||colorDialog.open)return;
  e.preventDefault();const item=items.find(row=>row.id===b.dataset.markId);if(!item)return;
- const value=item.priorityMark||'';if(setMark(item.id,value,value?'':'1||',window._resetAt||0))schedule();
+ const value=item.priorityMark||'';setMark(item.id,value,value?'':'1||',window._resetAt||0);
 });
 })();
 </script>
