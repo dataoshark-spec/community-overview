@@ -5483,6 +5483,19 @@ function createStore(storage){
   writeJournal(next,historyChange(oldRow,newRow,oldRow,newRow,group,history.order));
   return {before:JSON.stringify(mainFrom(latest)),after:JSON.stringify(mainFrom(next)),row:clone(after)};
  }
+ // The focus toggle changes a single preference. Keep other tabs' latest
+ // settings and records, and persist through the normal immutable journal.
+ function setFocusPreference(on,epoch){
+  const latest=readLatest();
+  if(latest.resetAt!==epoch)fail("資料已還原，請重新開啟列表。");
+  const before=JSON.stringify(mainFrom(latest));
+  if(latest.settings.expfocus===on)return {before,after:before,time:latest.settingsTs};
+  const time=Math.max(Date.now(),latest.settingsTs+1);
+  const next={...latest,settings:{...latest.settings,expfocus:on},settingsTs:time,revision:latest.revision+1};
+  if(next.settings.linkSlots)trackSlotSettings(next.settings,latest.settings,latest.settingsTs,time);
+  writeJournal(next,null);
+  return {before,after:JSON.stringify(mainFrom(next)),time};
+ }
  function writeJournal(next,event,bad){
   const packet={app:"community-table-v3-pending",version:1,state:next};
   if(bad?.length)packet.recovery={replaced:bad.map(({key,raw})=>({key,raw}))};
@@ -5504,7 +5517,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,commitMark,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
+ return {load,commit,commitMark,setFocusPreference,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -5580,7 +5593,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AD";
+const APP_VERSION = "2026.12.13AE";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6011,7 +6024,7 @@ function isOnSale(item){ return !CLOSED_SALE_STATUSES.has(String(item?.status ??
 function namedCommunity(item){return String(item?.name||"").split(/[／/]/,1)[0].trim();}
 function homeCommunities(){
   const groups=new Map();
-  const catalog=PropertyCore.local().current.settings.communityFeatures?.values.catalogs?.name||[];
+  const catalog=PropertyCore.local().currentSettings.communityFeatures?.values.catalogs?.name||[];
   const colors=new Map(catalog.map(entry=>[entry.name,entry.hex]));
   for(const [name,color] of colors)groups.set(name,{name,color:color||'#8494A0',count:0});
   for(const c of communityGroups()){
@@ -6078,7 +6091,7 @@ function refreshCategories(onSaved,onCommunityRetry,retry){
 renderCover();
 
 // ---- State + rendering ----
-function loadDistrictTabs(){return PropertyCore.local().current.settings.communityFeatures?.values.districtTabs||{order:[],initial:''};}
+function loadDistrictTabs(){return PropertyCore.local().currentSettings.communityFeatures?.values.districtTabs||{order:[],initial:''};}
 const TAB_KIND_KEY='community_table_v3_filter_tab_kind';
 let tabKind='planUnit',communityTab='';
 try{if(localStorage.getItem(TAB_KIND_KEY)==='name')tabKind='name';}catch(e){}
@@ -6139,7 +6152,7 @@ let openNeedId = null;  // 目前展開「備註」的列 id(同上,trowHTML 讀
 function emptyCustomOrder(){return {enabled:false,kind:"property",orders:{property:[],planUnit:[],community:[]}};}
 function hasCustomOrder(value){return value.enabled||Object.values(value.orders).some(list=>list.length);}
 function loadCustomOrder(){
-  const durable=PropertyCore.local().current.settings;
+  const durable=PropertyCore.local().currentSettings;
   if(Object.hasOwn(durable,"customOrder"))return PropertyCore.clone(durable.customOrder);
   if(storageOK)try{
     const cache=JSON.parse(localStorage.getItem("community_table_v3_app_customorder_v1")||"null");
@@ -7167,7 +7180,7 @@ let discreet = loadDiscreet();
 function resolveColumnOrder(saved){
   return [...new Set([...(saved||[]).filter(field=>T_FIELDS.includes(field)),...T_FIELDS])];
 }
-let columnOrder=resolveColumnOrder(PropertyCore.local().current.settings.communityFeatures?.values.columnOrder);
+let columnOrder=resolveColumnOrder(PropertyCore.local().currentSettings.communityFeatures?.values.columnOrder);
 function tableFields(){return discreet.on?columnOrder.filter(field=>!discreet.fields.includes(field)):columnOrder;}
 function tableColumnCount(){ return tableFields().length + (editMode ? 1 : 0); }
 // 緊湊欄寬；註下限依標題量測，並依原本操作承接剩餘寬度。
@@ -13259,7 +13272,20 @@ function applyExpFocus(){
   const b = document.getElementById("expFocusBtn");
   if (b){ b.classList.toggle("on", expFocus); b.setAttribute("aria-pressed", expFocus ? "true" : "false"); }
 }
-(function(){ const b = document.getElementById("expFocusBtn"); if (b) b.addEventListener("click", () => { expFocus = !expFocus; saveExpFocus(); applyExpFocus(); onLocalChange("settings"); toast(expFocus ? "展開聚焦：開" : "展開聚焦：關"); }); applyExpFocus(); })();
+document.getElementById("expFocusBtn").addEventListener("click",()=>{
+  if(window._saveBlocked)return;
+  const on=!expFocus;
+  try{
+    const saved=PropertyCore.local().setFocusPreference(on,window._resetAt||0);
+    expFocus=on;saveExpFocus();applyExpFocus();
+    if(visiblePreferences)visiblePreferences.expfocus=on;
+    window.__settingsTs=saved.time;
+    if(lastAppliedPropertySignature===saved.before)lastAppliedPropertySignature=saved.after;
+    window.queuePropertyRefresh?.();window.scheduleSync?.();
+    toast(on?"展開聚焦：開":"展開聚焦：關");
+  }catch(error){toast(error.message||"聚焦設定儲存失敗，請再試一次。");window.queuePropertyRefresh?.();}
+});
+applyExpFocus();
 
 // 游標是否緊鄰「連結」標籤之後(允許中間隔著零寬錨點)——用來決定貼上時要不要補分隔
 function caretAfterChip(ed){
@@ -14013,8 +14039,8 @@ function renderLinkSettings(){
 // ===== 設定的收集 / 套用(供備份、匯入、雲端同步共用;含 到期提醒 與 外觀主題) =====
 function collectSettings(){
   const fs = serializeColFilterState();
-  const communityFeatures=PropertyCore.local().current.settings.communityFeatures;
-  return { ...(communityFeatures?{communityFeatures:PropertyCore.clone(communityFeatures)}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(PropertyCore.local().current.settings,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
+  const stored=PropertyCore.local().currentSettings,communityFeatures=stored.communityFeatures;
+  return { ...(communityFeatures?{communityFeatures}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(stored,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
 }
 function applySettings(s,renderList=true){
   if (!s || typeof s !== "object") return;
@@ -14046,9 +14072,9 @@ function applySettings(s,renderList=true){
   window.CommunityData?.refresh("apply");
   if(renderList)applyFilter();
 }
-applySettings(PropertyCore.local().current.settings,false);
+applySettings(PropertyCore.local().currentSettings,false);
 visiblePreferences=PropertyCore.clone(collectSettings());
-if(PropertyCore.local().current.settings.tableColwVersion!==1)persistLocal({track:false});
+if(PropertyCore.local().currentSettings.tableColwVersion!==1)persistLocal({track:false});
 // ===== 外觀主題設定結束 =====
 
 // ===== 安裝橫幅 (自訂安裝提示) =====
@@ -14110,7 +14136,7 @@ function managerCommunityList(source){
     const name=namedCommunity(item);
     if(name)include(name).count++;
   }
-  const settings=source?.features??PropertyCore.local().current.settings.communityFeatures?.values;
+  const settings=source?.features??PropertyCore.local().currentSettings.communityFeatures?.values;
   for(const entry of settings?.catalogs?.name||[])include(entry.name);
   for(const name of Object.keys(settings?.locations?.registry||{}))include(name);
   return Array.from(list.values());
@@ -14126,10 +14152,10 @@ function managerError(message){
 }
 function managerSnapshot(){
   const state=PropertyCore.local().current;
-  return {items:PropertyCore.clone(items),cats:PropertyCore.clone(cats),features:CommunityData.snapshot(),resetAt:state.resetAt,settings:state.settings};
+  return {items:PropertyCore.clone(items),cats:PropertyCore.clone(cats),features:state.settings.communityFeatures?.values||{},resetAt:state.resetAt,settings:state.settings};
 }
 function managerEntries(field=managerField,source){
-  const features=source?.features??PropertyCore.local().current.settings.communityFeatures?.values;
+  const features=source?.features??PropertyCore.local().currentSettings.communityFeatures?.values;
   const catalog=features?.catalogs?.[field]||[];
   const entries=new Map(catalog.map(opt=>[opt.name,{name:opt.name,count:0}]));
   const include=name=>{if(!entries.has(name))entries.set(name,{name,count:0});return entries.get(name);};
@@ -14154,13 +14180,14 @@ function managerColors(field){
   }
   return colors;
 }
-function stageManagerChange(base,mutate,changes=[],nextCats=null,onSaved){
+function stageManagerChange(base,mutate,changes=[],nextCats=null,onSaved,unusedCommunity=false){
   if(!managerSession||managerSession.draft!==base){managerError('清單已更新，請重新選擇。');return false;}
   const features=PropertyCore.clone(base.features);
   mutate(features);
   const updated=new Map(changes.map(item=>[item.id,item]));
   managerSession.draft={...base,features,cats:nextCats??base.cats,items:updated.size?base.items.map(item=>updated.get(item.id)??item):base.items};
   managerSession.orderFields=null;
+  managerSession.onlyUnusedCommunities&&=unusedCommunity;
   if(onSaved)managerSession.afterSave.push(onSaved);
   managerError('');
   renderCatList();
@@ -14176,10 +14203,11 @@ function finishManager(){
   }));
   if(!changed&&!kindChanged){closeCatManager();return;}
   if(changed){
-    const table=orderOnly&&listView.classList.contains('active')?visibilitySnapshot():null;
+    const table=orderOnly&&listView.classList.contains('active')?visibilitySnapshot():
+      !kindChanged&&managerSession.onlyUnusedCommunities?sortViewSnapshot():null;
     if(table){table.orderOnly=true;table.catalogOrderOnly=true;}
     const changes=draft.items.filter((item,i)=>item!==base.items[i]);
-    const ok=saveManagerDraft(base,features=>Object.assign(features,draft.features),changes,draft.cats===base.cats?null:draft.cats,orderOnly?{orderSave:true,managerOrder:true,orderTable:table}:{});
+    const ok=saveManagerDraft(base,features=>Object.assign(features,draft.features),changes,draft.cats===base.cats?null:draft.cats,orderOnly?{orderSave:true,managerOrder:true,orderTable:table}:{managerSave:true,orderTable:table});
     if(!ok)return;
     for(const apply of afterSave)apply();
     districtTabs=loadDistrictTabs();window.CommunityShared?.resetFormCommunityName();
@@ -14190,10 +14218,10 @@ function finishManager(){
     if(listView.classList.contains('active'))saveNav('list',currentCat);
   }
   closeCatManager();
-  // A successful order transaction refreshes the visible view through its existing subscriber.
-  if(changed&&orderOnly)return;
+  // The commit subscriber refreshes the view after the draft and tab selection are final.
+  if(changed)return;
   renderCover();
-  if(changed||listView.classList.contains('active'))applyFilter();
+  if(listView.classList.contains('active'))applyFilter();
 }
 function saveManagerDraft(base,mutate,changes,nextCats,options={}){
   const ok=CommunityData.transaction(mutate,changes,{...options,resetAt:base.resetAt,baseItems:base.items,baseFeatures:base.features,managerCats:nextCats,
@@ -14225,7 +14253,7 @@ function renderCatList(){
   catBg.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===managerField)));
   catNewEl.placeholder='新增'+label+'名稱';catNewEl.setAttribute('aria-label',catNewEl.placeholder);
   const colors=managerColors(managerField);
-  const resetAt=PropertyCore.local().current.resetAt;
+  const resetAt=managerSession.base.resetAt;
   catListEl.innerHTML=entries.map(({name,count})=>{
     const text=esc(name);
     const opt=colors.get(name)||{},color=opt.alpha>0&&opt.hex?opt.hex:'#ffffff';
@@ -14328,7 +14356,7 @@ function addManagerEntry(){
   const newCats=color?[...base.cats,{key:makeCommunityKey(),label:name,color,community:true}]:null;
   const option={name,hex:'#ffffff',alpha:0};
   if(newCats&&newCats.length>200){managerError('社區清單已達容量上限。');return;}
-  if(stageManagerChange(base,features=>managerCatalog(features)[managerField].push(option),[],newCats)){
+  if(stageManagerChange(base,features=>managerCatalog(features)[managerField].push(option),[],newCats,null,managerField==="name")){
     catNewEl.value='';toast('已新增'+managerLabel());
   }
 }
@@ -14459,7 +14487,7 @@ function openManagerDelete(trigger,name){
         if(field==='name'&&communityTab===name)communityTab=target;
         if(cat&&currentCat===cat.key)currentCat=managedCommunityKey(target);
         if(listView.classList.contains('active'))saveNav('list',currentCat);
-      });
+      },field==='name'&&!used&&!changes.size);
       if(!ok){error.textContent=CommunityData.lastError||'尚未刪除';return;}
       dialog.dataset.successor=target;dialog.close();toast('已刪除' + label + '選項', name);
     }catch(err){error.textContent=err.message;}
@@ -14500,6 +14528,7 @@ function moveManagerEntry(base,field,from,to){
   const entries=new Map(catalogs[field].map(entry=>[entry.name,entry]));
   catalogs[field]=Array.from(rows,el=>entries.get(el.dataset.name)||{name:el.dataset.name});
   managerSession.orderFields?.add(field);
+  managerSession.onlyUnusedCommunities=false;
   managerSession.draft={...base,features:{...features,catalogs}};
   managerError('');
 }
@@ -14548,7 +14577,7 @@ function openCatManager(e){
   if (catBg.classList.contains("open")) return;
   window.applyPropertyRefresh?.(true);
   const trigger=e?.currentTarget || document.activeElement;
-  const base=managerSnapshot();managerSession={base,draft:base,kind:tabKind,afterSave:[],orderFields:new Set()};
+  const base=managerSnapshot();managerSession={base,draft:base,kind:tabKind,afterSave:[],orderFields:new Set(),onlyUnusedCommunities:true};
   managerError("");renderTabKindChoice();renderCatList();catNewEl.value="";
   catBg.classList.add("open"); lockOverlay(trigger);
   document.getElementById("catCloseX").focus({preventScroll:true});
@@ -15330,7 +15359,7 @@ let syncConnected = false, syncEmail = null;
       app: "community-table-v3", rev: 0, lastWriteBy: deviceId, updatedAt: Date.now(), resetAt: window._resetAt || 0,
       data: { properties: items.map(function(x){ return Object.assign({}, x); }) },
       cats: { list: cats.map(function(c){ return Object.assign({}, c); }), _updatedAt: window.__catsTs },
-      settings: { ...PropertyCore.local().current.settings, _updatedAt: window.__settingsTs },
+      settings: { ...PropertyCore.local().currentSettings, _updatedAt: window.__settingsTs },
       deleted: Object.assign({}, deleted)
     };
   }
@@ -15886,7 +15915,7 @@ function paintPropertyState(state){
  function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=core.local().currentSettings.communityFeatures?.values;return values&&Object.hasOwn(values,section)?values[section]:clone(fallback);}
  function refresh(reason='apply',orderTable=null){
   const state=current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
-  if(reason!=='commit'&&reason!=='order-save'&&reason!=='sort-switch'&&signature===lastSignature)return;
+  if(reason!=='commit'&&reason!=='manager-save'&&reason!=='order-save'&&reason!=='sort-switch'&&signature===lastSignature)return;
   lastSignature=signature;pending={reason,resetAt:state.resetAt,state,orderTable};
   if(scheduled)return;scheduled=true;
   queueMicrotask(()=>{scheduled=false;const detail=pending;pending=null;for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}});
@@ -15944,10 +15973,11 @@ function paintPropertyState(state){
     }
    }
    const expected=options.resetAt??(window._resetAt||0);
-   let placedRowOnly=false,localOrderOnly=false;
+   let placedRowOnly=false,localOrderOnly=false,managerCurrent=false;
    const state=core.local().commit(null,{history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
+    managerCurrent=options.managerSave===true&&!pending&&propertySignature(latest)===lastAppliedPropertySignature;
     // A concurrent edit or an outstanding notification still needs the ordinary full refresh.
     placedRowOnly=options.rowAlreadyPlaced===true && !pending && !changes.length &&
       changedSections.length===1 && changedSections[0]==='orders' &&
@@ -15993,8 +16023,8 @@ function paintPropertyState(state){
    items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
-   if(localOrderOnly)lastAppliedPropertySignature=propertySignature(state);
-   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':'commit',localOrderOnly?options.orderTable:null);
+   if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
+   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',(localOrderOnly||managerCurrent)?options.orderTable:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
    return true;
@@ -16796,7 +16826,7 @@ function paintPropertyState(state){
     }
     close();
   },true);
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save')return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
   window.CommunityFields={renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
@@ -17565,7 +17595,7 @@ function paintPropertyState(state){
     features.links.communities=records.filter(entry=>entry.name!==from&&entry.name!==to);
     features.links.communities.push({name:to,urls:old.urls.map((url,index)=>existing?.urls[index]||url)});
   }
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor)drawGroups();});
+  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor&&!(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -18285,7 +18315,7 @@ function paintPropertyState(state){
   window.CommunityData.subscribe(({reason,orderTable})=>{
     if(customOrderOpen()||reason==='placed-row')return;
     refreshProfiles();renderSortOptions();
-    if(reason==='order-save'||reason==='manager-order-refresh')renderCover();
+    if(reason==='order-save'||reason==='manager-order-refresh'||reason==='manager-save')renderCover();
     if(listView.classList.contains("active"))applyFilter(orderTable);
   });
   const originalClose=closeCustomOrder;
@@ -19980,7 +20010,7 @@ const communityInkHelp=(()=>{
       // A rebuilt table or a concurrent update falls back to a full reconciliation.
       const save=()=>{
         const ok=CommunityData.transaction(features=>{
-          const profile=CommunitySortModel.read(features.orders,epoch,CommunitySortModel.legacy(PropertyCore.local().current.settings,epoch,sort));
+          const profile=CommunitySortModel.read(features.orders,epoch,CommunitySortModel.legacy(PropertyCore.local().currentSettings,epoch,sort));
           const live=new Set(items.map(x=>x.id));
           profile.orders[key]=[...(profile.orders[key]||[]).filter(id=>!members.has(id)&&live.has(id)),...next];
           features.orders=profile;
