@@ -1327,7 +1327,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .ptable tbody td{padding:0;border-bottom:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
     white-space:nowrap;vertical-align:middle;}
   .ptable tbody td:last-child{border-right:none;}
-  .ptable tbody tr[data-id] td:nth-last-child(2){border-right:none;}   /* 最後一個可見欄與刪除操作區相接。 */
+  .ptable tbody tr[data-id] td[data-end]{border-right:none;}   /* 最後一個可見欄與刪除操作區相接。 */
   .ptable.ro td.tdel{display:none;}
   .ptable td.tdel{border-left:none;}   /* 刪除欄去左框(仿客戶總覽)*/
   .ptable:not(.ro) thead th:nth-last-child(2){border-right:none;}   /* 編輯模式的最後資料欄與刪除欄相接。 */
@@ -1467,6 +1467,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #statusHideChoices input{flex:none;}
   .exp-focus-btn{display:none;}
   .table-tools .exp-focus-btn,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
+  .exp-focus-btn:is(.discreet-toggle,#statusHideBtn){transition:none;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
   @media (hover:hover){ .table-tools .exp-focus-btn:not(.on):hover,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
@@ -2740,7 +2741,7 @@ button.cl-district-bar{cursor:pointer;}
 .cl-name-fixed .fo-input:disabled{background:var(--surface-3);color:var(--ink-soft);-webkit-text-fill-color:var(--ink-soft);opacity:1;cursor:not-allowed;}
 </style>
 <style id="community-link-separators-style">
-.ptable tbody tr[data-id]:has(+ :is(.cl-plan-row,.cl-community-row))>td{border-bottom-color:transparent;}
+.ptable tbody tr[data-id].before-group:not(.exp-open)>td{border-bottom-color:transparent;}
 .cl-district-bar{letter-spacing:.045em;}
 .cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
 .cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
@@ -5725,7 +5726,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AR";
+const APP_VERSION = "2026.12.13AS";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -5972,7 +5973,8 @@ function nameSegmentsHTML(name){
   return html || esc(s);
 }
 const websiteHitCheck = '<svg class="website-hit-check" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="m4.4 8.2 2.4 2.4 4.8-5.2" fill="none" stroke="white" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function cardHTML(d){
+const cardParts=Symbol("cardParts");
+function cardHTML(d,sections=null){
   const visible=new Set(tableFields()),compact=density==="compact";
   const raw=key=>visible.has(key)?PropertyCore.areaValue(d,key):"";
   const has=key=>String(raw(key)??"").trim()!=="";
@@ -5995,6 +5997,14 @@ function cardHTML(d){
     const v=has(key)?value(key,unit):missing(key);
     return v?'<span data-fact="'+key+'"><i>'+esc(communityFieldLabel(key))+'</i>'+v+'</span>':"";
   }
+  let prices="",footer="";
+  if(!compact){
+    prices=group("rd-prices",fact("floorPrice","")+fact("cost",""));
+    const phone=has("tel")?'<a class="tel" href="tel:'+esc(raw("tel"))+'"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg><span>'+esc(raw("tel"))+'</span></a>':group("rd-empty-phone",missing("tel",true));
+    const contacts=group("agent-info",value("agent")+value("store"));
+    footer=group("rd-footer agent",contacts+phone);
+  }
+  if(sections===cardParts)return {prices,footer};
   let titleContent = has("name") ? nameSegmentsHTML(d.name) : "";
   if (visible.has("name") && !namedCommunity(d)){
     titleContent = "（未填社區）" + titleContent;
@@ -6012,7 +6022,7 @@ function cardHTML(d){
     const siteIcon=websiteHit ? websiteHitCheck : '<svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3.2 12.5 12.7 3M6.8 3h5.9v5.9"/></svg>';
     const site=href ? '<a class="cp-site'+(websiteHit?' website-hit':'')+'"'+(websiteHit?' aria-description="符合查詢網址"':'')+' href="'+esc(href)+'" target="_blank" rel="noopener"><span>網站</span>'+siteIcon+'</a>' : "";
     const identity=group("rd-identity",group("rd-title-line",name+site)+group("rd-location",group("rd-status",value("status"))+group("rd-zone",location)));
-    const prices=group("rd-prices",fact("floorPrice","")+fact("cost",""));
+
     const parking=[has("parkingType")?esc(raw("parkingType")):"",has("parkingCount")?esc(raw("parkingCount"))+" 個":""].filter(Boolean).join(" ");
     const area=has("parkingArea")?'<small title="'+esc(raw("parkingArea"))+'">'+esc(communityFieldValue(d,"parkingArea"))+' 坪</small>':"";
     const showParking=["parkingType","parkingCount","parkingArea"].some(key=>visible.has(key));
@@ -6022,9 +6032,7 @@ function cardHTML(d){
     const parts=group("rd-parts",["mainArea","ancillaryArea","layout","floor"].map(k=>fact(k)).join(""));
     const sg=visible.has("note")?needOrder(d).find(k=>needSeg(d,k).trim()):null;
     const note=sg!=null?group("rd-note",'<i>備註</i><div class="cc-note-text">'+needToViewHTML(needDisplayText(needSeg(d,sg)).trim().split("\n",2).join("\n"))+'</div>'):group("rd-note",visible.has("note")?'<i>備註</i>'+missing("note"):"");
-    const phone=has("tel")?'<a class="tel" href="tel:'+esc(raw("tel"))+'"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg><span>'+esc(raw("tel"))+'</span></a>':group("rd-empty-phone",missing("tel",true));
-    const contacts=group("agent-info",value("agent")+value("store"));
-    html=group("rd-header rd-split-header",identity+group("rd-price-stack",price+prices))+address+metrics+parts+note+group("rd-footer agent",contacts+phone);
+    html=group("rd-header rd-split-header",identity+group("rd-price-stack",price+prices))+address+metrics+parts+note+footer;
   }
   return `<article class="card cp-card${compact?" compact-card":" rd-card rd-area-emphasis"}${selected.has(d.id)?" selected":""}" data-id="${esc(d.id)}"><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
     ${selMark(d)}
@@ -7557,7 +7565,10 @@ function tableValueCell(d,field,heading){
 function trowHTML(d, columns){
   const rowClass = ((openNeedId===d.id ? "exp-open" + (editMode ? " exp-editing " : " ") : "")
     + (tselMode && selected.has(d.id) ? " tsel-row" : "")).trim();
-  const cells = columns.map(({field,heading})=>tableValueCell(d,field,heading)).join("");
+  const cells = columns.map(({field,heading},i)=>{
+    const html=tableValueCell(d,field,heading);
+    return i===columns.length-1?html.replace("<td ","<td data-end "):html;
+  }).join("");
   return `<tr data-id="${esc(d.id)}"${rowClass ? ` class="${rowClass}"` : ""}>${cells}${tableDeleteCell}</tr>`;
 }
 function updateTableEditing(body,list){
@@ -7593,7 +7604,11 @@ function updateTableEditing(body,list){
   }
   return true;
 }
-function visibilitySnapshot(){
+function visibilitySnapshot(forVisibility=false){
+  if(forVisibility&&viewMode==="card"){
+    const snapshot=sortViewSnapshot();
+    return snapshot?{visibilityCards:snapshot.cards,fields:tableFields()}:null;
+  }
   const body=tableWrap.querySelector(".tbody-wrap");
   if(viewMode!=="table"||!body||body!==lastTableBody||!lastModeTableKey||openNeedId||tselMode||
      tableWrap.querySelector('.row-drag-ready,[contenteditable="true"],.needexp')||tableWrap.classList.contains("bulk-on"))return null;
@@ -7665,8 +7680,11 @@ function updateVisibleRows(list,prior){
     table.style.minWidth=minWidth+"px";
     for(const item of list){
       const row=byId.get(item.id);if(!row)continue;
+      const end=row.cells[prior.fields.length-1];
       for(const i of removed)row.deleteCell(i);
       for(const i of added)row.cells[i].insertAdjacentHTML("beforebegin",tableValueCell(item,fields[i],columns[i].heading));
+      const last=row.cells[fields.length-1];
+      if(end!==last){end.removeAttribute("data-end");last.setAttribute("data-end","");}
     }
   }
   for(const row of prior.rows)if(!wanted.has(row.dataset.id))row.remove();
@@ -9000,36 +9018,42 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   openList("", {fromCoverTable:viewMode==="table"});
 });
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
-// Only claim a short, stationary tap on the view switch while the list is moving.
+// Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
-  const button = document.getElementById("viewBtn");
+  const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
   }, {capture:true, passive:true});
-  document.addEventListener("touchstart", e => {
-    // A second finger may land outside the switch and lift before the first.
-    if(e.touches.length !== 1 || !button.contains(e.target)){press = null; return;}
-    const touch = e.touches[0], now = performance.now();
-    press = now - lastScroll < 140
-      ? {id:touch.identifier, x:touch.clientX, y:touch.clientY, time:now} : null;
-  }, {capture:true, passive:true});
   const cancel = () => { press = null; };
-  button.addEventListener("touchcancel", cancel, {passive:true});
-  button.addEventListener("pointercancel", cancel);
-  button.addEventListener("touchmove", e => {
-    const t = e.touches[0];
-    if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
-  }, {passive:true});
-  button.addEventListener("touchend", e => {
-    const start = press, t = e.changedTouches[0];
+  document.addEventListener("touchstart", e => {
+    // A second finger may land anywhere, including outside this button.
     cancel();
-    if(!start || !e.cancelable || e.defaultPrevented || e.touches.length || !t || t.identifier !== start.id ||
-        performance.now() - start.time > 450 || Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
-        !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
-    e.preventDefault();
-    button.click();
-  }, {passive:false});
+    const now = performance.now();
+    if(e.touches.length !== 1 || now - lastScroll >= 140)return;
+    const button = controls.find(b => b.contains(e.target));
+    if(!button)return;
+    const t = e.touches[0];
+    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp};
+  }, {capture:true, passive:true});
+  for(const button of controls){
+    button.addEventListener("touchcancel", cancel, {passive:true});
+    button.addEventListener("pointercancel", cancel);
+    button.addEventListener("touchmove", e => {
+      const t = e.touches[0];
+      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
+    }, {passive:true});
+    button.addEventListener("touchend", e => {
+      const start = press, t = e.changedTouches[0];
+      cancel();
+      if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
+          !t || t.identifier !== start.id || e.timeStamp - start.time > 450 ||
+          Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
+          !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+      e.preventDefault();
+      button.click();
+    }, {passive:false});
+  }
 })();
 document.getElementById("viewBtn").addEventListener("click", () => {
   const viewport=[innerWidth,innerHeight];
@@ -9079,18 +9103,31 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     if (hold) clearTimeout(hold.timer);
     hold = null;
   }
+  function showChoices(){
+    stopHold();
+    suppressTap = true;
+    suppressDialogClick = true;
+    openDialog();
+  }
+  document.addEventListener("touchstart", e => {
+    if (hold && e.touches.length > 1){ suppressTap = true; stopHold(); }
+  }, {capture:true,passive:true});
   button.addEventListener("pointerdown", e => {
     if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
     stopHold(); suppressTap = false;
-    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(() => {
-      suppressTap = true; suppressDialogClick = true; openDialog();
-    },550)};
+    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,timer:setTimeout(showChoices,550)};
     button.setPointerCapture(e.pointerId);
   });
   button.addEventListener("pointermove", e => {
     if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
   });
-  button.addEventListener("pointerup",stopHold);
+  button.addEventListener("pointerup", e => {
+    // Chrome may defer the long-press timer during momentum scrolling.
+    if (hold && e.pointerId === hold.id && e.pointerType === "touch" &&
+        e.timeStamp - hold.time >= 550 && Math.hypot(e.clientX-hold.x,e.clientY-hold.y) <= 10 &&
+        button.contains(document.elementFromPoint(e.clientX,e.clientY))) showChoices();
+    else stopHold();
+  });
   button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
   button.addEventListener("lostpointercapture",stopHold);
   window.addEventListener("blur",stopHold);
@@ -9135,8 +9172,13 @@ const discreetDialog = document.getElementById("discreetDialog");
       head.scrollLeft=body.scrollLeft;
     }
     const cells=headers.slice(),rows=body.querySelectorAll("tr[data-id]");
+    // Animate only rows in the current scrollport, never hundreds of offscreen cells.
+    const bounds=body.getBoundingClientRect(),onscreen=Array.from(rows).filter(row=>{
+      const r=row.getBoundingClientRect();
+      return r.bottom>bounds.top&&r.top<bounds.bottom;
+    });
     for(const header of headers){
-      for(const row of rows){
+      for(const row of onscreen){
         const cell=row.cells[header.cellIndex];
         if(cell)cells.push(cell);
       }
@@ -9144,6 +9186,17 @@ const discreetDialog = document.getElementById("discreetDialog");
     for(const cell of cells)cell.classList.add("discreet-revealed");
     const duration=matchMedia("(prefers-reduced-motion: reduce)").matches?650:1050;
     setTimeout(()=>cells.forEach(cell=>cell.classList.remove("discreet-revealed")),duration);
+  }
+  function readingCard(){
+    if(viewMode!=="card"||!window.scrollY)return null;
+    const bounds=cardsEl.getBoundingClientRect();
+    const x=(bounds.left+bounds.right)/2;
+    const y=(Math.max(0,listView.querySelector(".list-header").getBoundingClientRect().bottom)+innerHeight)/2;
+    for(const point of [y,y+20]){
+      const card=document.elementFromPoint(x,point)?.closest("#cards > .card[data-id]");
+      if(card)return {id:card.dataset.id,top:card.getBoundingClientRect().top};
+    }
+    return null;
   }
   function setDiscreet(on,fields){
     const redraw = on || discreet.on;
@@ -9169,7 +9222,8 @@ const discreetDialog = document.getElementById("discreetDialog");
     }
     const restored=discreet.on?discreet.fields.filter(field=>!on||!fields.includes(field)):[];
     const toggled = discreet.on !== on;
-    const previous=redraw?visibilitySnapshot():null;
+    const previous=redraw?visibilitySnapshot(true):null;
+    const anchor=redraw?readingCard():null;
     discreet = {on,fields};
     syncButton();
     if (redraw){
@@ -9184,6 +9238,14 @@ const discreetDialog = document.getElementById("discreetDialog");
         }
       }
       applyFilter(previous);
+      // Changing the footer height above the current card must not move the reader.
+      if(anchor){
+        const card=cardsEl.querySelector('article[data-id="'+CSS.escape(anchor.id)+'"]');
+        if(card){
+          const delta=card.getBoundingClientRect().top-anchor.top;
+          if(Math.abs(delta)>.5)window.scrollBy({top:delta,behavior:"instant"});
+        }
+      }
       refreshDiscreetDetail();
       highlightRestoredColumns(restored);
     }
@@ -9235,7 +9297,7 @@ const discreetDialog = document.getElementById("discreetDialog");
   function apply(on,values){
     if(!prepareStatusChange())return false;
     exitSelectMode();
-    const previous=visibilitySnapshot();
+    const previous=visibilitySnapshot(true);
     hiddenStatus={on:on&&values.size>0,values};
     refresh();applyFilter(previous);
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
@@ -9396,6 +9458,46 @@ function updateEditedCards(list,key){
   }
   return true;
 }
+// The visibility snapshot validated all current records and display settings before the change.
+function patchVisibleCards(snapshot,list){
+  const cards=snapshot?.visibilityCards;
+  if(!cards||!list.length)return false;
+  const before=snapshot.fields,after=tableFields();
+  const changed=[...before.filter(f=>!after.includes(f)),...after.filter(f=>!before.includes(f))];
+  if(changed.length){
+    if(cards.length!==list.length||cards.some((card,i)=>card.dataset.id!==list[i].id))return false;
+    if(density==="compact")return !changed.some(f=>["name","status","price","addr","links"].includes(f));
+    if(!after.includes("price")||!before.includes("price")||changed.some(f=>!["cost","floorPrice","agent","store","tel"].includes(f)))return false;
+    const prices=changed.some(f=>f==="cost"||f==="floorPrice"),contacts=changed.some(f=>["agent","store","tel"].includes(f));
+    for(let i=0;i<cards.length;i++){
+      const body=cards[i].querySelector(".body"),stack=body.querySelector(".rd-price-stack");
+      if(!stack)return false;
+      const parts=cardHTML(list[i],cardParts);
+      if(prices){
+        stack.querySelector(".rd-prices")?.remove();
+        if(parts.prices)stack.insertAdjacentHTML("beforeend",parts.prices);
+      }
+      if(contacts){
+        body.querySelector(".rd-footer")?.remove();
+        if(parts.footer)body.insertAdjacentHTML("beforeend",parts.footer);
+      }
+    }
+    return true;
+  }
+  // Status filtering only changes membership. Keep the surviving cards in place.
+  const byId=new Map(cards.map(card=>[card.dataset.id,card])),wanted=new Set(list.map(item=>item.id));
+  const kept=cards.filter(card=>wanted.has(card.dataset.id));
+  if(list.filter(item=>byId.has(item.id)).some((item,i)=>item.id!==kept[i]?.dataset.id))return false;
+  for(const card of cards)if(!wanted.has(card.dataset.id))card.remove();
+  let next=null;
+  for(let i=list.length-1;i>=0;i--){
+    const item=list[i],card=byId.get(item.id);
+    if(card)next=card;
+    else if(next){next.insertAdjacentHTML("beforebegin",cardHTML(item));next=next.previousElementSibling;}
+    else{cardsEl.insertAdjacentHTML("beforeend",cardHTML(item));next=cardsEl.lastElementChild;}
+  }
+  return true;
+}
 function renderCards(list,emptyText){
   const prepared=cardPreparation;
   cardPreparation=null;
@@ -9517,7 +9619,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     // Card content is identical in both modes. syncToggleUI changes the interaction class.
     const key=!selectMode?tableContentKey(list,emptyText,currentViewport):null;
     const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!reorderCards(resumeTable?.cards,list)&&!updateEditedCards(list,key)){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -16472,7 +16574,7 @@ function paintPropertyState(state){
     const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
     tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
       const retained=visibility?.retainedRows?.has(row);
-      if(retained&&!visibility.addedFields.size)return;
+      if(retained&&!fields.some(field=>visibility.addedFields.has(field)))return;
       const record=byId.get(row.dataset.id);if(!record)return;
       const {item,position}=record;
       const status=tintFor('status',valueOf(item,'status'));
@@ -17439,6 +17541,8 @@ function paintPropertyState(state){
   function drawGroups(){
     if(viewMode!=='table'){lastTableKey=null;lastModeTableKey=null;}
     tableWrap.querySelectorAll('.cl-plan-row,.cl-community-row').forEach(row=>row.remove());
+    // Sibling :has() invalidates every cell when filtering rows. Track the boundaries in this pass.
+    tableWrap.querySelectorAll('.before-group').forEach(row=>row.classList.remove('before-group'));
     const showCommunity=visible(),showDistrict=groupedTable()&&tableFields().includes('planUnit');
     namesButton.hidden=true;if(!showCommunity&&!showDistrict)return;
     const columns=tableColumnCount(),byId=new Map(items.map(item=>[item.id,item]));
@@ -17453,8 +17557,10 @@ function paintPropertyState(state){
       group.communities.set(community,(group.communities.get(community)||0)+1);
       records.push({row,district,community,group});
     }
-    let previousDistrict=null,previous=null;
+    let previousDistrict=null,previous=null,priorRow=null;
     for(const {row,district,community,group:counts} of records){
+      if(priorRow&&((showDistrict&&district!==previousDistrict)||(showCommunity&&community!==previous)))priorRow.classList.add('before-group');
+      priorRow=row;
       if(showDistrict){
         if(district!==previousDistrict){row.before(districtBar(district,columns,counts.total));previousDistrict=district;previous=null;}
       }
@@ -20361,6 +20467,8 @@ const communityInkHelp=(()=>{
       const next=replaceCustomOrderSlots(full,changed),members=new Set(full);
       const neighbor=rows[to];
       if(from<to)neighbor.after(row);else neighbor.before(row);
+      // Direct moves between siblings skip drawGroups(). Move the boundary with the last row.
+      for(const member of rows)member.classList.toggle('before-group',!!member.nextElementSibling?.matches('.cl-plan-row,.cl-community-row'));
       lastTableKey=null;lastModeTableKey=null;
       // A rebuilt table or a concurrent update falls back to a full reconciliation.
       const save=()=>{
