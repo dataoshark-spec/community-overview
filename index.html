@@ -5476,6 +5476,29 @@ function createStore(storage){
    if(done){try{if(rawEntries().some(e=>e.key!==KEY))setTimeout(()=>{compact().catch(noteError)},0)}catch(e){noteError(e)}}
   }
  }
+ // A simple text edit has one field clock and one undo entry. Take the shorter
+ // path only when the complete durable baseline and every other input still match.
+ function commitSingleText(next,submitted,base,latest,opts){
+  const {id,field}=opts.edit;
+  if(!['addr','note','note2','note3','t1','t2','t3'].includes(field) ||
+     !base || latest.settings._updatedAt!==latest.settingsTs || JSON.stringify(base)!==JSON.stringify(latest))return null;
+  for(const key of ['resetAt','catsTs','settingsTs','cats','settings','deleted']){
+   if(JSON.stringify(next[key])!==JSON.stringify(latest[key]))return null;
+  }
+  if(next.items.length!==latest.items.length)return null;
+  const index=next.items.findIndex(row=>row.id===id);
+  if(index<0||latest.items[index].id!==id)return null;
+  const before=latest.items[index],candidate=submitted.find(row=>row.id===id);
+  if(!candidate||typeof candidate[field]!=="string"||candidate[field]===before[field])return null;
+  if(JSON.stringify({...candidate,[field]:before[field],updatedAt:before.updatedAt})!==JSON.stringify(before))return null;
+  if(next.items.some((row,i)=>i!==index&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
+  const [after]=track([{...before,[field]:candidate[field]}],[before],Date.now());
+  const saved={...latest,revision:latest.revision+1,items:latest.items.slice()};
+  saved.items[index]=after;
+  const oldRow={...latest,items:[before]},newRow={...saved,items:[after]};
+  writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order));
+  return clone(saved);
+ }
  function commit(next,opts){
   opts=opts||{};
   if(blocked&&!opts.recover)fail("資料需要先還原，已停止覆寫");
@@ -5484,6 +5507,10 @@ function createStore(storage){
   let snap;
   try{snap=capture(!!opts.recover)}catch(e){blocked=true;throw e}
   const latest=snap.state||current,base=(opts.updateLatest||opts.move)?latest:current;
+  if(opts.edit&&opts.history&&opts.track&&!opts.move&&!opts.recover&&!opts.updateLatest){
+   const saved=commitSingleText(next,submitted,base,latest,opts);
+   if(saved)return saved;
+  }
   const replay=opts.move?historyMove(latest,history,opts):null;
   if(replay){next=replay.next;submitted=next.items;}
   if(opts.updateLatest){
@@ -5493,8 +5520,7 @@ function createStore(storage){
    submitted=next.items;next=validateState(next);
   }
   const original=clone(next);
-  const localChanged=!base||intent(next)!==intent(base);
-  if(opts.track!==false&&latest&&next.resetAt<latest.resetAt&&localChanged){
+  if(opts.track!==false&&latest&&next.resetAt<latest.resetAt&&(!base||intent(next)!==intent(base))){
    const e=new Error("另一個視窗已完整還原資料，這份草稿仍保留，請重新開啟物件後確認修改");e.code="PROPERTY_RESET";throw e;
   }
   if(opts.track!==false&&base&&latest){
@@ -5675,7 +5701,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AN";
+const APP_VERSION = "2026.12.13AO";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6046,7 +6072,7 @@ function persistLocal(opts){
     const state=PropertyCore.local().commit({
       items,cats,deleted,settings:effective,resetAt:window._resetAt||0,
       catsTs:window.__catsTs||previous.catsTs,settingsTs:window.__settingsTs||previous.settingsTs
-    },{track:opts.track!==false,history:opts.track!==false,group:window.propertyUndo?.group()});
+    },{track:opts.track!==false,history:opts.track!==false,group:window.propertyUndo?.group(),edit:opts.edit});
     window.propertyUndo?.refresh();
     items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
     window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
@@ -6060,6 +6086,11 @@ function persistLocal(opts){
   }
 }
 function saveItems(){ return persistLocal(); }
+function saveTableEdit(id,field){
+  if(!persistLocal({edit:{id,field}}))return false;
+  window.scheduleSync();
+  return true;
+}
 
 // 墓碑：被刪的 id → 刪除時間（雲端同步用，避免某台刪掉的資料被另一台又同步回來）
 function loadDeleted(){ return PropertyCore.local().current.deleted; }
@@ -7955,9 +7986,9 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
       try{changes=PropertyCore.linkedArea(it,field,val,cell._areaTarget||PropertyCore.dependentArea(it,field));}
       catch(e){cell.setAttribute("aria-invalid","true");toast(e.message);return false;}
     }
-    Object.assign(it,changes);it.updatedAt=Date.now();if(!saveItems())return false;
+    Object.assign(it,changes);it.updatedAt=Date.now();if(!saveTableEdit(it.id,field))return false;
     if(areaInput)updateTableAreaCell(cell,tFindItem(cell));
-    cell.title=String(val); if (TABLE_NUMBERS.has(field) && !tCellIsEditing(cell)) cell.textContent=String(val); onLocalChange("data"); return true; }
+    cell.title=String(val); if (TABLE_NUMBERS.has(field) && !tCellIsEditing(cell)) cell.textContent=String(val); return true; }
   return false;
 }
 function caretEnd(el){ try{ const r=document.createRange(); r.selectNodeContents(el); r.collapse(false); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
@@ -8358,10 +8389,11 @@ tableWrap.addEventListener("blur", e => {
   }
 }, true);
 tableWrap.addEventListener("keydown", e => {
-  if (e.target.dataset && e.target.dataset.titleedit && e.key === "Enter"){ e.preventDefault(); e.target.blur(); }
+  if (e.target.dataset && e.target.dataset.titleedit && e.key === "Enter" && !e.isComposing && e.keyCode!==229){ e.preventDefault(); e.target.blur(); }
 }, true);
 // 備註「內容」邊打邊轉全形:只就地改字(不用 beforeinput+execCommand,避免 IME 一次鍵入變多顆)
 tableWrap.addEventListener("compositionend", e => {
+  if(e.target.dataset?.titleedit){commitTableNeedTitle(e.target);return;}
   const ed = needContentEditorFrom(e.target);
   if (!ed) return;
   liveNeedSymbolsFix(ed);
@@ -8394,9 +8426,10 @@ tableWrap.addEventListener("keydown", e => {
 tableWrap.addEventListener("input", e => {
   const c = e.target;
   if (c.classList && c.classList.contains("nseg-ed") && !c.classList.contains("needexp-view")){
-    if (!e.isComposing && !c.isComposing) liveNeedSymbolsFix(c);
+    if(e.isComposing)return; // Commit the chosen IME text on compositionend.
+    liveNeedSymbolsFix(c);
     commitTableNeedEditor(c, {history:e.inputType === "historyUndo" || e.inputType === "historyRedo"});
-  } else if (c.dataset && c.dataset.titleedit){
+  } else if (c.dataset && c.dataset.titleedit && !e.isComposing){
     commitTableNeedTitle(c);
   }
 });
@@ -8410,7 +8443,7 @@ tableWrap.addEventListener("input", e => {
     try { const r = document.createRange(); r.selectNodeContents(cell); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch(err){}
   }
   // Commit on leaving the editor or flushing the page so Escape can discard the draft.
-  sizeTableEditor(cell);
+  queueTableEditorSize();
 });
 tableWrap.addEventListener("click", e=>{
   // 備註展開中:點空白區收合;同列上的按鈕/欄位/連結仍可操作
@@ -9291,6 +9324,22 @@ function prepareFirstCards(list){
   };
   prepared.task=requestIdleCallback(slice);
 }
+// While editing a card, keep existing rows when the display context and order match.
+function updateEditedCards(list,key){
+  if(!editMode || !key || !lastCardKey || !list.length ||
+     lastCardNode!==cardsEl.firstElementChild || cardsEl.children.length!==list.length)return false;
+  const nodes=Array.from(cardsEl.children);
+  if(nodes.some((node,i)=>node.dataset.id!==list[i].id))return false;
+  if(key===lastCardKey)return true;
+  const [before,...oldDisplay]=JSON.parse(lastCardKey);
+  const [after,...newDisplay]=JSON.parse(key);
+  if(before.length!==after.length || JSON.stringify(oldDisplay)!==JSON.stringify(newDisplay))return false;
+  if(before.some((item,i)=>item.id!==after[i].id))return false;
+  for(let i=0;i<list.length;i++){
+    if(JSON.stringify(before[i])!==JSON.stringify(after[i]))nodes[i].outerHTML=cardHTML(list[i]);
+  }
+  return true;
+}
 function renderCards(list,emptyText){
   const prepared=cardPreparation;
   cardPreparation=null;
@@ -9409,7 +9458,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     cardsEl.style.display = "";
     const key=!selectMode?tableContentKey(list,emptyText,editMode,currentViewport):null;
     const reuseCardView=resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!reorderCards(resumeTable?.cards,list)){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!reorderCards(resumeTable?.cards,list)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -11904,7 +11953,7 @@ function commitTableNeedEditor(ed, {redraw=false, history=false, raw=editToNeed(
 function commitNeedSeg(it, sg, val){
   if (needSeg(it,sg) === val) return;
   if (sg===2) it.note2 = val; else if (sg===3) it.note3 = val; else it.note = val;
-  it.updatedAt = Date.now(); saveItems(); onLocalChange("data");
+  it.updatedAt = Date.now(); saveTableEdit(it.id,sg===1?"note":"note"+sg);
   if(sg===needOrder(it)[0])refreshNeedSummary(it);
 }
 function commitTableNeedTitle(el){
@@ -11918,7 +11967,7 @@ function commitTableNeedTitle(el){
   const val = el.textContent.replace(/\n/g," ").trim() || def;
   if (needTitle(it,sg) === val) return;
   if (sg===2) it.t2 = val; else if (sg===3) it.t3 = val; else it.t1 = val;
-  it.updatedAt = Date.now(); saveItems(); onLocalChange("data");
+  it.updatedAt = Date.now(); saveTableEdit(it.id,"t"+sg);
 }
 function commitAllSegs(ex){
   if (lpNeed && lpNeed.ed && ex.contains(lpNeed.ed)) commitLink();
