@@ -2443,19 +2443,18 @@ button.cl-district-bar{cursor:pointer;}
 @keyframes prh-slide-in{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
 @media(prefers-reduced-motion:reduce){#rowHeightControl .prh-panel{animation:none;}}
 @media(pointer:coarse){#rowHeightControl .prh-panel{animation:none;}#rowHeightControl .prh-options button{min-width:36px;min-height:40px;}}
-/* The row sets the height. Text cells fill it without recalculating their font metrics. */
-#tableWrap .tbody-wrap tr[data-id] > td{height:1px;}
+/* Use the configured height directly to avoid a second table layout for percentage heights. */
 #tableWrap .tbody-wrap tr[data-id] > td > .tcell:not([contenteditable="true"]){
-  box-sizing:border-box;height:100%;min-height:0;padding-block:0 1px;line-height:20px;align-content:center;
+  box-sizing:border-box;height:calc(var(--object-row-height,32px) - 1px);min-height:0;padding-block:0 1px;line-height:20px;align-content:center;
 }
-#tableWrap[data-row-height="28"] .tbody-wrap tr[data-id]{height:28px;}
-#tableWrap[data-row-height="28"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:28px;}
-#tableWrap[data-row-height="26"] .tbody-wrap tr[data-id]{height:26px;}
-#tableWrap[data-row-height="26"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:26px;}
-#tableWrap[data-row-height="24"] .tbody-wrap tr[data-id]{height:24px;}
-#tableWrap[data-row-height="24"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:24px;}
-#tableWrap[data-row-height="22"] .tbody-wrap tr[data-id]{height:22px;}
-#tableWrap[data-row-height="22"] :is(.single-property-link-inner,.tneed-close,.tdel button,.tcell[contenteditable="true"]){--object-row-height:22px;}
+/* Expanded notes remove the dividing line from their parent row. */
+#tableWrap .tbody-wrap tr[data-id].exp-open > td > .tcell:not([contenteditable="true"]){
+  height:var(--object-row-height,32px);
+}
+#tableWrap[data-row-height="28"] .tbody-wrap tr[data-id]{--object-row-height:28px;height:28px;}
+#tableWrap[data-row-height="26"] .tbody-wrap tr[data-id]{--object-row-height:26px;height:26px;}
+#tableWrap[data-row-height="24"] .tbody-wrap tr[data-id]{--object-row-height:24px;height:24px;}
+#tableWrap[data-row-height="22"] .tbody-wrap tr[data-id]{--object-row-height:22px;height:22px;}
 #tableWrap[data-row-height] .tbody-wrap tr[data-id] > .tdel > button,
 #tableWrap[data-row-height] .tbody-wrap tr[data-id] > td > .tcell[contenteditable="true"]{
   box-sizing:border-box;height:calc(var(--object-row-height) - 1px);min-height:0;
@@ -5726,7 +5725,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AQ";
+const APP_VERSION = "2026.12.13AR";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7600,7 +7599,7 @@ function visibilitySnapshot(){
      tableWrap.querySelector('.row-drag-ready,[contenteditable="true"],.needexp')||tableWrap.classList.contains("bulk-on"))return null;
   const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
   const byId=new Map(items.map(item=>[item.id,item]));
-  if(!rows.length||tableContentKey(rows.map(row=>byId.get(row.dataset.id)),"",false)!==lastModeTableKey)return null;
+  if(!rows.length||tableContentKey(rows.map(row=>byId.get(row.dataset.id)),"")!==lastModeTableKey)return null;
   return {body,rows,fields:tableFields()};
 }
 function sortViewSnapshot(){
@@ -9000,6 +8999,38 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   viewMode = (b.dataset.vm === "table") ? "table" : "card"; saveViewMode();
   openList("", {fromCoverTable:viewMode==="table"});
 });
+// Chrome can consume a tap to stop inertial scrolling without dispatching click.
+// Only claim a short, stationary tap on the view switch while the list is moving.
+(() => {
+  const button = document.getElementById("viewBtn");
+  let lastScroll = -Infinity, press = null;
+  document.addEventListener("scroll", e => {
+    if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
+  }, {capture:true, passive:true});
+  document.addEventListener("touchstart", e => {
+    // A second finger may land outside the switch and lift before the first.
+    if(e.touches.length !== 1 || !button.contains(e.target)){press = null; return;}
+    const touch = e.touches[0], now = performance.now();
+    press = now - lastScroll < 140
+      ? {id:touch.identifier, x:touch.clientX, y:touch.clientY, time:now} : null;
+  }, {capture:true, passive:true});
+  const cancel = () => { press = null; };
+  button.addEventListener("touchcancel", cancel, {passive:true});
+  button.addEventListener("pointercancel", cancel);
+  button.addEventListener("touchmove", e => {
+    const t = e.touches[0];
+    if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
+  }, {passive:true});
+  button.addEventListener("touchend", e => {
+    const start = press, t = e.changedTouches[0];
+    cancel();
+    if(!start || !e.cancelable || e.defaultPrevented || e.touches.length || !t || t.identifier !== start.id ||
+        performance.now() - start.time > 450 || Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
+        !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+    e.preventDefault();
+    button.click();
+  }, {passive:false});
+})();
 document.getElementById("viewBtn").addEventListener("click", () => {
   const viewport=[innerWidth,innerHeight];
   const leavingTable=viewMode==="table";
@@ -9396,11 +9427,11 @@ function releaseReturnTable(){
   document.getElementById("app").classList.remove("returning-to-cover");
   syncTableMode();
 }
-function tableContentKey(list,emptyText,mode=editMode,viewport=[innerWidth,innerHeight]){
+function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight]){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
   return JSON.stringify([list,emptyText,cats,PropertyCore.local().currentSettings,filters,currentCat,unassignedOnly,
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,websiteLookup,...viewport,
-    mode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
+    selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   closeTableMoreLinks();
@@ -9460,12 +9491,14 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     tableWrap.style.display = "";
     const reusable=!openNeedId&&!tselMode&&!tableWrap.classList.contains("bulk-on")&&
       !tableWrap.querySelector('.row-drag-ready,[contenteditable="true"]');
-    const modeKey=reusable?tableContentKey(list,emptyText,false,currentViewport):null;
+    const modeKey=reusable?tableContentKey(list,emptyText,currentViewport):null;
     const key=editMode?null:modeKey;
     const body=tableWrap.querySelector(".tbody-wrap");
     const reuse=(resumeTable===navigationRender||resumeTable===switchViewRender)&&key&&key===lastTableKey&&body&&body===lastTableBody;
     if(!reuse&&!(resumeTable&&resumeTable===returnTable&&key&&resumeTable.key===key&&resumeTable.body===body)){
-      const modeOnly=resumeTable===modeRender&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
+      // Switching views ends editing. An unchanged parked table only needs its read-only controls back.
+      const returningFromEdit=resumeTable===switchViewRender&&!editMode&&body?.querySelector(".ptable:not(.ro)");
+      const modeOnly=(resumeTable===modeRender||returningFromEdit)&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
       renderTable(list,emptyText,modeOnly,reusable?resumeTable:null);
     }
     lastModeTableKey=modeKey;
@@ -9481,8 +9514,9 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       cardsEl.style.width="";
     }
     cardsEl.style.display = "";
-    const key=!selectMode?tableContentKey(list,emptyText,editMode,currentViewport):null;
-    const reuseCardView=resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
+    // Card content is identical in both modes. syncToggleUI changes the interaction class.
+    const key=!selectMode?tableContentKey(list,emptyText,currentViewport):null;
+    const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
     if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!reorderCards(resumeTable?.cards,list)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
@@ -17403,7 +17437,7 @@ function paintPropertyState(state){
     return bar;
   }
   function drawGroups(){
-    if(viewMode!=='table')lastTableKey=null;
+    if(viewMode!=='table'){lastTableKey=null;lastModeTableKey=null;}
     tableWrap.querySelectorAll('.cl-plan-row,.cl-community-row').forEach(row=>row.remove());
     const showCommunity=visible(),showDistrict=groupedTable()&&tableFields().includes('planUnit');
     namesButton.hidden=true;if(!showCommunity&&!showDistrict)return;
