@@ -2675,6 +2675,21 @@ button.cl-district-bar{cursor:pointer;}
   box-shadow:0 2px 3px rgba(44,63,71,.09);
 }
 .ptable tbody .cl-plan-row > td.cl-district-pinned{z-index:11;}
+@keyframes community-bar-exit {
+  from { translate:0 0; }
+  to { translate:0 var(--bar-exit-distance); }
+}
+@media(max-width:819px){
+  #tableWrap .ptable .cl-native-pin:is(.cl-community-pinned,.cl-district-pinned){
+    position:sticky;top:var(--bar-anchor);z-index:10;
+  }
+  #tableWrap .ptable .cl-plan-row > .cl-native-pin{z-index:11;}
+  #tableWrap .ptable .cl-native-exit:is(.cl-community-pinned,.cl-district-pinned){
+    animation:community-bar-exit linear both;
+    animation-timeline:scroll(nearest block);
+    animation-range:var(--bar-exit-start) var(--bar-exit-end);
+  }
+}
 </style>
 <style id="community-name-slot-style">
 .cl-link-grid .cl-community-name{cursor:default;min-width:0;color:var(--cl-slot-ink,var(--text));}
@@ -3439,7 +3454,10 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #mark-outside .mark-track{background:var(--paper);border-inline-end:1px solid var(--line);}
 .mark-gutter-cover{top:0;z-index:21;}
 #mark-outside.mark-disabled .mark-action{visibility:hidden;}
-.mark-gutter-cover::before{content:"";display:block;height:var(--mark-cover-height,0px);background:var(--paper);border-inline-end:1px solid var(--line);pointer-events:auto;}
+.mark-gutter-cover::before{content:"";display:block;height:calc(var(--mark-cover-pixels,0) * 1px);background:var(--paper);border-inline-end:1px solid var(--line);pointer-events:auto;}
+@media(max-width:819px){
+  .mark-gutter-cover::before{height:1px;transform-origin:top;transform:scaleY(var(--mark-cover-pixels,0));will-change:transform;}
+}
 
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:manipulation;}
 #mark-outside .mark-action:focus-visible{opacity:1}
@@ -5701,7 +5719,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AO";
+const APP_VERSION = "2026.12.13AP";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18875,6 +18893,30 @@ function paintPropertyState(state){
     if(entry.cell.style.getPropertyValue('--cl-sticky-top')!==value)entry.cell.style.setProperty('--cl-sticky-top',value);
   }
   let pinnedTop=null,headerHeight=0;
+  const mobilePins=matchMedia('(max-width:819px) and (prefers-reduced-motion:no-preference)');
+  const scrollAnimation=CSS.supports('animation-timeline:scroll(nearest block)')&&CSS.supports('animation-range:0px 20px');
+  let nativePins=false;
+  function configureNativePins(){
+    nativePins=mobilePins.matches&&scrollAnimation;
+    let districtHeight=0,districtIndex=-1;
+    for(const [index,entry] of groups.entries()){
+      const isDistrict=entry.row.classList.contains('cl-plan-row');
+      if(isDistrict){districtHeight=entry.height;districtIndex++;}
+      const eligible=nativePins&&(isDistrict||Boolean(entry.row.dataset.community));
+      entry.cell.classList.toggle('cl-native-pin',eligible);
+      if(!eligible){entry.cell.classList.remove('cl-native-exit');continue;}
+      const inset=isDistrict?0:districtHeight;
+      entry.cell.style.setProperty('--bar-anchor',(headerHeight+inset)+'px');
+      const next=isDistrict?districts[districtIndex+1]:groups[index+1];
+      entry.cell.classList.toggle('cl-native-exit',Boolean(next));
+      if(!next)continue;
+      // Its successor pushes the bar until it has cleared the sticky header.
+      const distance=inset+entry.height;
+      entry.cell.style.setProperty('--bar-exit-start',(next.top-distance)+'px');
+      entry.cell.style.setProperty('--bar-exit-end',next.top+'px');
+      entry.cell.style.setProperty('--bar-exit-distance',-distance+'px');
+    }
+  }
   function update(scroll=body?.scrollTop,viewportHeight=body?.clientHeight){
     if(!body||!body.isConnected)return;
     pinnedTop=scroll;
@@ -18887,7 +18929,7 @@ function paintPropertyState(state){
     const districtTop=followingDistrict?Math.min(0,followingDistrict.top-scroll-districtHeight):0;
     if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);district?.cell.classList.add('cl-district-pinned');}
     activeDistrict=district;
-    if(district)setOffset(district,headerHeight+districtTop);
+    if(district&&!nativePins)setOffset(district,headerHeight+districtTop);
     const levelTop=districtHeight+districtTop;
     let index=-1;
     for(let i=0;i<groups.length&&groups[i].top<=scroll+levelTop+.5;i++)index=i;
@@ -18900,13 +18942,14 @@ function paintPropertyState(state){
       // The next group can push this bar only after the final property is fully covered.
       const nextGroupTop=groups[index+1]?.top??Infinity;
       const offset=Math.min(levelTop,nextGroupTop-scroll-active.height);
-      setOffset(active,headerHeight+offset);
+      if(!nativePins)setOffset(active,headerHeight+offset);
       bottom=Math.max(bottom,offset+active.height);
     }
-    const top=Math.max(0,Math.min(headerHeight+bottom,viewportHeight-12))+'px';
+    const height=Math.max(0,Math.min(headerHeight+bottom,viewportHeight-12));
     const gutterCover=body.firstElementChild;
-    if(gutterCover?.classList.contains('mark-gutter-cover')&&gutterCover.style.getPropertyValue('--mark-cover-height')!==top)gutterCover.style.setProperty('--mark-cover-height',top);
+    if(gutterCover?.classList.contains('mark-gutter-cover')&&gutterCover.style.getPropertyValue('--mark-cover-pixels')!==String(height))gutterCover.style.setProperty('--mark-cover-pixels',height);
     if(!body.classList.contains('cl-community-scrollbar'))return;
+    const top=height+'px';
     if(body.style.getPropertyValue('--cl-community-scrollbar-top')!==top)body.style.setProperty('--cl-community-scrollbar-top',top);
   }
   function measure(){
@@ -18930,6 +18973,7 @@ function paintPropertyState(state){
       districts=groups.filter(entry=>entry.row.classList.contains('cl-plan-row'));
 
     }
+    configureNativePins();
     configureScrollbar();
     update(scroll,viewportHeight);
   }
@@ -18962,6 +19006,7 @@ function paintPropertyState(state){
     body.scrollTop=boundaryTop;
     update();
   }
+  mobilePins.addEventListener('change',schedule);
   wrap.addEventListener('wheel',onWheel,{capture:true,passive:false});
   wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==pinnedTop)update();},{capture:true,passive:true});
   new MutationObserver(schedule).observe(wrap,{subtree:true,childList:true,attributes:true,attributeFilter:['data-row-height']});
