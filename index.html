@@ -1620,6 +1620,25 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .nseg-hbtn:is(.need-font-btn,.nseg-tbtn,.nseg-sbtn){color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
+  /* 卡片各段在自己的內容範圍內置頂，分隔線不占用版面。 */
+  #detailBody:has(.dtl-need-head),#modalBg.card-edit .modal-body{padding-top:0;}
+  /* 舊草稿提示可能隱藏，留白要跟著第一個可見欄位。 */
+  #detailBody:has(.dtl-need-head)>:nth-child(1 of :not([hidden])),
+  #modalBg.card-edit .modal-body>:nth-child(1 of :not([hidden])){margin-top:16px;}
+  #detailBody .dtl-need-head,#modalBg.card-edit .fneed-head{
+    position:sticky;top:0;z-index:2;background:var(--card);container:card-note / scroll-state;
+    padding-block:4px;margin-block:-4px;
+  }
+  #detailBody .dtl-need-head::after,#modalBg.card-edit .fneed-head::after{
+    position:absolute;inset:0;pointer-events:none;clip-path:inset(100% 0 -10px);
+    box-shadow:0 1px 0 var(--border-2,var(--line)),0 3px 5px rgba(0,0,0,.06);
+  }
+  @container card-note scroll-state(stuck:top){
+    .dtl-need-head::after,.fneed-head::after{content:"";}
+  }
+  .dtl-need-head.note-at-top::after,.fneed-head.note-at-top::after{content:"";}
+  #modalBg.card-edit #modalTitle{display:flex;align-items:baseline;min-width:0;white-space:nowrap;}
+  #modalTitle .fo-title-detail{min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis;}
   .fneed-head .nseg-hbtn{min-height:26px;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
   .dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
@@ -5757,7 +5776,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14P";
+const APP_VERSION = "2026.12.14Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9316,6 +9335,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     const previous=redraw?visibilitySnapshot(true):null;
     const anchor=redraw?readingCard():null;
     discreet = {on,fields};
+    refreshFormCaption();
     syncButton();
     if (redraw){
       // The inactive view may still contain old copy targets or telephone links.
@@ -10909,6 +10929,54 @@ window.addEventListener("resize",positionFormChoice);
 window.visualViewport?.addEventListener("resize",positionFormChoice);
 window.visualViewport?.addEventListener("scroll",positionFormChoice);
 modalBg.querySelector(".modal-body").addEventListener("scroll",positionFormChoice,{passive:true});
+const formBody=modalBg.querySelector(".modal-body");
+// 不支援捲動狀態查詢的瀏覽器才需要自行判斷置頂。
+if(!CSS.supports("container-type","scroll-state")){
+  for(const pane of [formBody,document.getElementById("detailBody")]){
+    const update=()=>{
+      if(!pane.closest(".modal-bg.open"))return;
+      const top=pane.getBoundingClientRect().top;
+      for(const h of pane.querySelectorAll(".dtl-need-head,.fneed-head")){
+        const pinned=(pane!==formBody||modalBg.classList.contains("card-edit")) &&
+          Math.abs(h.getBoundingClientRect().top-top)<.5 &&
+          h.parentElement.getBoundingClientRect().top+parseFloat(getComputedStyle(h).marginTop)<top;
+        h.classList.toggle("note-at-top",pinned);
+      }
+    };
+    pane.addEventListener("scroll",update,{passive:true});
+    new ResizeObserver(update).observe(pane);
+  }
+}
+// 只觀察原案名欄跨過上緣，捲動中不逐幀量測或重畫表單。
+const formNameCaption=document.createElement("span");
+formNameCaption.className="fo-title-detail";
+let formNameObserver=null,formNamePast=false;
+function refreshFormCaption(){
+  const name=formNamePast && tableFields().includes("name") ? F.name.value.trim() : "";
+  const text=name ? " "+name : "";
+  if(formNameCaption.textContent===text)return;
+  formNameCaption.textContent=text;
+  if(name)formNameCaption.title=name;
+  else formNameCaption.removeAttribute("title");
+}
+function watchFormName(edit){
+  formNameObserver?.disconnect();
+  formNameObserver=null;
+  formNamePast=false;
+  modalBg.classList.toggle("card-edit",edit);
+  refreshFormCaption();
+  if(!edit){formNameCaption.remove();return;}
+  document.getElementById("modalTitle").append(formNameCaption);
+  formNameObserver=new IntersectionObserver((entries,observer)=>{
+    if(observer!==formNameObserver)return;
+    const entry=entries.at(-1);
+    formNamePast=!!entry.rootBounds && entry.boundingClientRect.bottom<=entry.rootBounds.top;
+    refreshFormCaption();
+  },{root:formBody,rootMargin:"0px 0px 100% 0px",threshold:0.0001});
+  formNameObserver.observe(F.name);
+}
+F.name.addEventListener("input",refreshFormCaption);
+F.name.addEventListener("change",refreshFormCaption);
 function openForm(id){
   window.applyPropertyRefresh?.(true);
   editingId = id || null;
@@ -10940,6 +11008,7 @@ function openForm(id){
   closeFormChoice();
   window.CommunityShared?.resetFormCommunityName();
   showLegacyDraftNotice();
+  watchFormName(!!d && viewMode==="card");
   if (!id) setTimeout(() => {
     if (!editingId && modalBg.classList.contains("open") && !modalBg.contains(document.activeElement)) F.planUnit.focus();
   }, 50);
@@ -10954,6 +11023,7 @@ function applyPendingMergeIfAny(){
   }
 }
 function closeForm(){
+  watchFormName(false);
   closeFormChoice();
   closeNeedOrderUI();
   if(formConflict)saveFormDraft();else clearFormDraft();
