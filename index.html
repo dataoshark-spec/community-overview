@@ -5753,7 +5753,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14M";
+const APP_VERSION = "2026.12.14N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6145,9 +6145,9 @@ function persistLocal(opts){
   }
 }
 function saveItems(){ return persistLocal(); }
-function saveTableEdit(id,field){
+function saveTableEdit(id,field,finishedCell=false){
   if(!persistLocal({edit:{id,field}}))return false;
-  window.scheduleSync();
+  window.scheduleSync({finishedCell});
   return true;
 }
 
@@ -8055,7 +8055,7 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
       try{changes=PropertyCore.linkedArea(it,field,val,cell._areaTarget||PropertyCore.dependentArea(it,field));}
       catch(e){cell.setAttribute("aria-invalid","true");toast(e.message);return false;}
     }
-    Object.assign(it,changes);it.updatedAt=Date.now();if(!saveTableEdit(it.id,field))return false;
+    Object.assign(it,changes);it.updatedAt=Date.now();if(!saveTableEdit(it.id,field,!tCellIsEditing(cell)))return false;
     if(areaInput)updateTableAreaCell(cell,tFindItem(cell));
     cell.title=String(val); if (TABLE_NUMBERS.has(field) && !tCellIsEditing(cell)) cell.textContent=String(val); return true; }
   return false;
@@ -15488,13 +15488,19 @@ let syncConnected = false, syncEmail = null;
   window.onLocalChange = function(kind){ if(window._saveBlocked)return; if(kind==="cats")window.touchCats();if(kind==="settings")window.touchSettings(); if(!persistLocal())return; window.scheduleSync(); };
   let pushTimer = null;
   let dirty = false;
-  window.scheduleSync = function(){
+  window.scheduleSync = function({finishedCell=false}={}){
     if(window._saveBlocked || !PropertyCore.ready)return;
     dirty = true; clearSyncCheck();
     if(!syncConnected)return;
     refreshLed(); clearTimeout(pushTimer);
-    // A returning poll or a manual sync may already have consumed this edit.
-    pushTimer = setTimeout(function(){ pushTimer=null; if(dirty)syncNow(); },1500);
+    // Only committed cells use the short delay. Keep batching notes and other ongoing input.
+    function pushPending(){
+      pushTimer=null;
+      if(!dirty)return;
+      if(inFlight){pushTimer=setTimeout(pushPending,300);return;}
+      syncNow();
+    }
+    pushTimer=setTimeout(pushPending,finishedCell && !syncFailCount ? 300 : 1500);
   };
 
   // ---- GIS token flow ----
@@ -16042,11 +16048,13 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function bumpSyncFail(){
     syncFailCount = Math.min(syncFailCount + 1, SYNC_FAIL_MAX);
   }
-  function scheduleSyncRetry(){
+  function scheduleSyncRetry({tableBusy=false}={}){
     clearTimeout(pushTimer);
-    const timer = setTimeout(function(){ if (pushTimer === timer) pushTimer = null; if (syncRetryTimer === timer) syncRetryTimer = null; syncNow(); }, retryMs);
+    // Local interaction is not a network failure. Recheck readiness without increasing the backoff.
+    const delay=tableBusy ? (window.isTableBusy({includeRecentScroll:false}) ? 800 : 220) : retryMs;
+    const timer = setTimeout(function(){ if (pushTimer === timer) pushTimer = null; if (syncRetryTimer === timer) syncRetryTimer = null; syncNow(); }, delay);
     pushTimer = timer; syncRetryTimer = timer;
-    retryMs = Math.min(retryMs * 2, 60000);
+    if(!tableBusy)retryMs = Math.min(retryMs * 2, 60000);
   }
   function maybeBootSync(){
     if (!syncConnected || needReauth) return;
@@ -16101,7 +16109,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       }
     }
     const wasDirty = dirty;
-    if (window.isTableBusy && window.isTableBusy()){ clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(); }, 2000); return { ok: false, reason: "busy" }; }
+    if (window.isTableBusy()){ scheduleSyncRetry({tableBusy:true}); return { ok: false, reason: "busy" }; }
     pollRecoveryPending = false;
     checking?.abort();
     const thisRun = ++syncGen, runAccount=syncEmail;
@@ -16114,6 +16122,15 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       if(runAccount!==syncEmail || !sameAccount())throw Object.assign(new Error("帳號已變更"),{error:"login_required"});
     };
     const readVersion = async function(){ const version=await getVersion(); assertRun(); return version; };
+    async function stillCurrent(version){
+      if(version!==await readVersion())return false;
+      if(!window.isTableBusy() || window.isTableBusy({includeRecentScroll:false}))return true;
+      // A table refresh can restore the scroll offset during a read. Wait once and
+      // revalidate the file before allowing the normal editor and scroll checks.
+      await new Promise(resolve=>setTimeout(resolve,180));
+      assertRun();
+      return version===await readVersion();
+    }
     inFlight = true; setStatus("同步中…", "busy");
     let __wd = setTimeout(function(){ if (inFlight && thisRun === syncGen){ runAbort.abort(); dirty = true; inFlight = false; setStatus("同步逾時，稍後重試", "warn"); if (window.refreshLed) window.refreshLed(); } }, SYNC_WATCHDOG_MS);
     let syncComplete = false;
@@ -16128,7 +16145,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         tries++;
         const versionBefore=await readVersion();
         const remote = await download(); assertRun();
-        if(versionBefore!==await readVersion()) continue;
+        if(!await stillCurrent(versionBefore)) continue;
         if(window.isTableBusy()){
           // The manager may open while a verified, unchanged file is being read.
           // Finish this read without saving, repainting or applying a merge.
@@ -16162,8 +16179,8 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         const needPush = !remote || mergedCanon !== canonical(remote);
         if (!needPush){ if(freshMainFile) pushed=merged; lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged); break; }
         merged.rev = ((remote && remote.rev) || 0) + 1; merged.lastWriteBy = deviceId; merged.updatedAt = Date.now();
-        if(window.isTableBusy && window.isTableBusy()) throw new Error("editing_busy");
-        if(versionBefore!==await readVersion()) continue;
+        if(window.isTableBusy({includeRecentScroll:false})) throw new Error("editing_busy");
+        if(!await stillCurrent(versionBefore)) continue;
         if(window.isTableBusy && window.isTableBusy()) throw new Error("editing_busy");
         const newVer = await upload(fileId, merged); assertRun();
         const afterVer = await readVersion();
@@ -16187,7 +16204,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       if(thisRun !== syncGen || snapshotSignal!==snapshotSession.signal) return { ok:false, reason:"superseded" };
       dirty = dirty || wasDirty;
       if(e && e.message==="editing_busy"){
-        dirty=true;setStatus("編輯中，完成後同步","busy");scheduleSyncRetry();
+        dirty=true;setStatus("編輯中，完成後同步","busy");scheduleSyncRetry({tableBusy:true});
       } else if (isSyncAuthError(e)){
         markNeedReauth();
       } else if (isAbortError(e)){
