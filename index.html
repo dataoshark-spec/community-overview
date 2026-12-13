@@ -568,6 +568,19 @@ async function openCommunityTarget(value,showOpenNotice=false){
     .list-count-part{padding-inline:2px;gap:2px;}
     .list-count-prev,.list-count-next{width:20px;flex-basis:20px;}
   }
+  /* 卡片可用寬度不足 320px（扣除左右各 6px）時，筆數欄使用剩餘空間。 */
+  @media(max-width:360px) and (pointer:fine){
+    #app:not(.table-mode) #list .topbar{container:card-header / inline-size;}
+    @container card-header (width < 308px){
+      #app:not(.table-mode) #list .topbar .ttl{flex:0 0 4em;}
+      #app:not(.table-mode) #list .list-count-space{min-width:0;}
+      /* 翻頁按鈕保留 20px 點按寬度，利用膠囊外既有空隙讓出文字空間。 */
+      #listCount .list-count-prev{margin-left:-5px;padding-left:5px;}
+      #listCount .list-count-next{margin-right:-5px;padding-right:5px;}
+      #listCount .list-count-part{padding-inline:0;}
+      #listCount .list-count-value{gap:1px;}
+    }
+  }
   @media(prefers-reduced-motion:reduce){.list-count-track{transition:none;}}
   /* list-count:end */
 
@@ -5735,7 +5748,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14I";
+const APP_VERSION = "2026.12.14J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
