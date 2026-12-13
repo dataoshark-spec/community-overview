@@ -1659,7 +1659,14 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* 瀏覽和編輯的字級按鈕都內縮 7px，從欄間距扣回，保留原換行寬度。 */
   .nseg-head:has(> .nseg-btns),.dtl-need-head:has(> .nseg-btns){column-gap:1px;}
   .nseg-head > .nseg-btns,.dtl-need-head > .nseg-btns{margin-left:auto;margin-inline-end:7px;max-width:calc(100% - 7px);}
-  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline:2.5px;text-align:center;}
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline:-2.5px 0;padding-inline:2.5px;text-align:center;}
+  /* 多留 4px 給標題焦點，臨界寬度只縮前兩顆按鈕，保留瀏覽模式的換行點。 */
+  #tableWrap tr.needexp .nseg-head:has(> .nseg-btns > .nseg-tbtn){column-gap:5px;}
+  #tableWrap tr.needexp .nseg-head:has(> .nseg-btns > .nseg-tbtn) .need-order-title{max-width:calc(100% - 4px);}
+  #tableWrap tr.needexp .nseg-head > .nseg-btns:has(> .nseg-tbtn){
+    flex:1 0 auto;flex-basis:calc-size(max-content, size - 6.5px);min-width:0;flex-wrap:nowrap;justify-content:flex-end;
+  }
+  #tableWrap tr.needexp .nseg-head :is(.nseg-tbtn,.nseg-sbtn){min-width:0;flex-shrink:1;}
   .nseg-hbtn:is(.need-font-btn,.nseg-tbtn,.nseg-sbtn){color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
@@ -1693,6 +1700,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #modalTitle .fo-title-detail{min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis;}
   .fneed-head .nseg-hbtn{min-height:26px;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
+  .dtl-need-head .dtl-h > svg{order:1;}
   .dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
   .nseg-t{font-size:.8rem;font-weight:700;color:var(--accent-deep);outline:none;border-radius:6px;padding:2px 5px;margin:-2px -5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .nseg-t[contenteditable="true"]{border-bottom:1px dashed var(--border-2);cursor:text;}
@@ -1712,7 +1720,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* ===== 編輯表單:備註三段(富文本,與展開列同套但表單版) ===== */
   .f-need3{display:flex;flex-direction:column;gap:16px;}
   .fneed-seg{display:flex;flex-direction:column;gap:5px;}
-  .f-need3 .fneed-t{font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-faint);background:transparent!important;border:0!important;border-radius:0!important;padding:0 2px 3px!important;outline:none;box-shadow:none!important;width:auto;max-width:100%;letter-spacing:.02em;}
+  .f-need3 .fneed-t{font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-faint);background:transparent!important;border:0!important;border-radius:0!important;padding:0 2px 3px 0!important;outline:none;box-shadow:none!important;width:auto;max-width:100%;letter-spacing:.02em;}
   .f-need3 .fneed-t::placeholder{color:var(--text-faint);opacity:.55;}
   .f-need3 .fneed-t:focus{color:var(--accent-deep);background:transparent!important;border:0!important;box-shadow:none!important;}
   .fneed-c{font-family:inherit;font-size:calc(.95rem * var(--need-font-scale,1));line-height:1.6;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none;resize:vertical;min-height:64px;}
@@ -5897,7 +5905,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AB";
+const APP_VERSION = "2026.12.14AC";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
