@@ -326,7 +326,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .cat-btn:focus-visible{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);box-shadow:var(--focus-ring-inset-on-dark);}
   .cat-btn:focus-visible .arrow{opacity:0;transform:none;width:0;margin:0;overflow:hidden;}
   .add-obj:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(78,98,109,.42),0 4px 14px rgba(78,98,109,.22);}
-  #app{max-width:480px;margin:0 auto;min-height:100%;position:relative;background:var(--paper);
+  #app{--page-width:480px;--table-width:96vw;--back-inset:18px;--back-gap:12px;
+    max-width:var(--page-width);margin:0 auto;min-height:100%;position:relative;background:var(--paper);
     box-shadow:0 0 60px rgba(0,0,0,.06);}
 
   /* ---------- COVER (View 1) ---------- */
@@ -429,8 +430,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* ---------- SETTINGS (View 3) ---------- */
   .settings-view{display:none;min-height:100dvh;flex-direction:column;background:var(--paper);}
   .settings-view.active{display:flex;}
-  .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
-    padding:14px 18px;background:var(--header-bg);backdrop-filter:blur(10px);
+  .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:var(--back-gap);
+    padding:14px var(--back-inset);background:var(--header-bg);backdrop-filter:blur(10px);
     -webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);}
   .settings-head h2{font-family:"Noto Serif TC",serif;font-size:1.3rem;font-weight:900;color:var(--ink);}
   .s-back{flex:none;width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--card);
@@ -507,8 +508,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
     padding-bottom:10px;
   }
   .topbar{
-    padding:14px 18px 12px;
-    display:flex;align-items:center;gap:12px;
+    padding:14px var(--back-inset) 12px;
+    display:flex;align-items:center;gap:var(--back-gap);
   }
   .back{
     appearance:none;border:1px solid var(--line);background:var(--card);
@@ -561,15 +562,29 @@ async function openCommunityTarget(value,showOpenNotice=false){
     #list .topbar .ttl{min-width:4em;}
     .list-count-space{min-width:min(136px,34%);}
   }
-  @media(max-width:440px){#list .topbar{gap:7px;padding-left:12px;padding-right:12px;}}
-  @media(max-width:360px){#list .topbar{gap:5px;padding-left:9px;padding-right:9px;}}
+  @media(max-width:440px){#app{--back-gap:7px;--back-inset:12px;}}
   @media(max-width:360px){
-    #list .topbar{padding-inline:6px;}
+    #app{--back-gap:5px;--back-inset:6px;}
+    #listToolbar:not(.table-tools) .list-count-space{min-width:30%;}
     .list-count-part{padding-inline:2px;gap:2px;}
     .list-count-prev,.list-count-next{width:20px;flex-basis:20px;}
   }
   @media(prefers-reduced-motion:reduce){.list-count-track{transition:none;}}
   /* list-count:end */
+
+  /* 只對齊首列，表格以視窗寬度置中，卡片與設定的實際可用寬另扣原生捲軸。 */
+  @media(min-width:481px){
+    body{container-type:inline-size;}
+    #app{--list-width:var(--page-width);}
+    .settings-head,#listToolbar:not(.table-tools) .topbar{
+      margin-inline:calc(50% - 50cqw);
+      padding-inline:calc(var(--back-inset) + (100vw - var(--list-width)) / 2);
+    }
+  }
+  @media(481px <= width < 820px){
+    /* 卡片固定寬度時，讓首列獨立繪製，避免縮放視窗沿用上一次的半像素進位。 */
+    #listToolbar:not(.table-tools) .topbar{transform:translateZ(0);}
+  }
 
   .search{display:flex;align-items:center;gap:10px;padding:12px 18px 0;}
   .search-box{position:relative;flex:1;min-width:0;display:flex;}
@@ -1240,7 +1255,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   }
   /* ===== editable table ===== */
   @media (min-width:820px){
-    #app.table-mode{max-width:96vw;}   /* 拿掉 1280px 固定上限、只留 96vw:縮小(Ctrl-)時內容跟著視窗等比縮放,左右白邊固定 2vw、不會越縮越多,還能看到更多欄位(與客戶總覽一致) */
+    #app{--list-width:var(--table-width);}
+    #app.table-mode{max-width:var(--table-width);}   /* 拿掉 1280px 固定上限、只留 96vw:縮小(Ctrl-)時內容跟著視窗等比縮放,左右白邊固定 2vw、不會越縮越多,還能看到更多欄位(與客戶總覽一致) */
     #listToolbar.table-tools .search-box{max-width:460px;}   /* 上限放外框:清除鈕以外框定位,X 才會貼在輸入框內側 */
   }
   /* 手機版表格更舒服:連結按鈕縮小、欄距收緊、總寬略降(只在 <820px 生效,桌機不受影響) */
@@ -5725,7 +5741,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14F";
+const APP_VERSION = "2026.12.14G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
