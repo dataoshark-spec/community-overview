@@ -1626,11 +1626,12 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #detailBody:has(.dtl-need-head)>:nth-child(1 of :not([hidden])),
   #modalBg.card-edit .modal-body>:nth-child(1 of :not([hidden])){margin-top:16px;}
   #detailBody .dtl-need-head,#modalBg.card-edit .fneed-head{
-    position:sticky;top:0;z-index:2;background:var(--card);container:card-note / scroll-state;
-    padding-block:4px;margin-block:-4px;
+    position:sticky;top:0;z-index:2;container:card-note / scroll-state;
+    padding-block:6px;margin-block:-6px;
   }
   #detailBody .dtl-need-head::after,#modalBg.card-edit .fneed-head::after{
-    position:absolute;inset:0;pointer-events:none;clip-path:inset(100% 0 -10px);
+    /* 置頂才畫底色，原位留出輸入框的上邊線和焦點外框。 */
+    position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--card);clip-path:inset(0 0 -10px);
     box-shadow:0 1px 0 var(--border-2,var(--line)),0 3px 5px rgba(0,0,0,.06);
   }
   @container card-note scroll-state(stuck:top){
@@ -5814,7 +5815,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14R";
+const APP_VERSION = "2026.12.14S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
