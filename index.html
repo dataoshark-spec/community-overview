@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>社區總覽</title>
+<style>html[data-resume-list] #app{visibility:hidden}</style>
+<script>
+// 只在恢復上次列表時略過封面。檔尾若未載完，仍可操作復原畫面。
+try{
+  if(JSON.parse(localStorage.getItem("community_table_v3_app_lastview_v1"))?.screen==="list"){
+    document.documentElement.setAttribute("data-resume-list","");
+    document.addEventListener("DOMContentLoaded",()=>document.documentElement.removeAttribute("data-resume-list"),{once:true});
+  }
+}catch{}
+</script>
 <link rel="icon" type="image/png" href="icon-192.png?v=20261122N">
 <link rel="apple-touch-icon" href="icon-180.png?v=20261122N">
 <link rel="manifest" id="propertyManifest">
@@ -5840,7 +5850,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14U";
+const APP_VERSION = "2026.12.14V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20464,7 +20474,6 @@ function paintPropertyState(state){
     group:()=>document.activeElement?.matches('[contenteditable=true]')?session+'-'+focusGroup:null
   };
   updateSortLabel();controls();
-  restoreStartupList();
 })();
 </script>
 <script>
@@ -22489,5 +22498,13 @@ button[data-dialog-close] {
   }
 }
 </style>
+<script>
+// 等欄位文字、標記與操作列初始化完成，再一次還原表格或卡片。
+try{
+  if(typeof restoreStartupList==="function")restoreStartupList();
+}finally{
+  document.documentElement.removeAttribute("data-resume-list");
+}
+</script>
 </body>
 </html>
