@@ -2961,6 +2961,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   #app #list .controls{
     grid-template-columns:max-content max-content minmax(0,1fr);
     column-gap:var(--toolbar-gap);
+  }
+  #app #list .search,#app #list .controls{
     padding-inline:clamp(4px,calc(15vw - 44px),18px);
   }
   #app #list .sort-controls,#app #list .sort-primary{display:contents}
@@ -5667,7 +5669,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AI";
+const APP_VERSION = "2026.12.13AJ";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
