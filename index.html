@@ -1455,6 +1455,30 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .needexp-wrap{position:sticky;left:0;box-sizing:border-box;padding:13px 16px 15px;container-type:inline-size;}
   @container (max-width:828px){.needexp-wrap .nseg-grid{grid-template-columns:minmax(0,1fr);}}
   .needexp-wrap .nseg-btns{flex-wrap:wrap;max-width:100%;}
+  /* 展開區只固定原資料列和本段工具。表頭及分組橫桿仍在上層。 */
+  #tableWrap .tbody-wrap:has(tr.needexp){overflow-anchor:none;}
+  #tableWrap tr.exp-open{position:relative;z-index:6;}
+  #tableWrap tr.needexp .nseg-head{
+    position:sticky;top:var(--need-head-top);z-index:2;
+    background:var(--accent-tint);padding-block:6px 8px;margin:-6px 0 0;
+  }
+  #tableWrap tr.needexp.editing .nseg-head{background:var(--surface-3);}
+  #tableWrap .needexp-wrap .nseg-ed{scroll-margin-top:calc(var(--need-head-top) + 46px);}
+  @supports (grid-template-rows:subgrid){
+    @container (min-width:829px){
+      #tableWrap .needexp-wrap .nseg-grid{row-gap:0;}
+      #tableWrap .needexp-wrap .nseg-grid>.nseg{display:grid;grid-row:span 2;grid-template-rows:subgrid;}
+      #tableWrap .needexp-wrap .nseg-ed{align-self:start;}
+    }
+  }
+  /* 有橫向捲動時，用原格固定箭頭。編輯時把刪除鍵放在箭頭左側。 */
+  #tableWrap .exp-open.need-pan .tneedcell{
+    position:sticky;right:var(--need-delete,0px);transform:translateX(var(--need-delete,0px));
+    z-index:2;box-shadow:-1px 0 var(--line);
+  }
+  #tableWrap .exp-open.need-pan .tneedcell + .tdel{position:relative;right:var(--need-fold-width);}
+
+
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
   .exp-focus-on .tbody-wrap table.note-open > tbody > tr[data-id]:not(.exp-open) > td{opacity:.32;transition:opacity .2s;}
@@ -5815,7 +5839,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14S";
+const APP_VERSION = "2026.12.14T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11047,6 +11071,8 @@ function openForm(id){
   closeFormChoice();
   window.CommunityShared?.resetFormCommunityName();
   showLegacyDraftNotice();
+  // 只在開啟卡片表單時重設，子選單返回及編輯中的定位不受影響。
+  if(viewMode==="card")formBody.scrollTop=0;
   watchFormName(!!d && viewMode==="card");
   if (!id) setTimeout(() => {
     if (!editingId && modalBg.classList.contains("open") && !modalBg.contains(document.activeElement)) F.planUnit.focus();
@@ -12154,7 +12180,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
  function bounds(pane){
   const p=rect(pane);
   let top=Math.max(0,p.top);
-  for(const el of pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned")){
+  for(const el of pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned,tr.exp-open")){
    const b=rect(el);
    if(b.top<=top+2)top=Math.max(top,b.bottom);
   }
@@ -12606,9 +12632,79 @@ function commitAllSegs(ex){
   ex.querySelectorAll(".nseg-t[contenteditable=true]").forEach(commitTableNeedTitle);
 }
 
+// 座標依據未位移的展開區。每次尺寸或分組改變才量測，捲動不逐格讀版面。
+let needPin=null;
+function clearNeedPin(){
+  if(!needPin)return;
+  needPin.stop();
+  needPin=null;
+}
+function syncNeedPin(pane,groups,headHeight){
+  const detail=openNeedId && pane?.querySelector("tr.needexp"), row=detail?.previousElementSibling;
+  if(!row?.matches("tr.exp-open") || !headHeight){clearNeedPin();return;}
+  const rect=detail.getBoundingClientRect(), height=row.getBoundingClientRect().height;
+  const origin=pane.getBoundingClientRect().top+pane.clientTop;
+  const position=pane.scrollTop+rect.top-height-origin-headHeight;
+  // 只計入此筆所屬的分組。「尚未填社區名稱」白底橫桿不會釘住。
+  let district=0,community=0;
+  for(const entry of groups){
+    if(entry.top>=position)break;
+    if(entry.row.classList.contains('cl-plan-row')){district=entry.height;community=0;}
+    else community=entry.row.dataset.community?entry.height:0;
+  }
+  const inset=district+community;
+  // 使用實際起點和段落高度。縮字時左側標記軌道可能晚一幀縮短，
+  // 以整表 scrollHeight 換算動畫百分比會沿用舊長度，捲得越遠偏差越大。
+  const start=Math.max(0,position-inset),distance=rect.height;
+  const mark=pane.querySelector('#mark-outside [data-mark-id="'+CSS.escape(row.dataset.id)+'"]');
+  const fold=row.querySelector(".tneedcell"),del=fold?.nextElementSibling;
+  const pan=!!fold && rect.width>tableViewportWidth(pane)+.5;
+  const foldWidth=pan?fold.getBoundingClientRect().width:0;
+  const delWidth=pan && del?.matches('.tdel')?del.getBoundingClientRect().width:0;
+  function set(el,key,n){
+    const val=n+'px';
+    if(el.style.getPropertyValue(key)!==val)el.style.setProperty(key,val);
+  }
+  set(detail,'--need-head-top',headHeight+inset+height);
+  row.classList.toggle('need-pan',pan);
+  if(pan){
+    set(row,'--need-fold-width',foldWidth);
+    set(row,'--need-delete',delWidth);
+  }
+  if(needPin?.row===row && needPin.mark===mark &&
+      Math.abs(needPin.start-start)<.01 && Math.abs(needPin.distance-distance)<.01)return;
+  clearNeedPin();
+  if(distance<=0)return;
+  const nodes=mark?[row,mark]:[row];
+  const pin=needPin={row,mark,start,distance};
+  if(window.ScrollTimeline && window.Animation && "rangeStart" in Animation.prototype){
+    const animations=[];
+    try{
+      const timeline=new ScrollTimeline({source:pane,axis:'block'});
+      const frames=[{transform:'translateY(0)'},{transform:'translateY('+distance+'px)'}];
+      const timing={timeline,fill:'both',duration:'auto',rangeStart:start+'px',rangeEnd:(start+distance)+'px'};
+      for(const node of nodes)animations.push(node.animate(frames,timing));
+      pin.stop=()=>animations.forEach(a=>a.cancel());
+      return;
+    }catch(_){animations.forEach(a=>a.cancel());}
+  }
+  let last=-1;
+  function update(){
+    const dy=Math.max(0,Math.min(pane.scrollTop-start,distance));
+    if(dy===last)return;
+    last=dy;
+    for(const el of nodes)el.style.transform='translateY('+dy+'px)';
+  }
+  pane.addEventListener('scroll',update,{passive:true});
+  update();
+  pin.stop=()=>{pane.removeEventListener('scroll',update);nodes.forEach(el=>el.style.removeProperty('transform'));};
+}
+
+
 function openNeedExp(tr, doFocus){
   if (!tr || window._saveBlocked) return false;
   const id = tr.dataset.id;
+  const anchor=tr.classList.contains("exp-open")?null:tr.getBoundingClientRect().top;
   closeOtherOverlays("exp");
   if(window._saveBlocked || (tableWrap.querySelector("tr.needexp") && closeNeedExp()===false))return false;
   if (!tr.isConnected){
@@ -12662,7 +12758,11 @@ function openNeedExp(tr, doFocus){
         toggleNeedStrike(exp);
       });
     });
-    if (doFocus){ const f = exp.querySelector(".nseg-ed"); if (f) f.focus(); }
+    if (doFocus){ const f = exp.querySelector(".nseg-ed"); if (f) f.focus({preventScroll:true}); }
+  }
+  if(anchor!==null && scroller){
+    const shift=tr.getBoundingClientRect().top-anchor;
+    if(Math.abs(shift)>.5)scroller.scrollTop+=shift;
   }
   if (window.refreshLed) window.refreshLed();
 }
@@ -13230,13 +13330,20 @@ function closeNeedExp(){
   if(window._saveBlocked)return false;
   closeNeedOrderUI();
   const ex = tableWrap.querySelector("tr.needexp");
-  if (!ex){ openNeedId = null; return; }
+  if (!ex){ clearNeedPin(); openNeedId = null; return; }
   const tr = tableWrap.querySelector(`tr[data-id="${ex.dataset.for}"]`);
   commitAllSegs(ex);
   if(window._saveBlocked)return false;
+  const pane=tr?.closest(".tbody-wrap"),anchor=tr?.getBoundingClientRect().top;
+  clearNeedPin();
   ex.remove();
   const it=items.find(x=>x.id===ex.dataset.for);if(it)refreshNeedSummary(it,true);
-  if (tr){tr.classList.remove("exp-open", "exp-editing");tr.closest("table").classList.remove("note-open");}
+  if (tr){
+    tr.classList.remove("exp-open","exp-editing","need-pan");
+    tr.style.removeProperty("--need-delete");tr.style.removeProperty("--need-fold-width");
+    tr.closest("table").classList.remove("note-open");
+    if(pane)pane.scrollTop+=tr.getBoundingClientRect().top-anchor;
+  }
   openNeedId = null;
   if (window.refreshLed) window.refreshLed();
 }
@@ -19686,7 +19793,7 @@ function paintPropertyState(state){
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
     groups=[];districts=[];
-    if(!body||!table||viewMode!=='table')return;
+    if(!body||!table||viewMode!=='table'){clearNeedPin();return;}
     headerHeight=table.tHead?.offsetHeight||0;
     const scroll=body.scrollTop, viewportHeight=body.clientHeight;
     const groupRows=table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row');
@@ -19700,6 +19807,7 @@ function paintPropertyState(state){
 
     }
     configureNativePins();
+    if(openNeedId||needPin)syncNeedPin(body,groups,headerHeight);
     configureScrollbar();
     update(scroll,viewportHeight);
   }
@@ -21461,7 +21569,10 @@ function layout(){
  const bounds=grid.getBoundingClientRect(),positions=[];
  for(const row of grid.querySelectorAll('tbody > tr[data-id]')){
    const rect=row.getBoundingClientRect();
-   positions.push([row.dataset.id,rect.top-bounds.top,rect.height]);
+   // 置頂中的標記和物件列共用位移，原點不可再疊一次位移。
+   const detail=row.classList.contains("exp-open")?row.nextElementSibling:null;
+   const top=detail?.matches("tr.needexp")?detail.getBoundingClientRect().top-rect.height:rect.top;
+   positions.push([row.dataset.id,top-bounds.top,rect.height]);
  }
  const records=new Map(items.map(item=>[item.id,item])),current=new Set();
  styleIfChanged(track,'height',Math.max(bounds.height,scroll.clientHeight)+'px');
