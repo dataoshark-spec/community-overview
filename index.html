@@ -2932,20 +2932,17 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
   #app:not(.table-mode) .ctrl-right{flex:0 1 auto;min-width:0;gap:8px;}
   #app:not(.table-mode) .ctrl-right>button{flex:0 1 auto;min-width:24px;}
 }
-/* Anchor both toolbars at the right edge with the same responsive spacing. */
+/* Measure toolbar gaps between the visible outer borders, including the history group. */
+#app #list .controls{--toolbar-gap:8px;column-gap:var(--toolbar-gap)}
+#app #list .sort-controls,#app #list .ctrl-right{column-gap:var(--toolbar-gap)}
 @media(max-width:819px){
-  #app #list .controls{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1px;}
+  #app #list .controls{--toolbar-gap:4px;display:grid;grid-template-columns:max-content minmax(0,1fr);}
   #app #list .ctrl-right{
-    --tool-gap:clamp(2px,calc(3vw - 7.6px),5px);
-    width:100%;min-width:0;margin:0;justify-content:flex-end;gap:var(--tool-gap);
+    width:100%;min-width:0;margin:0;justify-content:flex-end;gap:var(--toolbar-gap);
   }
   #app #list .ctrl-right>button{flex:0 1 auto;min-width:24px;padding-inline:0;}
   /* Keep at least one gap between history and the first action. */
   #app #list .ctrl-right::before{content:"";flex:0 0 0;pointer-events:none;}
-  /* When either view uses a filter, allow six 24px actions at the same spacing in both views. */
-  #app #list .ctrl-right:has(.flt-clear-btn:is(.on,.reserve-slot)){
-    gap:clamp(1px,calc(100% / 6 - 24px),var(--tool-gap));
-  }
 }
 @media(max-width:380px){
   #app.table-mode .history-tools button,#app:not(.table-mode) .history-tools button{
@@ -2963,7 +2960,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 @media (min-width:320px) and (max-width:819px){
   #app #list .controls{
     grid-template-columns:max-content max-content minmax(0,1fr);
-    column-gap:clamp(3px,1vw,4px);
+    column-gap:var(--toolbar-gap);
     padding-inline:clamp(4px,calc(15vw - 44px),18px);
   }
   #app #list .sort-controls,#app #list .sort-primary{display:contents}
@@ -2978,6 +2975,13 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 }
 @media (min-width:431px) and (max-width:819px){
   #app #list #sortSel #sortBtn{gap:6px}
+}
+@media(max-width:350px){
+  #app #list #sortSel #sortBtn{padding-inline:2px}
+}
+@media(min-width:820px){
+  /* Align actions with sort/history if secondary table tools wrap below them. */
+  #app.table-mode #list .ctrl-right{align-self:flex-start;min-height:40px}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -5663,7 +5667,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AG";
+const APP_VERSION = "2026.12.13AH";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
