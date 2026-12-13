@@ -434,7 +434,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
     -webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);}
   .settings-head h2{font-family:"Noto Serif TC",serif;font-size:1.3rem;font-weight:900;color:var(--ink);}
   .s-back{flex:none;width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--card);
-    color:var(--ink);font-size:1.15rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+    color:var(--ink);font-size:1.15rem;cursor:pointer;display:grid;place-items:center;
     transition:background .15s ease,border-color .15s ease;}
   .s-back:hover{background:var(--surface-2);border-color:var(--border-2);}
   .settings-body{flex:1;padding:18px;display:flex;flex-direction:column;gap:15px;}
@@ -516,7 +516,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
     font-size:1.2rem;color:var(--ink);display:grid;place-items:center;
     transition:background .15s ease;flex:none;
   }
-  #backBtn > svg{display:block;pointer-events:none;}
+  #backBtn > svg,#setBack > svg{display:block;pointer-events:none;}
   .back:hover{background:var(--surface-2);}
   .topbar .ttl{font-family:"Noto Serif TC",serif;font-weight:700;font-size:1.18rem;}
   .topbar .ct{margin-left:auto;font-size:.8rem;color:var(--ink-soft);
@@ -4060,7 +4060,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   <!-- ===== View 3: Settings ===== -->
   <section class="settings-view" id="settings" aria-label="設定">
     <div class="settings-head">
-      <button class="s-back" id="setBack" aria-label="返回">←</button>
+      <button class="s-back" id="setBack" aria-label="返回"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 10H2 M7 5L2 10L7 15"/></svg></button>
       <h2>設定</h2>
     </div>
     <div class="settings-body">
@@ -5725,7 +5725,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14C";
+const APP_VERSION = "2026.12.14D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
