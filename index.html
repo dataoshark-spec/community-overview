@@ -5753,7 +5753,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14L";
+const APP_VERSION = "2026.12.14M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7973,9 +7973,9 @@ function isNeedExpEditing(){
 // 編輯中(格子聚焦、連結框或類別選單開啟)時,暫停同步重繪,避免游標被打斷、畫面跳動。
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
-window.isTableBusy = function({includeCategoryManager=true}={}){
+window.isTableBusy = function({includeCategoryManager=true,includeRecentScroll=true}={}){
   if(customOrderOpen())return true;
-  if(viewMode==="table" && (performance.now()-lastTableScroll<180 || document.body.classList.contains("col-resizing") || tableWrap.hasAttribute("data-column-press")))return true;
+  if(viewMode==="table" && ((includeRecentScroll && performance.now()-lastTableScroll<180) || document.body.classList.contains("col-resizing") || tableWrap.hasAttribute("data-column-press")))return true;
   if (document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
@@ -15948,7 +15948,8 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if(cls==="warn"||cls==="offline"){verifiedStorage=null;completedCheckContent=null;completedCheckEmail=null;}
     let complete=false;
     try{
-      if(canConfirmLocal()){
+      // 退出臨時編輯後還原捲位，只需延後同步重繪，燈號仍可核對已確認的內容。
+      if(canConfirmLocal({includeRecentScroll:false})){
         complete=verifiedLocalContent();
       }
     }catch(_){complete=false;}
@@ -15971,11 +15972,11 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     const auth=loadAuth();
     return syncConnected && !!syncEmail && auth.connected===true && auth.email===syncEmail;
   }
-  function canConfirmLocal(){
+  function canConfirmLocal({includeRecentScroll=true}={}){
     return completedCheckContent!==null && completedCheckEmail===syncEmail && checkedMainId===fileId &&
       lastVersion && !freshMainFile && navigator.onLine && !inFlight && !dirty && !needReauth &&
       !syncFailCount && !remoteChangePending && !window._saveBlocked && !window._pendingMerge &&
-      !PropertyCore.local().blocked && !window.isTableBusy({includeCategoryManager:false}) &&
+      !PropertyCore.local().blocked && !window.isTableBusy({includeCategoryManager:false,includeRecentScroll}) &&
       !document.querySelector('.tcell[aria-invalid="true"]') && sameAccount();
   }
   function alreadyVerified(){
@@ -16005,7 +16006,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if (syncConnected && !navigator.onLine) cls = "offline";
     else if (inFlight) cls = "busy";
     else if (!syncConnected || window._saveBlocked || needReauth || syncFailCount > 0) cls = "warn";
-    else if (dirty || window._pendingMerge || remoteChangePending || window.isTableBusy({includeCategoryManager:false}) || (syncConnected && !lastVersion)) cls = "pending";
+    else if (dirty || window._pendingMerge || remoteChangePending || window.isTableBusy({includeCategoryManager:false,includeRecentScroll:false}) || (syncConnected && !lastVersion)) cls = "pending";
     else if (syncConnected) cls = "ok";
     else cls = "warn";
     setLed(cls);
