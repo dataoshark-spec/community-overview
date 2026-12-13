@@ -1470,6 +1470,16 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
   @media (hover:hover){ .table-tools .exp-focus-btn:not(.on):hover,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
+  /* 長按提示只套用在正在操作的按鈕，不改變啟用狀態。 */
+  :is(.discreet-toggle,#statusHideBtn).hold-hint:not(.on){
+    background:var(--accent-tint);border-color:var(--accent-deep);color:var(--accent-deep);
+  }
+  :is(.discreet-toggle,#statusHideBtn).hold-hint.on{
+    background:color-mix(in srgb,var(--accent) 78%,#27353D);border-color:var(--accent-deep);
+  }
+  [data-theme="dark"] :is(.discreet-toggle,#statusHideBtn).hold-hint.on{
+    background:color-mix(in srgb,var(--accent) 65%,white);
+  }
   .needexp-lab{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.74rem;color:var(--text-faint);font-weight:600;margin-bottom:8px;}
   .needexp-hbtn{flex:none;display:inline-block;font-family:inherit;font-size:.78rem;font-weight:700;color:var(--accent-deep);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:6px 14px;cursor:pointer;}
   .needexp-hbtn-ph{visibility:hidden;pointer-events:none;}
@@ -5725,7 +5735,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14H";
+const APP_VERSION = "2026.12.14I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9017,9 +9027,9 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   openList("", {fromCoverTable:viewMode==="table"});
 });
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
-// Only claim a short, stationary tap on these list controls while scrolling.
-(() => {
-  const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
+// The view switch only needs a fallback for short taps during a fling.
+const listIsCoasting = (() => {
+  const controls = [document.getElementById("viewBtn")]; // Visibility buttons handle their own touch release.
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
@@ -9053,6 +9063,7 @@ document.getElementById("coverVT").addEventListener("click", e=>{
       button.click();
     }, {passive:false});
   }
+  return () => performance.now()-lastScroll < 140;
 })();
 document.getElementById("viewBtn").addEventListener("click", () => {
   const viewport=[innerWidth,innerHeight];
@@ -9098,43 +9109,102 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
       suppressDialogClick = false; e.preventDefault(); e.stopImmediatePropagation();
     }
   },true);
+  const hintMs=250, settingsMs=550;
   function stopHold(){
-    if (hold) clearTimeout(hold.timer);
-    hold = null;
+    if(!hold)return;
+    clearTimeout(hold.hint);
+    clearTimeout(hold.settings);
+    hold.listeners.abort();
+    hold=null;
+    button.classList.toggle("hold-hint",false);
+  }
+  function cancelHold(){
+    if(!hold)return;
+    suppressTap=true;
+    stopHold();
+  }
+  function inside(point){
+    return Math.hypot(point.clientX-hold.x,point.clientY-hold.y)<=10 &&
+      button.contains(document.elementFromPoint(point.clientX,point.clientY));
   }
   function showChoices(){
-    stopHold();
-    suppressTap = true;
-    suppressDialogClick = true;
+    cancelHold();
+    suppressDialogClick=true;
     openDialog();
   }
-  document.addEventListener("touchstart", e => {
-    if (hold && e.touches.length > 1){ suppressTap = true; stopHold(); }
-  }, {capture:true,passive:true});
-  button.addEventListener("pointerdown", e => {
-    if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
-    stopHold(); suppressTap = false;
-    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,timer:setTimeout(showChoices,550)};
+  function begin(point,time,id,touch=false){
+    stopHold();
+    suppressTap=false;
+    const listeners=new AbortController(),signal=listeners.signal;
+    hold={id,x:point.clientX,y:point.clientY,time,listeners};
+    hold.hint=setTimeout(()=>button.classList.add("hold-hint"),hintMs);
+    hold.settings=setTimeout(showChoices,settingsMs);
+    // Chrome can deliver the final scroll of a stopped fling just after touchdown.
+    let trailingScroll=touch && listIsCoasting();
+    document.addEventListener("scroll",e=>{
+      if(trailingScroll && e.timeStamp-time<50 && (e.target===document || e.target.classList?.contains("tbody-wrap"))){
+        trailingScroll=false;
+        return;
+      }
+      cancelHold();
+    },{signal,capture:true,passive:true});
+    document.addEventListener("visibilitychange",cancelHold,{signal});
+    window.addEventListener("blur",cancelHold,{signal});
+    window.addEventListener("pagehide",cancelHold,{signal});
+    button.addEventListener("blur",cancelHold,{signal});
+    document.addEventListener("touchstart",e=>{
+      if(e.touches.length>1)cancelHold();
+    },{signal,capture:true,passive:true});
+  }
+  // A delayed timer must not turn a long press into a tap on release.
+  function finish(point,time){
+    if(!hold || !inside(point)){cancelHold();return false;}
+    if(time-hold.time>=settingsMs){showChoices();return false;}
+    stopHold();
+    return true;
+  }
+  // Touch has one activation path, including taps that stop inertial scrolling.
+  // Keep mouse and keyboard activation on the normal click event.
+  button.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1){suppressTap=true;cancelHold();return;}
+    const t=e.touches[0];
+    begin(t,e.timeStamp,t.identifier,true);
+  },{passive:true});
+  button.addEventListener("touchmove",e=>{
+    const t=e.touches[0];
+    if(hold && (e.touches.length!==1 || t.identifier!==hold.id || !inside(t)))cancelHold();
+  },{passive:true});
+  button.addEventListener("touchcancel",cancelHold,{passive:true});
+  button.addEventListener("touchend",e=>{
+    const t=e.changedTouches[0];
+    if(!hold || e.touches.length || !t || t.identifier!==hold.id || e.defaultPrevented){cancelHold();return;}
+    if(e.cancelable)e.preventDefault();
+    if(finish(t,e.timeStamp)){
+      suppressTap=true;
+      button.click();
+    }
+  },{passive:false});
+  button.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="touch")return;
+    if(!e.isPrimary || e.button!==0){cancelHold();return;}
+    begin(e,e.timeStamp,e.pointerId);
     button.setPointerCapture(e.pointerId);
   });
-  button.addEventListener("pointermove", e => {
-    if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
+  button.addEventListener("pointermove",e=>{
+    if(e.pointerType!=="touch" && hold?.id===e.pointerId && !inside(e))cancelHold();
   });
-  button.addEventListener("pointerup", e => {
-    // Chrome may defer the long-press timer during momentum scrolling.
-    if (hold && e.pointerId === hold.id && e.pointerType === "touch" &&
-        e.timeStamp - hold.time >= 550 && Math.hypot(e.clientX-hold.x,e.clientY-hold.y) <= 10 &&
-        button.contains(document.elementFromPoint(e.clientX,e.clientY))) showChoices();
-    else stopHold();
+  button.addEventListener("pointerup",e=>{
+    if(e.pointerType!=="touch" && hold?.id===e.pointerId)finish(e,e.timeStamp);
   });
-  button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
-  button.addEventListener("lostpointercapture",stopHold);
-  window.addEventListener("blur",stopHold);
+  button.addEventListener("pointercancel",cancelHold);
+  button.addEventListener("lostpointercapture",e=>{
+    if(e.pointerType!=="touch")cancelHold();
+  });
   button.addEventListener("contextmenu", e => {
     e.preventDefault();
     if (e.button !== 2 || (e.pointerType && e.pointerType !== "mouse")) return;
     e.stopPropagation();
-    stopHold();
+    cancelHold();
     if (!dialog.open) openDialog();
   });
   button.addEventListener("click", e => {
@@ -9144,7 +9214,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
   });
   button.addEventListener("keydown", e => {
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")){
-      e.preventDefault(); openDialog();
+      e.preventDefault(); cancelHold(); if(!dialog.open)openDialog();
     }
   });
 }
