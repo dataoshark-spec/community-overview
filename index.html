@@ -1613,6 +1613,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .nseg{min-width:0;}
   .nseg-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
   .nseg-head .nseg-btns{margin-left:auto;}
+  /* 四鈕整組內縮，沿用原本的換行寬度，避免標題右側的負邊距碰到第一顆按鈕。 */
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn){column-gap:1px;}
+  .nseg-head > .nseg-btns:has(> .nseg-tbtn){margin-inline-end:7px;max-width:calc(100% - 7px);}
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline-end:0;}
   .nseg-hbtn:is(.need-font-btn,.nseg-tbtn,.nseg-sbtn){color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
@@ -5753,7 +5757,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14O";
+const APP_VERSION = "2026.12.14P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
