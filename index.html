@@ -3747,6 +3747,37 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker .fo-add{margin-bottom:0;}
 #bulkFillPicker .fo-actions{margin:0;}
 #bulkFillPicker .fo-primary:disabled{opacity:.5;cursor:default;}
+#bulkFillPicker [hidden]{display:none;}
+#bulkFillPicker.bulk-community{width:min(326px,calc(var(--fill-width,100vw) - 24px));font-size:14px;
+ /* 結果變少時維持輸入框位置，鍵盤升起時仍留在可見範圍內。 */
+ transform:translate(-50%,min(-50%,max(var(--name-top,0px),calc(12px - var(--fill-height,100dvh) * .5))));}
+#bulkFillPicker.bulk-community .fo-head{border:0;padding:0;font-size:17px;}
+#bulkFillPicker.bulk-community .fo-note{font-size:13px;margin:9px 1px 8px;}
+#bulkFillPicker .bulk-name-search{position:relative;flex:none;margin-bottom:10px;}
+#bulkFillPicker .bulk-name-search input{height:44px;padding:0 42px 0 10px;border-radius:9px;font-size:15px;}
+#bulkFillPicker .bulk-name-search input:focus{border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);}
+#bulkFillPicker .bulk-name-search .fo-name-clear{width:42px;}
+#bulkFillPicker .bulk-name-search svg{width:14px;height:14px;}
+#bulkFillPicker.bulk-community .bulk-list-frame{max-height:332px;padding-top:9px;border-top:1px solid var(--line);min-height:54px;}
+#bulkFillPicker.bulk-community .bulk-values{scroll-padding-block:20px;}
+#bulkFillPicker.bulk-community .bulk-scroll-up{top:9px;}
+#bulkFillPicker.bulk-community .bulk-value{min-height:46px;padding:4px 10px;column-gap:9px;border-radius:8px;line-height:1.45;}
+#bulkFillPicker.bulk-community .bulk-value:has(:checked){background:var(--surface-2);}
+#bulkFillPicker.bulk-community .bulk-value:has(:focus-visible){outline:1px solid var(--accent-deep);outline-offset:-1px;}
+#bulkFillPicker.bulk-community .bulk-clear:has(:checked){box-shadow:inset 0 0 0 1px var(--accent-deep);}
+#bulkFillPicker .bulk-value small{display:block;font-size:12px;color:var(--ink-soft);}
+#bulkFillPicker .bulk-value mark{color:#302600;background:#fff0b8;}
+[data-theme=dark] #bulkFillPicker .bulk-value mark{color:inherit;background:#856517;}
+#bulkFillPicker.bulk-community .fo-add{margin:9px 0 0;padding:9px 0 0;}
+#bulkFillPicker.bulk-community .fo-actions button{min-height:42px;}
+#bulkFillPicker .bulk-name-hint{font-size:13px;color:var(--ink-soft);margin:0 3px;overflow-wrap:anywhere;}
+@media(hover:hover){#bulkFillPicker.bulk-community .bulk-value:hover{background:var(--surface-2);}}
+@media(pointer:coarse){#bulkFillPicker .bulk-name-search input{font-size:16px;}}
+@media(max-height:420px){#bulkFillPicker.bulk-community{max-height:calc(var(--fill-height,100dvh) - 12px);}
+#bulkFillPicker.bulk-community form{padding-block:5px;}
+#bulkFillPicker.bulk-community .fo-note{margin-block:3px;}
+#bulkFillPicker.bulk-community .fo-add{margin-top:4px;padding-top:4px;}}
+
 
 </style>
 <style>
@@ -5850,7 +5881,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14V";
+const APP_VERSION = "2026.12.14W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -21773,7 +21804,7 @@ window.addEventListener('pointermove',e=>{
 },true);
 window.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}},true);
 window.addEventListener('pointercancel',()=>{backgroundPress=null;gesture=null;swallowClick=false},true);
-window.addEventListener('blur',()=>{backgroundPress=null;gesture=null;swallowClick=false;hideMenu()});
+window.addEventListener('blur',()=>{backgroundPress=null;gesture=null;swallowClick=false;if(!bulkPicker.open||!nameDraft)hideMenu()});
 window.addEventListener('dragstart',e=>{if(gesture&&cellAt(e.target))e.preventDefault()},true);
 window.addEventListener('click',e=>{
  const dismiss=backgroundPress===e.target&&e.button===0&&on()&&selectionBackground(e);
@@ -22114,8 +22145,11 @@ const bulkPicker=document.createElement('dialog');
 bulkPicker.id='bulkFillPicker';
 bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
 bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button data-dialog-close type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
- <p class="fo-note" data-scope></p><div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
+ <p class="fo-note" data-scope id="bulkFillScope"></p>
+ <div class="bulk-name-search" hidden><button type="button" class="fo-name-clear" hidden aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2L14 14M14 2L2 14"/></svg></button></div>
+ <div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
  <span class="bulk-scroll-hint up bulk-scroll-up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down bulk-scroll-down" aria-hidden="true" hidden></span></div>
+ <p class="bulk-name-hint" role="status" hidden></p>
  <div class="fo-add"><input class="fo-input" autocomplete="off"><p class="fo-error" role="alert"></p>
  <div class="fo-actions"><button type="button" class="fo-secondary" data-dismiss>取消</button><button type="submit" class="fo-primary">套用</button></div></div></form>`;
 for(const hint of bulkPicker.querySelectorAll('.bulk-scroll-hint'))hint.append(document.querySelector('#catsMore svg').cloneNode(true));
@@ -22143,14 +22177,72 @@ function placeBulkPicker(){
 }
 window.visualViewport?.addEventListener('resize',placeBulkPicker);
 window.visualViewport?.addEventListener('scroll',placeBulkPicker);
+const nameSearch=bulkPicker.querySelector('.bulk-name-search'),clearSearch=nameSearch.querySelector('button');
+const nameHint=bulkPicker.querySelector('.bulk-name-hint'),choiceFooter=choiceError.parentElement;
+const foldName=s=>s.normalize('NFKC').toLowerCase();
+let nameDraft=null;
+function setNameStatus(message=''){
+ nameHint.textContent=message;nameHint.hidden=!message;
+ clearSearch.hidden=!custom.value;
+ choiceError.textContent='';
+ applyChoice.disabled=nameDraft.composing||nameDraft.value===null;
+}
+function searchBulkNames(){
+ const query=custom.value.trim(),key=foldName(query),bad=/[／/]/.test(query);
+ let count=0,exact=null,similar=[];
+ for(const {line,radio,label,folded} of nameDraft.rows){
+   const name=radio.value;
+   radio.checked=false;
+   if(!name){line.hidden=!!query;continue;}
+   const start=folded.indexOf(key);
+   line.hidden=bad||start<0;if(line.hidden)continue;
+   count++;
+   if(query&&folded===key){similar.push(radio);if(name===query)exact=radio;}
+   if(!key||foldName(name.slice(start,start+query.length))!==key){if(label.childElementCount)label.textContent=name;continue;}
+   const mark=document.createElement('mark');mark.textContent=name.slice(start,start+query.length);
+   label.replaceChildren(name.slice(0,start),mark,name.slice(start+query.length));
+ }
+ // 搜尋片段不會直接新增；完全相符時沿用清單中的原名。
+ if(!exact&&similar.length===1)exact=similar[0];
+ if(exact)exact.checked=true;
+ nameDraft.value=exact?exact.value:!bad&&query&&!count?query:null;
+ let hint='';
+ if(!nameDraft.composing){
+   if(bad)hint='請只輸入社區名稱，每筆戶別會保留。';
+   else if(query&&!count){
+    hint='儲存後會將 '+nameDraft.count+' 筆社區名稱改為「'+query+'」。';
+    if(!Object.hasOwn(nameDraft.registry,query))hint+='新社區尚未設定重劃與區域，這兩欄會留空。';
+   }else if(query&&!exact)hint='請點選符合的社區，或輸入完整新名稱。';
+ }
+ setNameStatus(hint);listFrame.hidden=!!query&&!count;
+ choices.scrollTop=0;refreshChoiceHints();
+}
+custom.addEventListener('compositionstart',()=>{if(nameDraft){nameDraft.composing=true;applyChoice.disabled=true;}});
+custom.addEventListener('compositionend',()=>{if(nameDraft){nameDraft.composing=false;searchBulkNames();}});
+clearSearch.onclick=()=>{
+ custom.value='';searchBulkNames();custom.focus({preventScroll:true});
+};
 function openBulkFill(f){
  const choiceLabel=CommunityFields.getLabel(f)||(f==='links'?'網址':'');
  const label=choiceLabel||T_COLS[T_FIELDS.indexOf(f)];
- const title=label+'（批次填入）';
- bulkPicker.querySelector('#bulkFillTitle').textContent=title;
+ const isName=f==='name',heading=bulkPicker.querySelector('#bulkFillTitle');
+ bulkPicker.classList.toggle('bulk-community',isName);
+ nameSearch.hidden=!isName;nameHint.hidden=true;nameHint.textContent='';
+ nameDraft=null;
+ if(isName){
+   const detail=document.createElement('span');detail.className='fo-title-detail';detail.textContent='批次填入';
+   heading.replaceChildren(label+' ',detail);
+   nameSearch.prepend(custom);custom.setAttribute('aria-describedby','bulkFillScope');
+   const {registry}=CommunityShared.model.createState(fillBase,fillEpoch,fillFeatures.locations||null);
+   nameDraft={registry,count:fillKeys.length,visible:['planUnit','area'].filter(k=>tableFields().includes(k)),rows:[],value:null,composing:false};
+ }else{
+   heading.textContent=label+'（批次填入）';
+   choiceFooter.prepend(custom);custom.removeAttribute('aria-describedby');
+ }
+ applyChoice.textContent=isName?'儲存':'套用';
  const shared=['planUnit','area'].includes(f);
  const hint=shared?'，同社區的物件會同步更新':f==='name'?'，保留每筆原有戶別':'';
- bulkPicker.querySelector('[data-scope]').textContent='多選模式 已選'+fillKeys.length+'格'+hint;
+ bulkPicker.querySelector('[data-scope]').textContent=isName?'多選模式 已選 '+fillKeys.length+' 格'+hint:'多選模式 已選'+fillKeys.length+'格'+hint;
  const isLink=f==='links';
  const values=isLink?[{name:'無連結'}]:CommunityFields.getOptions(f);
  const byId=new Map(fillBase.map(it=>[it.id,it]));
@@ -22163,8 +22255,19 @@ function openBulkFill(f){
    const line=document.createElement('label');line.className=opt.name?'bulk-value':'fo-clear bulk-clear';
    const radio=document.createElement('input');radio.type='radio';radio.name='bulk-choice';
    radio.value=opt.name;radio.checked=current.size===1&&current.has(opt.name);
-   if(!opt.name)radio.setAttribute('aria-label','留白');
-   line.append(radio,document.createTextNode(opt.name||'—'));
+   if(!opt.name)radio.setAttribute('aria-label',isName?'清空社區名稱，保留戶別':'留白');
+   line.append(radio);
+   if(isName){
+     const label=document.createElement('span');label.textContent=opt.name||'—';
+     const text=document.createElement('span');text.append(label);line.append(text);
+     if(opt.name&&nameDraft.visible.length){
+       const preset=Object.hasOwn(nameDraft.registry,opt.name)?nameDraft.registry[opt.name]:{};
+       const info=document.createElement('small'),parts=nameDraft.visible.map(k=>preset[k]);
+       info.textContent=parts.includes(null)?'資料待確認':parts.filter(Boolean).join(' · ')||'尚未設定社區資料';
+       text.append(info);
+     }
+     nameDraft.rows.push({line,radio,label,folded:foldName(opt.name)});
+   }else line.append(document.createTextNode(opt.name||'—'));
    if(opt.name){
      const dot=document.createElement('span');
      dot.className='bulk-swatch';
@@ -22176,24 +22279,37 @@ function openBulkFill(f){
    choices.append(line);
  }
  custom.value='';custom.inputMode=f==='parkingCount'?'numeric':'text';
- custom.placeholder=isLink?'輸入網址／檔案路徑／資料夾路徑':choiceLabel?'自訂…':'填入內容';
- custom.setAttribute('aria-label',choiceLabel&&!isLink?'自訂'+label:custom.placeholder);
+ custom.placeholder=isName?'輸入或搜尋社區名稱':isLink?'輸入網址／檔案路徑／資料夾路徑':choiceLabel?'自訂…':'填入內容';
+ custom.setAttribute('aria-label',choiceLabel&&!isLink&&!isName?'自訂'+label:custom.placeholder);
  if(choiceLabel)custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
  else custom.removeAttribute('maxlength');
  choiceError.textContent='';applyChoice.disabled=!!choiceLabel&&!choices.querySelector(':checked');
+ if(isName)searchBulkNames();
  bulkPicker.showModal();placeBulkPicker();choices.scrollTop=0;refreshChoiceHints();
+ if(isName){
+   bulkPicker.style.setProperty('--name-top',(-bulkPicker.offsetHeight/2)+'px');
+   if(matchMedia('(pointer:fine)').matches)custom.focus({preventScroll:true});
+ }
  if(!choiceLabel)custom.focus({preventScroll:true});
 }
-choices.onchange=()=>{custom.value='';choiceError.textContent='';applyChoice.disabled=false;};
+choices.onchange=e=>{
+ if(nameDraft){
+   custom.value=nameDraft.value=e.target.value;
+   setNameStatus(custom.value?'':'儲存後會清空 '+nameDraft.count+' 筆社區名稱，戶別保留。');
+   return;
+ }
+ custom.value='';choiceError.textContent='';applyChoice.disabled=false;
+};
 custom.oninput=()=>{
+ if(nameDraft){searchBulkNames();return;}
  const selected=choices.querySelector(':checked');if(selected)selected.checked=false;
  choiceError.textContent='';applyChoice.disabled=!listFrame.hidden&&!custom.value.trim();
 };
 bulkPicker.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>bulkPicker.close());
-bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open&&menu.hidden)hideMenu(true);});
+bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open){nameDraft=null;if(menu.hidden)hideMenu(true);}});
 bulkPicker.querySelector('form').onsubmit=e=>{
  e.preventDefault();if(applyChoice.disabled)return;
- try{applyFill(choices.querySelector(':checked')?.value??custom.value);bulkPicker.close();}
+ try{applyFill(nameDraft?nameDraft.value:choices.querySelector(':checked')?.value??custom.value);bulkPicker.close();}
  catch(err){choiceError.textContent=err.message;}
 };
 menu.querySelector('[data-fill]').onclick=()=>{
