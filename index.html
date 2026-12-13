@@ -5667,7 +5667,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AK";
+const APP_VERSION = "2026.12.13AL";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9239,7 +9239,7 @@ function releaseReturnTable(){
 function tableContentKey(list,emptyText,mode=editMode,viewport=[innerWidth,innerHeight]){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
   return JSON.stringify([list,emptyText,cats,PropertyCore.local().currentSettings,filters,currentCat,unassignedOnly,
-    activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,searchEl.value,...viewport,
+    activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,websiteLookup,...viewport,
     mode,selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
@@ -9505,14 +9505,18 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
   saveNav("list", currentCat);
   applyFilter();
 });
+// Plain search changes row membership. Only URL lookup also changes individual cells.
+function refreshSearchResults(){
+  applyFilter(navigationRender);
+}
 let _searchDeb = null;
 searchEl.addEventListener("input", event => {
   clearTimeout(_searchDeb);
-  if (!event.isComposing && (websiteLookup || lookupWebUrl(searchEl.value))) applyFilter();
-  else _searchDeb = setTimeout(applyFilter, 150);
+  if (!event.isComposing && (websiteLookup || lookupWebUrl(searchEl.value))) refreshSearchResults();
+  else _searchDeb = setTimeout(refreshSearchResults, 150);
 });
 // 自訂搜尋清除鈕:有字就顯示(不受聚焦影響);點了清空並更新列表
-document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter(); });
+document.getElementById("searchClear").addEventListener("click", () => { clearTimeout(_searchDeb); searchEl.value = ""; refreshSearchResults(); });
 // 搜尋提示:點進搜尋框就點亮可搜尋欄位;離開時若沒有文字才熄滅
 function syncSearchHint(){ tableWrap.classList.toggle("search-hint", !websiteLookup && (!!searchEl.value || document.activeElement === searchEl)); }
 searchEl.addEventListener("focus", syncSearchHint);
@@ -15219,17 +15223,18 @@ let syncConnected = false, syncEmail = null;
   }
   // Drive allows more than one file with the same name. Choose the same head on every device.
   const compareHeadIds=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
-  async function listMainFiles(assertCurrent){
-    const q=encodeURIComponent("name='" + MAIN_NAME + "' and trashed=false");
-    const url="https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,version)";
+  async function listMainFiles(assertCurrent,includeLegacy=false){
+    const names=includeLegacy?[MAIN_NAME,LEGACY_MAIN_NAME]:[MAIN_NAME];
+    const q=encodeURIComponent("("+names.map(name=>"name='"+name+"'").join(" or ")+") and trashed=false");
+    const url="https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=appDataFolder&pageSize=1000&fields=incompleteSearch,nextPageToken,files(id,name,version)";
     const files=new Map(), pages=new Set();
     let token="";
     do{
       const res=await dfetch(url+(token?"&pageToken="+encodeURIComponent(token):""));
       const data=await res.json(); assertCurrent();
-      if(!Array.isArray(data.files)) throw new Error("無法確認雲端主檔清單");
+      if(data.incompleteSearch || !Array.isArray(data.files)) throw new Error("無法確認雲端主檔清單");
       for(const head of data.files){
-        if(!head || !head.id || !head.version) throw new Error("無法確認雲端主檔版本");
+        if(!head || !head.id || !head.version || (includeLegacy && !names.includes(head.name))) throw new Error("無法確認雲端主檔版本");
         files.set(head.id,head);
       }
       token=data.nextPageToken||"";
@@ -15485,19 +15490,6 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   let remoteChangePending=false;
   let verifiedStorage=null, checkQueued=false;
   // Include both generations of the main file and every pending journal that readLatest merges.
-  function syncStorageSnapshot(){
-    const entries=new Map();
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(key && PropertyCore.stateWriteKey(key)) entries.set(key,localStorage.getItem(key));
-    }
-    return entries;
-  }
-  function sameSyncSnapshot(a,b){
-    if(!a || a.size!==b.size)return false;
-    for(const [key,raw] of a)if(!b.has(key)||b.get(key)!==raw)return false;
-    return true;
-  }
   function verifiedLocalContent(){
     const before=syncStorageSnapshot();
     if(verifiedStorage && verifiedStorage.content===completedCheckContent && sameSyncSnapshot(verifiedStorage.entries,before))return true;
@@ -15771,11 +15763,14 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       const assertPoll=function(){ if(!isCurrentPoll()){ const error=new Error("AbortError"); error.name="AbortError"; throw error; } };
       try {
         if (!fileId){ await syncNow(); return; }
-        const heads=await listMainFiles(assertPoll); assertPoll();
+        const files=await listMainFiles(assertPoll,true); assertPoll();
+        const heads=files.filter(file=>file.name===MAIN_NAME);
+        const previous=files.filter(file=>file.name===LEGACY_MAIN_NAME);
         const mainChanged = !heads.length || heads[0].id !== fileId ||
           String(heads[0].version) !== String(lastVersion) || branchStamp(heads) !== lastBranchStamp;
         if (mainChanged) noteRemoteChange();
-        const legacyHead = await findFile(LEGACY_MAIN_NAME); assertPoll();
+        // With duplicate legacy files, use the same selection as a full synchronization.
+        const legacyHead=previous.length>1?await findFile(LEGACY_MAIN_NAME):previous[0]; assertPoll();
         if (!mainChanged && legacyStamp(legacyHead) !== lastLegacyStamp) noteRemoteChange();
         if (remoteChangePending || pollRecoveryPending) await syncNow();
       } catch(e){
@@ -15912,6 +15907,19 @@ function showFormConflict(message){
  b.onclick=()=>PropertyCore.download({app:"community-table-v3-form-draft",id:editingId,base:formBaseRec,values:readDraftRec()},"社區總覽_保留草稿.json");
  notice.append(p,b);notice.scrollIntoView({block:"nearest"});
 }
+function syncStorageSnapshot(){
+  const entries=new Map();
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key && PropertyCore.stateWriteKey(key)) entries.set(key,localStorage.getItem(key));
+  }
+  return entries;
+}
+function sameSyncSnapshot(a,b){
+  if(!a || a.size!==b.size)return false;
+  for(const [key,raw] of a)if(!b.has(key)||b.get(key)!==raw)return false;
+  return true;
+}
 function propertySignature(state){return JSON.stringify(PropertyCore.mainFrom(state));}
 let lastAppliedPropertySignature=propertySignature(PropertyCore.local().current);
 function paintPropertyState(state){
@@ -15945,7 +15953,7 @@ function paintPropertyState(state){
  lastAppliedPropertySignature=signature;
 }
 (function(){
- let timer=null,pending=false,refreshing=false;
+ let timer=null,pending=false,refreshing=false,checkedStorage=null,checkedSignature=null;
  function queue(){pending=true;clearTimeout(timer);timer=setTimeout(run,2000);}
  function run(force=false){
   if(force)pending=true;
@@ -15954,8 +15962,14 @@ function paintPropertyState(state){
   if(propertyViewBusy()){queue();return;}
   refreshing=true;
   try{
-   const latest=PropertyCore.local().readLatest();
-   if(propertySignature(latest)!==lastAppliedPropertySignature)paintPropertyState(latest);
+   const store=PropertyCore.local(), before=syncStorageSnapshot();
+   if(store.blocked || !before.has(PropertyCore.KEY) || checkedSignature!==lastAppliedPropertySignature || !sameSyncSnapshot(checkedStorage,before)){
+    const latest=store.readLatest();
+    if(propertySignature(latest)!==lastAppliedPropertySignature)paintPropertyState(latest);
+    // Reuse this check only while the displayed state and both generations of durable records match.
+    checkedStorage=sameSyncSnapshot(before,syncStorageSnapshot())?before:null;
+    checkedSignature=lastAppliedPropertySignature;
+   }
    pending=false;
    if(window._pendingMerge)applyPendingMergeIfAny();
   }catch(e){
