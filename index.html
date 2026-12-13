@@ -2679,6 +2679,13 @@ button.cl-district-bar{cursor:pointer;}
   from { translate:0 0; }
   to { translate:0 var(--bar-exit-distance); }
 }
+@media (max-width:819px) and (hover:none){
+  /* Keep touch hit testing and paint inside ordinary rows. Editors, expanded
+     notes and dragged rows may extend beyond their original bounds. */
+  .ptable tr[data-id]:not(:focus-within,.exp-open,.row-drag-ready){
+    position:relative;z-index:0;clip-path:inset(0);
+  }
+}
 @media(max-width:819px){
   #tableWrap .ptable .cl-native-pin:is(.cl-community-pinned,.cl-district-pinned){
     position:sticky;top:var(--bar-anchor);z-index:10;
@@ -5719,7 +5726,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AP";
+const APP_VERSION = "2026.12.13AQ";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
