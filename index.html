@@ -1548,9 +1548,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .dtl-area-toggle .dtl-chevron{box-sizing:border-box;width:12px;height:12px;color:var(--text-faint);transition:transform .18s ease;}
   .dtl-area-toggle[aria-expanded=true] .dtl-chevron{transform:rotate(180deg);}
   #dtlAreaFields[hidden]{display:none;}
-  #dtlAreaFields{--detail-highlight:#876400;}
-  [data-theme="dark"] #dtlAreaFields{--detail-highlight:#FFD45C;}
-  #dtlAreaFields[data-just-expanded] > .dtl-h{color:var(--detail-highlight);}
+  @media(prefers-reduced-motion:no-preference){
+    #dtlAreaFields[data-just-expanded]:not([hidden]) .dtl-area-heading{animation:detail-area-pulse 700ms ease-in-out 2;}
+  }
+  @keyframes detail-area-pulse{0%,100%{opacity:1;}50%{opacity:.48;}}
   .dtl-area-toggle:focus-visible{outline:1px solid var(--accent-deep);outline-offset:2px;border-radius:5px;}
   @media(hover:hover){.dtl-area-toggle:hover{background:var(--surface-2);}}
   @media(prefers-reduced-motion:reduce){.dtl-area-toggle .dtl-chevron{transition:none;}}
@@ -5839,7 +5840,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14T";
+const APP_VERSION = "2026.12.14U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11195,7 +11196,7 @@ function renderDetailBody(d, areaExpanded=false){
   }
   const locationGrid=grid([["planUnit","area"]]);
   const areaToggle = locationGrid ? `<button type="button" class="dtl-area-toggle" aria-label="區域資料" aria-expanded="${areaExpanded}" aria-controls="dtlAreaFields"><svg class="dtl-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : "";
-  const location = locationGrid ? `<div class="dtl-sec" id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">${locationIcon}區域</div>${locationGrid}</div>` : "";
+  const location = locationGrid ? `<div class="dtl-sec" id="dtlAreaFields" ${areaExpanded ? "" : "hidden"}><div class="dtl-h">${locationIcon}<span class="dtl-area-heading">區域</span></div>${locationGrid}</div>` : "";
   const basicGrid = grid([
     ["price","layout","floor"], ["addr"], ["floorPrice","cost"]
   ], "dtl-basic");
@@ -11318,7 +11319,9 @@ window.addEventListener("blur", clearWebsitePress);
 detailBg.addEventListener("contextmenu", e => {
   if (websitePress && websitePress.link.contains(e.target)) e.preventDefault();
 });
-let detailHighlightTimer;
+const areaReducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+// 切換系統偏好時，已展開的區域不重新播放。
+areaReducedMotion.addEventListener?.("change",()=>document.getElementById("dtlAreaFields")?.removeAttribute("data-just-expanded"));
 let _dtlDownOnBg = false;
 detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === detailBg); });
 detailBg.addEventListener("click", e => { if (e.target === detailBg && _dtlDownOnBg) closeDetail(); _dtlDownOnBg = false; });
@@ -11337,9 +11340,10 @@ detailBg.addEventListener("click", e => {
   if(toggle){
     const panel=document.getElementById(toggle.getAttribute("aria-controls"));
     panel.hidden=!panel.hidden;
-    clearTimeout(detailHighlightTimer);
-    panel.toggleAttribute("data-just-expanded",!panel.hidden);
-    if (!panel.hidden) detailHighlightTimer=setTimeout(()=>panel.removeAttribute("data-just-expanded"),1000);
+    // 只由這次手動展開啟動，重繪保留展開狀態即可。
+    panel.toggleAttribute("data-just-expanded",!panel.hidden && !areaReducedMotion.matches);
+    // 同一幀收合再展開時，先結束上一輪文字動畫。
+    if(panel.hidden)panel.querySelector(".dtl-area-heading")?.getAnimations?.();
     toggle.setAttribute("aria-expanded",String(!panel.hidden));
     return;
   }
