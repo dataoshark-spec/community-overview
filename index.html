@@ -2766,8 +2766,13 @@ button.cl-district-bar{cursor:pointer;}
 .ptable tbody tr[data-id].before-group:not(.exp-open)>td{border-bottom-color:transparent;}
 .cl-district-bar{letter-spacing:.045em;}
 .cl-group-count{font-family:inherit;font-size:11px;font-weight:500;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.86;flex:none;}
-.cl-district-bar>.cl-group-count{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:650;}
-button.cl-district-bar:has(.cl-group-count){padding-inline:88px;}
+/* Reserve the count's actual width on both sides so the district stays centered. */
+.cl-district-bar[data-summary]{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);align-items:center;column-gap:6px;padding-inline:12px;}
+.cl-district-bar[data-summary]::before{content:attr(data-summary);visibility:hidden;pointer-events:none;}
+.cl-district-bar[data-summary]::before,.cl-district-bar>.cl-group-count{font-size:12px;font-weight:650;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.1;}
+.cl-district-bar>.cl-group-count{justify-self:end;}
+.cl-district-name{overflow:hidden;text-overflow:ellipsis;}
+.cl-district-divider{opacity:.65;}
 :is(.cl-community-row,.cl-appearance-preview) .cl-community-name-text:has(.cl-counted-name){display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:100%;}
 .cl-counted-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* Optically center CJK labels within the band while keeping counts and controls on their own baseline. */
@@ -5748,7 +5753,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14K";
+const APP_VERSION = "2026.12.14L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17583,23 +17588,35 @@ function paintPropertyState(state){
     label.className='cl-group-count';label.textContent=count+' 筆';
     return label;
   }
-  function districtControl(name,preview=false,count){
+  function districtControl(name,preview=false,count,communityCount){
     const editable=!preview&&editMode&&manualTableEdit;
     const bar=document.createElement(editable?'button':'div');bar.className='cl-district-bar';
-    bar.textContent=name||'未填寫';
-    if(count!=null)bar.append(groupCount(count));
+    const title=document.createElement('span');
+    title.className='cl-district-name';title.textContent=name||'未填寫';
+    bar.append(title);
+    if(count!=null){
+      const summary=groupCount(count);
+      if(communityCount!=null){
+        const divider=document.createElement('span');
+        divider.className='cl-district-divider';divider.textContent='／';
+        summary.prepend(communityCount+' 社區',divider);
+      }
+      bar.dataset.summary=summary.textContent;
+      bar.append(summary);
+    }
     if(editable){
       bar.type='button';bar.dataset.clDistrict=name;bar.setAttribute('aria-haspopup','dialog');
       bar.setAttribute('aria-label','調整「'+(name||'未填寫')+'」重劃區橫桿外觀');
-      bar.setAttribute('aria-description','此區共 '+count+' 筆');
+      bar.setAttribute('aria-description','此區共 '+(communityCount==null?'':communityCount+' 個社區，')+count+' 筆物件');
       const edit=document.createElement('span');edit.className='cl-district-edit';edit.setAttribute('aria-hidden','true');edit.textContent='編輯';bar.append(edit);
     }
     return bar;
   }
-  function districtBar(name,columns,count){
+  function districtBar(name,columns,count,communityCount){
     const row=document.createElement('tr');row.className='cl-plan-row';row.dataset.district=name;row.dataset.groupCount=count;
+    if(communityCount!=null)row.dataset.communityCount=communityCount;
     const cell=row.insertCell();cell.colSpan=columns;
-    paintDistrict(row,name,{...districtShared,...(districtLooks.get(name)||defaultDistrictColor())});cell.append(districtControl(name,false,count));return row;
+    paintDistrict(row,name,{...districtShared,...(districtLooks.get(name)||defaultDistrictColor())});cell.append(districtControl(name,false,count,communityCount));return row;
   }
   loadDistricts();
   new MutationObserver(()=>{drawGroups();if(editor && editor.kind!=='url')updatePreview();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -17720,7 +17737,11 @@ function paintPropertyState(state){
       if(priorRow&&((showDistrict&&district!==previousDistrict)||(showCommunity&&community!==previous)))priorRow.classList.add('before-group');
       priorRow=row;
       if(showDistrict){
-        if(district!==previousDistrict){row.before(districtBar(district,columns,counts.total));previousDistrict=district;previous=null;}
+        if(district!==previousDistrict){
+          const namedCount=showCommunity?counts.communities.size-Number(counts.communities.has('')):null;
+          row.before(districtBar(district,columns,counts.total,namedCount));
+          previousDistrict=district;previous=null;
+        }
       }
       if(!showCommunity)continue;
       if(community===previous)continue;previous=community;
@@ -17761,7 +17782,7 @@ function paintPropertyState(state){
         if(current.matches('button.cl-district-bar,.cl-editable')===editable)continue;
         // A full data or appearance redraw replaces the group cell and its cached control.
         const next=alternateGroupControl.get(cell)||(district
-          ?districtControl(row.dataset.district,false,row.dataset.groupCount)
+          ?districtControl(row.dataset.district,false,row.dataset.groupCount,row.dataset.communityCount)
           :buildBar(name,names,communities.get(name)||Array(slotCount).fill(''),appearance,false,displayOrder,row.dataset.groupCount));
         alternateGroupControl.set(cell,current);
         cell.replaceChildren(next);
