@@ -1654,10 +1654,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .nseg-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
   .nseg{min-width:0;}
   .nseg-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
-  .nseg-head .nseg-btns{margin-left:auto;}
-  /* 四鈕整組內縮，沿用原本的換行寬度，避免標題右側的負邊距碰到第一顆按鈕。 */
-  .nseg-head:has(> .nseg-btns > .nseg-tbtn){column-gap:1px;}
-  .nseg-head > .nseg-btns:has(> .nseg-tbtn){margin-inline-end:7px;max-width:calc(100% - 7px);}
+  /* 瀏覽和編輯的字級按鈕都內縮 7px，從欄間距扣回，保留原換行寬度。 */
+  .nseg-head:has(> .nseg-btns),.dtl-need-head:has(> .nseg-btns){column-gap:1px;}
+  .nseg-head > .nseg-btns,.dtl-need-head > .nseg-btns{margin-left:auto;margin-inline-end:7px;max-width:calc(100% - 7px);}
   .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline:2.5px;text-align:center;}
   .nseg-hbtn:is(.need-font-btn,.nseg-tbtn,.nseg-sbtn){color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
@@ -1693,7 +1692,6 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .fneed-head .nseg-hbtn{min-height:26px;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
   .dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
-  .dtl-need-head .nseg-btns{margin-left:auto;}
   .nseg-t{font-size:.8rem;font-weight:700;color:var(--accent-deep);outline:none;border-radius:6px;padding:2px 5px;margin:-2px -5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .nseg-t[contenteditable="true"]{border-bottom:1px dashed var(--border-2);cursor:text;}
   .nseg-t[contenteditable="false"]{border-bottom:1px solid transparent;}  /* 正常模式保留同樣 1px 高度,切換時標題列不跳 */
@@ -5897,7 +5895,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14Y";
+const APP_VERSION = "2026.12.14Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
