@@ -1475,6 +1475,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
     position:sticky;top:var(--need-head-top);z-index:2;min-width:0;
     background:var(--accent-tint);padding-block:6px 8px;margin:-6px 0 0;
   }
+  /* 直排讓位時，標題與內文一起移動，避免依原位置置頂後落到內文中央。 */
+  #tableWrap tr.needexp .nseg-grid.ordering-vertical > .nseg > .nseg-head{position:static;}
   #tableWrap tr.needexp.editing .nseg-head{background:var(--surface-3);}
   /* 聚焦光暈超出輸入框 3px。只遮住在工具列兩側的部分，不占欄寬。 */
   #tableWrap tr.needexp.editing .nseg:focus-within > .nseg-head{
@@ -5895,7 +5897,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AA";
+const APP_VERSION = "2026.12.14AB";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12169,7 +12171,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   d.events.abort();
   if(d.grip.hasPointerCapture(d.id))d.grip.releasePointerCapture(d.id);
   if(d.layer){
-   d.slot.remove();d.layer.remove();scope.classList.remove("ordering");
+   d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical");
    for(const el of segments){el.classList.remove("lifted");el.style.removeProperty("transform");}
   }
  }
@@ -12239,7 +12241,9 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
    d.grabY=grip.top-top+d.gripRatio*grip.height;
    d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
   }
-  scope.classList.add("ordering");src.classList.add("lifted");
+  scope.classList.add("ordering");
+  if(d.vertical)scope.classList.add("ordering-vertical");
+  src.classList.add("lifted");
   d.slot=node(scope,"div","need-order-slot");d.slot.setAttribute("aria-hidden","true");
   Object.assign(d.slot.style,{width:box.width+"px",height:box.height+"px"});
  }
