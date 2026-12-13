@@ -1467,12 +1467,19 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .needexp-wrap .nseg-btns{flex-wrap:wrap;max-width:100%;}
   /* 展開區只固定原資料列和本段工具。表頭及分組橫桿仍在上層。 */
   #tableWrap .tbody-wrap:has(tr.needexp){overflow-anchor:none;}
-  #tableWrap tr.exp-open{position:relative;z-index:6;}
+  #mark-outside .mark-action.need-pin-active{
+  position:sticky;top:var(--pin-top)!important;margin-top:var(--pin-origin);
+}
+#tableWrap tr.exp-open{position:sticky;top:var(--pin-top,auto);z-index:6;}
   #tableWrap tr.needexp .nseg-head{
     position:sticky;top:var(--need-head-top);z-index:2;
     background:var(--accent-tint);padding-block:6px 8px;margin:-6px 0 0;
   }
   #tableWrap tr.needexp.editing .nseg-head{background:var(--surface-3);}
+  /* 聚焦光暈超出輸入框 3px。只遮住在工具列兩側的部分，不占欄寬。 */
+  #tableWrap tr.needexp.editing .nseg:focus-within > .nseg-head{
+    box-shadow:-3px 0 var(--surface-3),3px 0 var(--surface-3);
+  }
   #tableWrap .needexp-wrap .nseg-ed{scroll-margin-top:calc(var(--need-head-top) + 46px);}
   @supports (grid-template-rows:subgrid){
     @container (min-width:829px){
@@ -1673,6 +1680,14 @@ async function openCommunityTarget(value,showOpenNotice=false){
     .dtl-need-head::after,.fneed-head::after{content:"";}
   }
   .dtl-need-head.note-at-top::after,.fneed-head.note-at-top::after{content:"";}
+  /* 置頂時遮住卡片輸入框外側的光暈，分隔線及陰影維持原寬。 */
+  #modalBg.card-edit .fneed-head::before{
+    position:absolute;inset:0 -3px;z-index:-2;pointer-events:none;background:var(--card);
+  }
+  @container card-note scroll-state(stuck:top){
+    .fneed-head::before{content:"";}
+  }
+  .fneed-head.note-at-top::before{content:"";}
   #modalBg.card-edit #modalTitle{display:flex;align-items:baseline;min-width:0;white-space:nowrap;}
   #modalTitle .fo-title-detail{min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis;}
   .fneed-head .nseg-hbtn{min-height:26px;}
@@ -5881,7 +5896,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14W";
+const APP_VERSION = "2026.12.14X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12716,33 +12731,53 @@ function syncNeedPin(pane,groups,headHeight){
     set(row,'--need-fold-width',foldWidth);
     set(row,'--need-delete',delWidth);
   }
-  if(needPin?.row===row && needPin.mark===mark &&
-      Math.abs(needPin.start-start)<.01 && Math.abs(needPin.distance-distance)<.01)return;
+  const pinTop=headHeight+inset;
+  if(needPin?.row===row && needPin.mark===mark && needPin.height===height &&
+     needPin.pinTop===pinTop && Math.abs(needPin.start-start)<.01 &&
+     Math.abs(needPin.distance-distance)<.01)return;
   clearNeedPin();
-  if(distance<=0)return;
-  const nodes=mark?[row,mark]:[row];
-  const pin=needPin={row,mark,start,distance};
-  if(window.ScrollTimeline && window.Animation && "rangeStart" in Animation.prototype){
-    const animations=[];
-    try{
-      const timeline=new ScrollTimeline({source:pane,axis:'block'});
-      const frames=[{transform:'translateY(0)'},{transform:'translateY('+distance+'px)'}];
-      const timing={timeline,fill:'both',duration:'auto',rangeStart:start+'px',rangeEnd:(start+distance)+'px'};
-      for(const node of nodes)animations.push(node.animate(frames,timing));
-      pin.stop=()=>animations.forEach(a=>a.cancel());
-      return;
-    }catch(_){animations.forEach(a=>a.cancel());}
+  if(distance<=0 || !height)return;
+
+  // 資料列和左側標記由瀏覽器直接置頂，避免滾輪回捲時逐幀抵消位移。
+  row.style.setProperty('--pin-top',pinTop+'px');
+  if(mark){
+    mark.style.setProperty('--pin-top',pinTop+'px');
+    mark.style.setProperty('--pin-origin',(pinTop+start)+'px');
+    mark.classList.add('need-pin-active');
   }
-  let last=-1;
-  function update(){
-    const dy=Math.max(0,Math.min(pane.scrollTop-start,distance));
+  const nodes=mark?[row,mark]:[row],end=start+distance,travel=pinTop+height;
+  const animations=[];
+  let last=0;
+  // 只有此筆明細結束時才往上離場，不遮住下一筆。
+  function exit(){
+    const dy=Math.min(travel,Math.max(0,pane.scrollTop-end));
     if(dy===last)return;
     last=dy;
-    for(const el of nodes)el.style.transform='translateY('+dy+'px)';
+    for(const node of nodes)node.style.transform=dy?'translateY(-'+dy+'px)':'';
   }
-  pane.addEventListener('scroll',update,{passive:true});
-  update();
-  pin.stop=()=>{pane.removeEventListener('scroll',update);nodes.forEach(el=>el.style.removeProperty('transform'));};
+  needPin={row,mark,start,distance,pinTop,height,stop(){
+    pane.removeEventListener('scroll',exit);
+    for(const animation of animations)animation.cancel();
+    for(const node of nodes){
+      node.style.removeProperty('--pin-top');
+      if(last)node.style.removeProperty('transform');
+    }
+    if(mark){
+      mark.classList.remove('need-pin-active');
+      mark.style.removeProperty('--pin-origin');
+    }
+  }};
+  if(window.ScrollTimeline && window.Animation && 'rangeStart' in Animation.prototype){
+    try{
+      const timeline=new ScrollTimeline({source:pane,axis:'block'});
+      const frames=[{transform:'none'},{transform:'translateY(-'+travel+'px)'}];
+      const timing={timeline,fill:'forwards',duration:'auto',rangeStart:end+'px',rangeEnd:(end+travel)+'px'};
+      for(const node of nodes)animations.push(node.animate(frames,timing));
+      return;
+    }catch(_){for(const animation of animations)animation.cancel();}
+  }
+  pane.addEventListener('scroll',exit,{passive:true});
+  exit();
 }
 
 
