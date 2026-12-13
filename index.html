@@ -1214,7 +1214,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .cover-vt button:active{background:rgba(255,255,255,.2);transform:scale(.99);}
   .ctrl-right{display:flex;align-items:center;gap:8px;}
   /* 列表頁檢視切換:一顆按鈕(顯示「切過去」的檢視圖示),省空間(與客戶總覽同款) */
-  .view-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:border-color .15s,color .15s,transform .1s;}
+  .view-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:transform .1s;}
   .view-btn svg{width:18px;height:18px;}
   @media (hover:hover){ .view-btn:hover{border-color:var(--border-2);color:var(--accent-deep);} }
   .view-btn:active{transform:scale(.94);}
@@ -5725,7 +5725,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14D";
+const APP_VERSION = "2026.12.14E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
