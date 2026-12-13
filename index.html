@@ -1613,7 +1613,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .nseg{min-width:0;}
   .nseg-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
   .nseg-head .nseg-btns{margin-left:auto;}
-  .nseg-hbtn.need-font-btn{color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
+  .nseg-hbtn:is(.need-font-btn,.nseg-tbtn,.nseg-sbtn){color:var(--ink);font-weight:500;min-height:26px;touch-action:manipulation;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
   .fneed-head .nseg-hbtn{min-height:26px;}
@@ -5753,7 +5753,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14N";
+const APP_VERSION = "2026.12.14O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
