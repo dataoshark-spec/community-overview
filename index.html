@@ -1465,8 +1465,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #statusHideChoices label{min-width:0;overflow-wrap:anywhere;}
   #statusHideChoices input{flex:none;}
   .exp-focus-btn{display:none;}
-  .table-tools .exp-focus-btn,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:color .15s,background-color .15s,border-color .15s;}
-  .exp-focus-btn:is(.discreet-toggle,#statusHideBtn){transition:none;}
+  .table-tools .exp-focus-btn,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:none;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on{background:var(--accent);border-color:var(--accent);color:#27353D;}
   @media (hover:hover){ .table-tools .exp-focus-btn:not(.on):hover,.exp-focus-btn:where(.discreet-toggle,#statusHideBtn):not(.on):hover{border-color:var(--border-2);} }
@@ -5725,7 +5724,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14A";
+const APP_VERSION = "2026.12.14B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
