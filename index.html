@@ -1218,8 +1218,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   @media (hover:hover){ .view-btn:hover{border-color:var(--border-2);color:var(--accent-deep);} }
   .view-btn:active{transform:scale(.94);}
   /* 正常/編輯切換:一顆鉛筆鈕,編輯中反白 */
-  .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;}
-  #listToolbar.table-tools #modeBtn{transition:transform .1s;}
+  .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:transform .1s;}
   .mode-btn svg{width:18px;height:18px;}
   .mode-btn.on{background:var(--ink);border-color:var(--ink);color:#fff;}
   [data-theme="dark"] .mode-btn.on{background:var(--accent);border-color:var(--accent);color:var(--paper);}
@@ -5726,7 +5725,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.13AS";
+const APP_VERSION = "2026.12.14A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
