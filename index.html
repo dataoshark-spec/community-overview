@@ -1929,11 +1929,11 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 .note-compact :is(.nseg-head,.dtl-need-head)::after,.note-compact .fneed-head::before{content:none!important}
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){
   box-sizing:border-box;flex:none;min-height:0;line-height:1.62;
-  /* 同次拖曳共用兩行高度，小字多出的空間放在下內距，第三行仍在內容裁切區外。 */
+  /* 以最大字級的兩行決定共同高度，各段只顯示放得下的完整行，剩餘空間留在下內距。 */
   --preview-space:var(--note-preview-lines,2lh);
-  height:calc(var(--preview-space) + 14px);padding:6px 10px max(6px,calc(var(--preview-space) + 6px - 2lh));
+  height:calc(var(--preview-space) + 14px);padding:6px 10px max(6px,calc(var(--preview-space) + 6px - var(--note-preview-count,2) * 1lh));
   border:1px solid var(--line);box-shadow:none;overflow:clip;overflow-clip-margin:content-box;white-space:pre-wrap;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-overflow:ellipsis
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--note-preview-count,2);line-clamp:var(--note-preview-count,2);text-overflow:ellipsis
 }
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed) :is(.need-h,.nh){font-size:inherit}
 .need-order-float.note-preview :is(.needexp-ed,.fneed-ed){background:var(--surface-1)}
@@ -5951,7 +5951,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AE";
+const APP_VERSION = "2026.12.14AF";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12229,6 +12229,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
    if(d.compact){
     scope.style.removeProperty("--note-preview-lines");
+    for(const seg of segments)seg.style.removeProperty("--note-preview-count");
     scope.style.removeProperty("min-height");scope.style.removeProperty("padding-top");
     d.pane.scrollTop=d.returnTop;d.pane.scrollLeft=d.returnLeft;
    }
@@ -12293,8 +12294,11 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   scope.style.minHeight=initial.height+"px";
   scope.classList.add("note-compact");
   // 三段套用相同的預覽行距。讀取畫面上的實際行高，包含空欄、表單草稿和短螢幕設定。
-  const maxLine=Math.max(...segments.map(seg=>parseFloat(getComputedStyle(seg.querySelector(".needexp-ed,.fneed-ed")).lineHeight)));
-  d.previewLines=Math.ceil(maxLine*2)+"px";
+  const heights=segments.map(seg=>parseFloat(getComputedStyle(seg.querySelector(".needexp-ed,.fneed-ed")).lineHeight));
+  const available=Math.ceil(Math.max(...heights)*2);
+  d.previewLines=available+"px";
+  // 浮動段由來源整段複製，會帶著這次的行數。
+  segments.forEach((seg,i)=>seg.style.setProperty("--note-preview-count",Math.floor(available/heights[i])));
   scope.style.setProperty("--note-preview-lines",d.previewLines);
   let r=rect(scope);
   d.boxes=new Map(d.original.map(sg=>{
