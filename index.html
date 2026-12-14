@@ -1612,7 +1612,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .dtl-basic .dtl-third .dtl-k,
   .dtl-basic [data-community-field="addr"] > .dtl-k{min-width:0}
   #detailTitle .dtl-copy{margin:0;padding:0}
-  #detailTitle .dtl-name{overflow-wrap:anywhere}
+  #detailTitle .dtl-title-text{min-width:0;overflow-wrap:anywhere}
+  #detailTitle .dtl-view-label{color:var(--ink-soft);font:inherit;font-weight:400;white-space:nowrap}
   #detailTitle .dtl-cat{padding:2px 8px;max-width:40%;overflow-wrap:anywhere}
   .dtl-basic [data-community-field="price"] .dtl-v{font-weight:700}
   .dtl-basic .dtl-address{
@@ -6007,7 +6008,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AM";
+const APP_VERSION = "2026.12.14AN";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11312,7 +11313,8 @@ function renderDetailBody(d, areaExpanded=false){
   const name = visible.has("name") ? communityFieldValue(d,"name") : "";
   const status = visible.has("status") ? communityFieldValue(d,"status") : "";
   const title = document.getElementById("detailTitle");
-  title.innerHTML = (name ? `<span class="dtl-name dtl-copy" data-community-field="name" data-copy="${esc(name)}">${esc(name)}</span>` : "<span>物件明細</span>") +
+  const titleName = name ? `<span class="dtl-name dtl-copy" data-community-field="name" data-copy="${esc(name)}">${esc(name)}</span>` : "<span>物件明細</span>";
+  title.innerHTML = `<span class="dtl-title-text">${titleName} <span class="dtl-view-label">查看</span></span>` +
     (status ? `<span class="dtl-cat dtl-copy" data-community-field="status" data-copy="${esc(status)}">${esc(status)}</span>` : "");
   if (!visible.size){
     body.innerHTML = '<p class="discreet-empty">明細欄位已全部隱藏</p>';
