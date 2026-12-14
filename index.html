@@ -1928,7 +1928,10 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 }
 .note-compact :is(.nseg-head,.dtl-need-head)::after,.note-compact .fneed-head::before{content:none!important}
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){
-  box-sizing:border-box;flex:none;min-height:0;line-height:1.62;height:calc(2lh + 14px);padding:6px 10px;
+  box-sizing:border-box;flex:none;min-height:0;line-height:1.62;
+  /* 同次拖曳共用兩行高度，小字多出的空間放在下內距，第三行仍在內容裁切區外。 */
+  --preview-space:var(--note-preview-lines,2lh);
+  height:calc(var(--preview-space) + 14px);padding:6px 10px max(6px,calc(var(--preview-space) + 6px - 2lh));
   border:1px solid var(--line);box-shadow:none;overflow:clip;overflow-clip-margin:content-box;white-space:pre-wrap;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-overflow:ellipsis
 }
@@ -5948,7 +5951,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AD";
+const APP_VERSION = "2026.12.14AE";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12225,6 +12228,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(d.layer){
    d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
    if(d.compact){
+    scope.style.removeProperty("--note-preview-lines");
     scope.style.removeProperty("min-height");scope.style.removeProperty("padding-top");
     d.pane.scrollTop=d.returnTop;d.pane.scrollLeft=d.returnLeft;
    }
@@ -12288,6 +12292,10 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.returnTop=pane.scrollTop;d.returnLeft=pane.scrollLeft;
   scope.style.minHeight=initial.height+"px";
   scope.classList.add("note-compact");
+  // 三段套用相同的預覽行距。讀取畫面上的實際行高，包含空欄、表單草稿和短螢幕設定。
+  const maxLine=Math.max(...segments.map(seg=>parseFloat(getComputedStyle(seg.querySelector(".needexp-ed,.fneed-ed")).lineHeight)));
+  d.previewLines=Math.ceil(maxLine*2)+"px";
+  scope.style.setProperty("--note-preview-lines",d.previewLines);
   let r=rect(scope);
   d.boxes=new Map(d.original.map(sg=>{
    const b=rect(sections.get(sg));return [sg,{dx:0,dy:b.top-r.top,width:b.width,height:b.height}];
@@ -12317,6 +12325,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.layer.inert=true;d.layer.setAttribute("aria-hidden","true");
   const ghost=d.ghost=src.cloneNode(true);
   ghost.className=d.compact?"need-order-float note-preview":"need-order-float";
+  if(d.compact)ghost.style.setProperty("--note-preview-lines",d.previewLines);
   ghost.removeAttribute("data-need-font-seg");
   for(const el of ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    el.removeAttribute("contenteditable");el.removeAttribute("id");el.removeAttribute("tabindex");
