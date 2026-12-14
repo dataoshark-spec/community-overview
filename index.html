@@ -1929,6 +1929,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 .note-compact>.lifted{opacity:0}
 .note-compact>[data-need-font-seg]:not(.lifted){transition:transform .18s cubic-bezier(.2,.7,.3,1)}
 @media(prefers-reduced-motion:reduce){.note-compact>[data-need-font-seg]:not(.lifted){transition:none}}
+.ordering.order-reset>[data-need-font-seg]:not(.lifted){transition:none}
 .note-compact>[data-need-font-seg],.need-order-float.note-preview{
   display:flex;flex-direction:column;gap:5px;box-sizing:border-box;flex:none;padding:6px 5px;min-width:0;border:0;border-radius:15px
 }
@@ -6008,7 +6009,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AO";
+const APP_VERSION = "2026.12.14AP";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12299,7 +12300,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.events.abort();d.grip.classList.remove("note-pressed");
   if(d.grip.hasPointerCapture(d.id))d.grip.releasePointerCapture(d.id);
   if(d.layer){
-   d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
+   d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact","order-reset");
    if(d.compact){
     for(const link of d.clippedLinks||[])link.classList.remove("note-clip-link");
     scope.style.removeProperty("--note-preview-lines");
@@ -12444,6 +12445,14 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  function lift(d){
   const src=sections.get(d.sg);
   if(d.compact)compactNotes(d);
+  // 依另外兩段實際尺寸排出三個可插入的起點，不讀取讓位動畫中的座標。
+  const first=d.boxes.get(d.original[0]);
+  d.stops=[d.vertical?first.dy:first.dx];
+  for(const sg of d.original){
+   if(sg===d.sg)continue;
+   const b=d.boxes.get(sg);
+   d.stops.push(d.stops[d.stops.length-1]+(d.vertical?b.height:b.width)+d.gap);
+  }
   const box=d.boxes.get(d.sg);
   const content=".needexp-ed,.fneed-ed",style=getComputedStyle(src.querySelector(content));
   const textStyle={fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color};
@@ -12498,16 +12507,30 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    :d.x>=Math.max(r.left,p.left)&&d.x<Math.min(r.right,p.right)
    &&d.y>=Math.max(r.top-6,p.top)&&d.y<Math.min(r.bottom,p.bottom);
   const handle=v?null:rect(d.grip);
-  // 以未移位的三個區域判定落點，避免其他兩段動畫時來回跳動。
-  const axis=v?d.y-r.top:d.x-r.left;
-  const to=d.original.findIndex(s=>{
-   const b=d.boxes.get(s);return axis<=(v?b.dy+b.height:b.dx+b.width)+d.gap/2;
-  });
-  const index=inside?(to<0?2:to):-1;
+  const left=v?r.left:clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
+  // 只限制把手所在列。長段的下緣交給可見範圍裁切，避免預覽跳離原標題。
+  const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
+           :clamp(handle.top+d.gripRatio*handle.height-d.grabY,p.top-d.gripTop,p.bottom-d.gripBottom-1);
+  // 用浮動段的實際起點決定最近的空位。橫排的浮層左右各多 8px。
+  const axis=v?y-r.top:left+8-r.left;
+  let index=-1;
+  if(inside){
+   index=d.index>=0?d.index:d.original.indexOf(d.sg);
+   for(let i=0;i<d.stops.length;i++){
+    if(Math.abs(axis-d.stops[i])<Math.abs(axis-d.stops[index]))index=i;
+   }
+  }
   if(index!==d.index){
+   // 跨界時立即還原或重建空位，保留指標捕捉，區內正常讓位仍有動畫。
+   scope.classList.toggle("order-reset",!inside||d.index===-1);
+   if(!inside||d.index===-1){
+    d.layer.style.display=inside?"":"none";
+    d.slot.hidden=!inside;
+    sections.get(d.sg).classList.toggle("lifted",inside);
+   }
    d.next=inside?insert(d.original,d.sg,index):null;
    d.index=index;
-   let cursor=d.offset||0;
+   let cursor=d.stops[0];
    for(const sg of d.next||d.original){
     const b=d.boxes.get(sg);
     if(sg===d.sg){
@@ -12519,10 +12542,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     cursor+=(v?b.height:b.width)+d.gap;
    }
   }
-  const left=v?r.left:clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
-  // 只限制把手所在列。長段的下緣交給可見範圍裁切，避免預覽跳離原標題。
-  const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
-           :clamp(handle.top+d.gripRatio*handle.height-d.grabY,p.top-d.gripTop,p.bottom-d.gripBottom-1);
+  if(!inside){d.speed=d.direction=0;d.dragTop=undefined;cancelAnimationFrame(d.frame);d.frame=0;return;}
   const clip="inset("+p.top+"px 0 "+Math.max(0,innerHeight-p.bottom)+"px 0)";
   if(clip!==d.clip)d.layer.style.clipPath=d.clip=clip;
   if(!v){
@@ -12534,6 +12554,9 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   // 三段直排時，手指停在可見邊緣也持續往下一段捲，不跨到其他物件。
   d.speed=0;
   if(v&&inside){
+   // 靠邊時把手會被限制在可見區。浮層真正往回移動後才反轉自動捲動。
+   const dy=d.dragTop===undefined?d.y-d.y0:y-d.dragTop;
+   if(Math.abs(dy)>1){d.direction=Math.sign(dy);d.dragTop=y;}
    const edge=Math.min(48,(p.bottom-p.top)/4);
    const first=r.top+(d.offset||0),last=d.compact?first+d.total:r.bottom;
    if(d.direction>0&&d.y>p.bottom-edge)d.speed=Math.min(13,(d.y-p.bottom+edge)*.27,Math.max(0,last-p.bottom+4));
@@ -12553,8 +12576,6 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   begin();suppressClick=false;if(cardMenu||phoneTextLayout.matches)btn.classList.add("note-pressed");
   const d=capture(e,btn,(d,ev)=>{
    if(!d.layer){releaseFormSelection(d,ev);lift(d);}
-   const dy=ev.clientY-(d.y??d.y0);
-   if(Math.abs(dy)>1)d.direction=Math.sign(dy);
    d.x=ev.clientX;d.y=ev.clientY;draw(d);
   },d=>{
    suppressClick=!!dismiss||d.moved;cleanup();
