@@ -1860,7 +1860,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 .fneed-head .need-order-title{flex:1;min-width:76px}
 .need-order-title .nseg-t{min-width:0;overflow-wrap:anywhere}
 .need-order-handle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--text-faint);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.need-order-handle:hover,.need-order-handle:focus-visible{color:var(--accent-deep);background:var(--surface-2);outline:2px solid var(--accent);outline-offset:1px}
+.need-order-handle:focus-visible{color:var(--accent-deep);background:var(--surface-2);outline:2px solid var(--accent);outline-offset:1px}
 .need-order-handle:active{cursor:grabbing}
 /* 表格註欄排序。拖動期間只做位移，不改變原本三欄的排版。 */
 .nseg-grid.ordering{position:relative;cursor:grabbing;user-select:none}
@@ -1874,7 +1874,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
 .need-order-float .need-order-handle{color:var(--accent-deep);outline:0;background:none}
 .need-order-float .nseg-ed{background:var(--surface-1);border:0;box-shadow:none;min-height:0;white-space:pre-wrap}
 dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);overscroll-behavior:contain;overflow:auto;padding:16px;margin:auto;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:19px;box-shadow:0 18px 45px #10203230;font-weight:500;font-family:inherit;font-size:14px;line-height:1.45}
-.need-order-mini::backdrop{background:#091a2e38}
+.need-order-scrim{position:fixed;inset:0;z-index:20000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#091a2e38;overscroll-behavior:contain;overflow:hidden;touch-action:pan-y}
+.need-order-scrim>dialog.need-order-mini{position:relative;inset:auto;touch-action:pan-y}
+.need-order-mini.pointer-entry .mini-grip:focus-visible{outline:none;box-shadow:none}
 .need-order-mini h3{margin:0;font-size:17px;font-weight:700}
 .need-order-mini p{font-size:13px;color:var(--ink-soft);margin:5px 0 13px}
 .need-order-mini button{margin:0;appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:inherit;background:transparent;border:0;color:inherit;border-radius:9px;width:32px;height:36px;padding:0;touch-action:manipulation}
@@ -1883,7 +1885,8 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 .need-order-mini button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:1px}
 .need-order-mini .mini-list{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
 .need-order-mini .mini-row{position:relative;min-width:0;display:flex;align-items:center;padding:5px 5px 5px 2px;box-sizing:border-box;border-radius:11px;border:1px solid var(--line);height:57px;background:var(--card);gap:3px;touch-action:none;user-select:none;cursor:grab}
-.need-order-mini .mini-grip{color:var(--ink-soft);height:44px;touch-action:none;cursor:grab}
+.need-order-mini .mini-grip:hover:not(:disabled){background:none}
+.need-order-mini .mini-grip{-webkit-tap-highlight-color:transparent;color:var(--ink-soft);height:44px;touch-action:none;cursor:grab}
 .need-order-mini .mini-text{flex:1;min-width:0;text-align:left}
 .need-order-mini .mini-text>*{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;line-height:1.5}
 .need-order-mini .mini-text strong{font-size:14px}
@@ -1938,6 +1941,8 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed) :is(.need-h,.nh){font-size:inherit}
 .need-order-float.note-preview :is(.needexp-ed,.fneed-ed){background:var(--surface-1)}
 :is(.note-compact,.need-order-float.note-preview) :is(.dtl-empty,.tneed-ph){display:none}
+/* Keep the next line's inline decoration inside its own line during preview. */
+:is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed)>div{overflow:clip}
 .note-compact [contenteditable]{caret-color:transparent}
 .note-compact .need-order-slot{background:color-mix(in srgb,var(--accent-deep) 9%,transparent)}
 @media(max-width:360px){
@@ -5727,11 +5732,11 @@ function createStore(storage){
    if(done){try{if(rawEntries().some(e=>e.key!==KEY))setTimeout(()=>{compact().catch(noteError)},0)}catch(e){noteError(e)}}
   }
  }
- // A simple text edit has one field clock and one undo entry. Take the shorter
+ // A simple text or note order edit has one field clock and one undo entry. Take the shorter
  // path only when the complete durable baseline and every other input still match.
- function commitSingleText(next,submitted,base,latest,opts){
+ function commitSingleField(next,submitted,base,latest,opts){
   const {id,field}=opts.edit;
-  if(!['addr','note','note2','note3','t1','t2','t3'].includes(field) ||
+  if(!['addr','note','note2','note3','t1','t2','t3','noteOrder'].includes(field) ||
      !base || latest.settings._updatedAt!==latest.settingsTs || JSON.stringify(base)!==JSON.stringify(latest))return null;
   for(const key of ['resetAt','catsTs','settingsTs','cats','settings','deleted']){
    if(JSON.stringify(next[key])!==JSON.stringify(latest[key]))return null;
@@ -5740,7 +5745,12 @@ function createStore(storage){
   const index=next.items.findIndex(row=>row.id===id);
   if(index<0||latest.items[index].id!==id)return null;
   const before=latest.items[index],candidate=submitted.find(row=>row.id===id);
-  if(!candidate||typeof candidate[field]!=="string"||candidate[field]===before[field])return null;
+  if(!candidate)return null;
+  if(field==="noteOrder"){
+   // Use only a validated permutation. All other changes still take the full merge path.
+   if(!Array.isArray(candidate.noteOrder)||JSON.stringify(candidate.noteOrder)!==JSON.stringify(next.items[index].noteOrder)||
+      JSON.stringify(candidate.noteOrder)===JSON.stringify(before.noteOrder))return null;
+  }else if(typeof candidate[field]!=="string"||candidate[field]===before[field])return null;
   if(JSON.stringify({...candidate,[field]:before[field],updatedAt:before.updatedAt})!==JSON.stringify(before))return null;
   if(next.items.some((row,i)=>i!==index&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
   const [after]=track([{...before,[field]:candidate[field]}],[before],Date.now());
@@ -5748,6 +5758,7 @@ function createStore(storage){
   saved.items[index]=after;
   const oldRow={...latest,items:[before]},newRow={...saved,items:[after]};
   writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order));
+  if(field==="noteOrder")opts.edit.orderOnly=true;
   return clone(saved);
  }
  function commit(next,opts){
@@ -5759,7 +5770,7 @@ function createStore(storage){
   try{snap=capture(!!opts.recover)}catch(e){blocked=true;throw e}
   const latest=snap.state||current,base=(opts.updateLatest||opts.move)?latest:current;
   if(opts.edit&&opts.history&&opts.track&&!opts.move&&!opts.recover&&!opts.updateLatest){
-   const saved=commitSingleText(next,submitted,base,latest,opts);
+   const saved=commitSingleField(next,submitted,base,latest,opts);
    if(saved)return saved;
   }
   const replay=opts.move?historyMove(latest,history,opts):null;
@@ -5952,7 +5963,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AG";
+const APP_VERSION = "2026.12.14AH";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6335,6 +6346,10 @@ function persistLocal(opts){
     items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
     window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
     visiblePreferences=PropertyCore.clone(shown);window._saveBlocked=false;
+    // The expanded table and its summary already render this isolated change.
+    // Recheck durable data as usual. A concurrent change still requires a full refresh.
+    if(opts.edit?.orderOnly&&viewMode==="table"&&propertySignature(previous)===lastAppliedPropertySignature)
+      lastAppliedPropertySignature=propertySignature(state);
     window.queuePropertyRefresh?.();
     if(opts.onCommunitySaved)queueMicrotask(opts.onCommunitySaved);
     return true;
@@ -10680,7 +10695,7 @@ window.addEventListener("keydown", e => {
 }, true);
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab" || e.target.closest?.('#imageExportPreview[open]')) return;
-  if (needOrderBusy && e.target.closest(".need-order-menu")) return;
+  if (needOrderBusy && e.target.closest(".need-order-menu,.need-order-mini")) return;
   if (tCellIsEditing(e.target) && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey){
     e.preventDefault();
     if (!tNavGrid(e.target,0,e.shiftKey ? -1 : 1)) tCellExitEdit(e.target);
@@ -12183,8 +12198,8 @@ function commitNeedOrder(id,order){
  const next=PropertyCore.noteOrder(order);
  if(JSON.stringify(needOrder(it))===JSON.stringify(next))return true;
  it.noteOrder=next;it.updatedAt=Date.now();
- if(!saveItems())return false;
- onLocalChange("data");refreshNeedSummary(it,true);return true;
+ if(!saveTableEdit(id,"noteOrder"))return false;
+ refreshNeedSummary(items.find(row=>row.id===id)||it,true);return true;
 }
 // 三段共用插入排序。卡片和表格各自保留短按選單及原來的儲存方式。
 function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,cardMenu){
@@ -12211,7 +12226,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const options={signal:session.signal,capture:true};
   window.addEventListener("keydown",e=>{
    if(e.key==="Escape"){
-    e.stopImmediatePropagation();e.preventDefault();cleanup();
+    e.stopImmediatePropagation();e.preventDefault();
+    if(drag&&mini)abortPointer();else cleanup(true);
    }else if(drag){e.preventDefault();e.stopImmediatePropagation();}
   },options);
   window.addEventListener("blur",e=>{if(e.target===window)cleanup();},options);
@@ -12220,10 +12236,10 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    const d=drag;if(!d)return;
    // 收鍵盤只改變可用高度時，沿用當次預覽和落點，僅更新浮層位置。
    if(d.keyboardWidth===innerWidth&&d.layer)draw(d);
-   else cleanup();
+   else abortPointer();
   },options);
   window.addEventListener("pointerdown",e=>{
-   if(drag||!e.isPrimary){e.stopImmediatePropagation();e.preventDefault();cleanup();}
+   if(drag||!e.isPrimary){e.stopImmediatePropagation();e.preventDefault();abortPointer();}
   },options);
  }
  function endDrag(){
@@ -12243,13 +12259,18 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    for(const el of segments){el.classList.remove("lifted");el.style.removeProperty("transform");}
   }
  }
- function cleanup(){
+ function abortPointer(){
+  // A cancelled gesture discards only the in-flight move, not the dialog draft.
+  if(mini){endDrag();mini.reset();}else cleanup();
+ }
+ function cleanup(keyboard=false){
   if(drag)suppressClick=true;
   endDrag();session?.abort();session=null;
   if(mini){
-   const {dialog,btn}=mini;mini=null;
-   btn.setAttribute("aria-expanded","false");dialog.close();dialog.remove();
-   if(btn.isConnected)btn.focus({preventScroll:true});
+   const {dialog,btn,scrim}=mini;mini=null;
+   btn.setAttribute("aria-expanded","false");dialog.close();scrim.remove();
+   if(keyboard===true&&btn.isConnected)btn.focus({preventScroll:true});
+   else if(document.activeElement===btn)btn.blur();
   }
   if(closeNeedOrderUI===cleanup){closeNeedOrderUI=()=>{};needOrderBusy=false;}
  }
@@ -12280,17 +12301,19 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    ev.preventDefault();d.moved=true;move(d,ev);
   },options);
   grip.addEventListener("touchmove",ev=>{
-   if(ev.touches.length>1)cleanup();
+   if(ev.touches.length>1)abortPointer();
    else if(d.moved&&ev.cancelable)ev.preventDefault();
   },{...options,passive:false});
   grip.addEventListener("pointerup",ev=>{
    if(ev.pointerId!==d.id)return;
    ev.stopPropagation();
-   if(d.moved)move(d,ev);
+   if(d.moved||Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)>=5){
+    d.moved=true;move(d,ev);
+   }
    endDrag();finish(d);
   },options);
   for(const name of ["lostpointercapture","pointercancel"])grip.addEventListener(name,ev=>{
-   if(ev.pointerId===d.id)cleanup();
+   if(ev.pointerId===d.id)abortPointer();
   },options);
   return d;
  }
@@ -12299,7 +12322,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const pane=d.pane,initial=rect(scope);
   d.returnTop=pane.scrollTop;d.returnLeft=pane.scrollLeft;
   scope.style.minHeight=initial.height+"px";
-  scope.classList.add("note-compact");
+  scope.classList.add("note-compact","ordering","ordering-vertical");
   if(d.keyboardWidth!==undefined){
    // 只鎖定本次拖曳。下次再拖會依當時的視窗高度取新的行距。
    d.leading=matchMedia("(max-height:655px)").matches?"1.36":"1.62";
@@ -12330,13 +12353,13 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const top=clamp(d.y0-grab,start-Math.max(0,d.total-(p.bottom-start)),Math.max(start,p.bottom-d.total));
   if(top<r.top){pane.scrollTop+=r.top-top;r=rect(scope);}
   d.offset=Math.max(0,top-r.top);
-  scope.style.paddingTop=d.offset+"px";
+  if(d.offset)scope.style.paddingTop=d.offset+"px";
   for(const b of d.boxes.values())b.dy+=d.offset;
  }
  function releaseFormSelection(d,ev){
-  if(!scope.classList.contains("f-need3"))return;
+  if(!scope.matches(".f-need3,.nseg-grid"))return;
   const active=document.activeElement;
-  if(scope.contains(active)&&active.matches(".fneed-t,.fneed-ed")){
+  if(scope.contains(active)&&active.matches(".fneed-t,.fneed-ed,.nseg-t,.nseg-ed")){
    if(ev.pointerType==="touch")d.keyboardWidth=innerWidth;
    // 先讓瀏覽器完成組字和原有的失焦處理，再收起 input 或富文字選取。
    active.blur();
@@ -12366,12 +12389,12 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   ghost.style.width=(box.width+(d.compact?0:16))+"px";d.layer.appendChild(ghost);
   if(d.vertical){
    ghost.style.transformOrigin="50% 0";
+   if(d.compact)Object.assign(ghost.style,{left:"0px",top:"0px",height:box.height+"px",willChange:"transform"});
    const grip=rect(ghost.querySelector(".need-order-handle")),top=rect(ghost).top;
    d.grabY=grip.top-top+d.gripRatio*grip.height;
    d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
   }
-  scope.classList.add("ordering");
-  if(d.vertical)scope.classList.add("ordering-vertical");
+  if(!d.compact){scope.classList.add("ordering");if(d.vertical)scope.classList.add("ordering-vertical");}
   src.classList.add("lifted");
   d.slot=node(scope,"div","need-order-slot");d.slot.setAttribute("aria-hidden","true");
   Object.assign(d.slot.style,{width:box.width+"px",height:box.height+"px"});
@@ -12379,7 +12402,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  function bounds(pane){
   const p=rect(pane);
   let top=Math.max(0,p.top);
-  for(const el of pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned,tr.exp-open")){
+  if(!cardMenu)for(const el of pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned,tr.exp-open")){
    const b=rect(el);
    if(b.top<=top+2)top=Math.max(top,b.bottom);
   }
@@ -12395,8 +12418,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    const b=d.boxes.get(s);return axis<=(v?b.dy+b.height:b.dx+b.width)+d.gap/2;
   });
   const index=inside?(to<0?2:to):-1;
-  d.next=inside?insert(d.original,d.sg,index):null;
   if(index!==d.index){
+   d.next=inside?insert(d.original,d.sg,index):null;
    d.index=index;
    let cursor=d.offset||0;
    for(const sg of d.next||d.original){
@@ -12415,8 +12438,10 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const height=d.compact?box.height:v?box.height+12:Math.min(box.height+12,Math.max(74,(p.bottom-p.top)*.72));
   const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
            :clamp(r.top-15,p.top+1,p.bottom-height-1);
-  d.layer.style.clipPath="inset("+p.top+"px 0 "+Math.max(0,innerHeight-p.bottom)+"px 0)";
-  Object.assign(d.ghost.style,{left:(left-(d.compact?0:8))+"px",top:y+"px",height:height+"px"});
+  const clip="inset("+p.top+"px 0 "+Math.max(0,innerHeight-p.bottom)+"px 0)";
+  if(clip!==d.clip)d.layer.style.clipPath=d.clip=clip;
+  if(d.compact)d.ghost.style.transform="translate3d("+left+"px,"+y+"px,0) scale(.98)";
+  else Object.assign(d.ghost.style,{left:(left-8)+"px",top:y+"px",height:height+"px"});
   // 三段直排時，手指停在可見邊緣也持續往下一段捲，不跨到其他物件。
   d.speed=0;
   if(v&&inside){
@@ -12434,6 +12459,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  }
  function start(e,sg,btn){
   if(e.button!==0||!e.isPrimary||window._saveBlocked)return;
+  const dismiss=cardMenu&&btn.getAttribute("aria-expanded")==="true";
+  if(document.activeElement?.matches(".need-order-handle"))document.activeElement.blur();
   begin();suppressClick=false;if(cardMenu||phoneTextLayout.matches)btn.classList.add("note-pressed");
   const d=capture(e,btn,(d,ev)=>{
    if(!d.layer){releaseFormSelection(d,ev);lift(d);}
@@ -12441,7 +12468,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    if(Math.abs(dy)>1)d.direction=Math.sign(dy);
    d.x=ev.clientX;d.y=ev.clientY;draw(d);
   },d=>{
-   suppressClick=d.moved;cleanup();
+   suppressClick=!!dismiss||d.moved;cleanup();
    if(d.moved)apply(d.next,sg,false,d);
   });
   const r=rect(scope);
@@ -12456,76 +12483,120 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(d.vertical){const grip=rect(btn);d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);}
   d.pane.addEventListener("scroll",()=>{if(d.layer)draw(d);},{passive:true,signal:d.events.signal});
  }
- function openMini(sg,btn){
+ function openMini(sg,btn,keyboard){
   begin();btn.setAttribute("aria-expanded","true");
-  const dialog=node(document.body,"dialog","need-order-mini");
-  mini={dialog,btn};dialog.setAttribute("aria-label","調整順序");
+  const scrim=node(document.body,"div","need-order-scrim");
+  const dialog=node(scrim,"dialog","need-order-mini");
+  dialog.setAttribute("aria-modal","true");
+  dialog.classList.toggle("pointer-entry",!keyboard);
+  mini={dialog,btn,scrim,reset:()=>render(true)};dialog.setAttribute("aria-label","調整順序");
   node(dialog,"h3","","調整順序");node(dialog,"p","","拖曳整列或按箭頭，調整三段的顯示順序。");
   const list=node(dialog,"div","mini-list"),footer=node(dialog,"div","mini-footer"),rows=new Map();
   let draft=sequence(),active=sg;
-  function render(){
+  const motion=new Map();
+  function stopMotion(){
+   for(const animation of motion.values())animation.cancel();
+   motion.clear();
+  }
+  function render(animate=false){
+   // Read each visual position before changing the DOM so quick reversals stay continuous.
+   const smooth=animate&&list.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches;
+   const old=smooth?draft.map(n=>rect(rows.get(n)).top):null;
+   stopMotion();
    for(const [i,n] of draft.entries()){
     const row=rows.get(n);row.classList.toggle("picked",n===active);
     row.classList.remove("slide","dragging");row.style.removeProperty("transform");
     row.querySelector(".up").disabled=i===0;row.querySelector(".down").disabled=i===2;
-    list.appendChild(row);
+    if(list.children[i]!==row)list.insertBefore(row,list.children[i]);
+   }
+   if(smooth){
+    const shifts=draft.map((n,i)=>old[i]-rect(rows.get(n)).top);
+    for(const [i,n] of draft.entries())if(Math.abs(shifts[i])>.5){
+     motion.set(n,rows.get(n).animate([{transform:"translateY("+shifts[i]+"px)"},{transform:"none"}],
+      {duration:160,easing:"cubic-bezier(.2,.7,.3,1)"}));
+    }
    }
   }
-  function nudge(n,step){
+  function nudge(n,step,keyboard){
    const index=draft.indexOf(n)+step;
    if(drag||index<0||index>=draft.length)return;
-   active=n;draft=insert(draft,n,index);render();
-   rows.get(n).querySelector(".mini-grip").focus({preventScroll:true});
+   active=n;draft=insert(draft,n,index);render(true);
+   if(keyboard)rows.get(n).querySelector(".mini-grip").focus({preventScroll:true});
   }
   for(const n of draft){
    const source=sections.get(n),name=source.querySelector(".nseg-t").textContent.trim()||needTitle(readRecord(),n);
    const row=node(list,"div","mini-row"),grip=node(row,"button","mini-grip"),text=node(row,"div","mini-text");
    rows.set(n,row);grip.innerHTML=btn.innerHTML;grip.setAttribute("aria-label","拖曳"+name);
-   node(text,"strong","",name);node(text,"span","",source.querySelector(".nseg-ed").innerText.trim().split("\n")[0]||"（無內容）");
+   node(text,"strong","",name);node(text,"span","",source.querySelector(".nseg-ed").innerText.trim().split("\n",1)[0]||"（無內容）");
    for(const step of [-1,1]){
     const button=node(row,"button",step<0?"up":"down");
     button.setAttribute("aria-label",(step<0?"上移":"下移")+name);
     button.innerHTML='<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(step<0?"M5 12.5l5-5 5 5":"M5 7.5l5 5 5-5")+'"/></svg>';
-    button.onclick=()=>nudge(n,step);
+    button.onclick=e=>nudge(n,step,e.detail===0);
    }
    grip.onkeydown=e=>{
-    if(keyStep(e.key)){e.preventDefault();e.stopPropagation();nudge(n,keyStep(e.key));}
+    if(keyStep(e.key)){e.preventDefault();e.stopPropagation();nudge(n,keyStep(e.key),true);}
    };
    row.onpointerdown=e=>{
     if(e.target.closest(".up,.down")||e.button!==0||!e.isPrimary)return;
-    const b=rect(list),pitch=rect(list.children[1]).top-rect(list.children[0]).top,from=draft.indexOf(n);
+    const b=rect(list),pitch=rect(row).height+parseFloat(getComputedStyle(list).rowGap),from=draft.indexOf(n);
+    const offset=rect(row).top-b.top-from*pitch;
     active=n;
     for(const [id,el] of rows)el.classList.toggle("picked",id===n);
     capture(e,row,(d,ev)=>{
-     const dy=ev.clientY-d.y0,inside=ev.clientX>=b.left-8&&ev.clientX<=b.right+8&&ev.clientY>=b.top-8&&ev.clientY<=b.bottom+8;
-     const next=inside?insert(draft,n,clamp(from+Math.round(dy/pitch),0,2)):draft;
-     d.next=next;
-     for(const [i,id] of draft.entries()){
-      const el=rows.get(id);el.classList.toggle("dragging",id===n);el.classList.toggle("slide",id!==n);
-      const shift=id===n?clamp(dy,-pitch*from-8,(2-from)*pitch+8):(next.indexOf(id)-i)*pitch;
-      el.style.transform="translateY("+shift+"px)";
+     const dy=ev.clientY-d.y0+offset;
+     const inside=ev.clientX>=b.left-8&&ev.clientX<=b.right+8&&ev.clientY>=b.top-8&&ev.clientY<=b.bottom+8;
+     const to=inside?clamp(from+Math.sign(dy)*Math.round(Math.abs(dy)/pitch),0,2):from;
+     if(d.index===undefined){
+      stopMotion();row.classList.add("dragging");
+      for(const [id,el] of rows)if(id!==n)el.classList.add("slide");
      }
-    },d=>{if(d.next)draft=d.next;render();});
+     if(to!==d.index){
+      d.index=to;d.next=insert(draft,n,to);
+      for(const [i,id] of draft.entries())if(id!==n)
+       rows.get(id).style.transform="translateY("+(d.next.indexOf(id)-i)*pitch+"px)";
+     }
+     row.style.transform="translateY("+clamp(dy,-pitch*from-8,(2-from)*pitch+8)+"px)";
+    },d=>{if(d.next){draft=d.next;render(true);}});
    };
   }
   render();
-  node(footer,"button","cancel","取消").onclick=cleanup;
-  node(footer,"button","done","完成").onclick=()=>{cleanup();apply(draft,sg,true);};
-  dialog.oncancel=e=>{e.preventDefault();cleanup();};
+  node(footer,"button","cancel","取消").onclick=e=>cleanup(e.detail===0);
+  node(footer,"button","done","完成").onclick=e=>{const keyboard=e.detail===0;cleanup(keyboard);apply(draft,sg,keyboard);};
+  dialog.oncancel=e=>{e.preventDefault();cleanup(true);};
   dialog.onclick=e=>{
    e.stopPropagation();
    const b=rect(dialog);
    if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))cleanup();
   };
+  // Keep focus, keyboard navigation and scrolling inside the three-row overlay.
+  // showModal would toggle inert styles on every cell of the underlying table.
+  const initial=rows.get(sg).querySelector(".mini-grip");
+  initial.autofocus=true;
+  scrim.onclick=e=>{if(e.target===scrim){e.stopPropagation();cleanup();}};
+  scrim.addEventListener("wheel",e=>{if(!dialog.contains(e.target))e.preventDefault();},{passive:false});
+  dialog.addEventListener("pointerdown",()=>dialog.classList.add("pointer-entry"),true);
+  dialog.addEventListener("keydown",e=>{
+   dialog.classList.remove("pointer-entry");
+   if(e.key==="Tab"){
+    const keys=[...dialog.querySelectorAll("button:enabled")];
+    if(e.shiftKey&&e.target===keys[0]){e.preventDefault();keys[keys.length-1].focus();}
+    else if(!e.shiftKey&&e.target===keys[keys.length-1]){e.preventDefault();keys[0].focus();}
+   }
+  },true);
   dialog.addEventListener("keydown",e=>e.stopPropagation());
-  dialog.showModal();rows.get(sg).querySelector(".mini-grip").focus({preventScroll:true});
+  document.addEventListener("focusin",e=>{
+   if(dialog.open&&!dialog.contains(e.target)&&!document.getElementById("saveErrorRetry"))initial.focus({preventScroll:true});
+  },{capture:true,signal:session.signal});
+  dialog.show();
+  if(document.activeElement!==initial)initial.focus({preventScroll:true});
  }
  for(const [sg,btn] of handles){
   btn.onpointerdown=e=>start(e,sg,btn);
   btn.onclick=e=>{
    e.stopPropagation();
    if(e.detail&&suppressClick){suppressClick=false;return;}
-   if(!window._saveBlocked)(cardMenu||openMini)(sg,btn);
+   if(!window._saveBlocked)(cardMenu||openMini)(sg,btn,e.detail===0);
   };
   btn.onkeydown=e=>{
    const step=keyStep(e.key);if(!step)return;
@@ -12550,7 +12621,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const it=readRecord();if(!it)return;
   const order=needOrder(it);
   if(segments.some((seg,i)=>+scope.children[i].dataset.needFontSeg!==order[i])){
-   for(const sg of order)scope.appendChild(segments.find(el=>+el.dataset.needFontSeg===sg));
+   for(const [i,sg] of order.entries()){
+    const el=segments.find(el=>+el.dataset.needFontSeg===sg);
+    if(scope.children[i]!==el)scope.insertBefore(el,scope.children[i]);
+   }
   }
   for(const [sg,btn] of handles){
    const label="移動"+needTitle(it,sg)+"欄位";
@@ -12575,12 +12649,12 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   };
   document.addEventListener("keydown",escapeHandler,true);
  }
- function swap(source,target){
+ function swap(source,target,keyboard){
   const it=readRecord();if(!it||source===target)return;
   const next=swappedNeedOrder(needOrder(it),source,target);
   const saved=writeOrder(next);refresh();
   if(saved===false)return;
-  handles.get(source).focus({preventScroll:true});
+  if(keyboard)handles.get(source).focus({preventScroll:true});
  }
  function openMenu(sg,btn){
   if(menu){cleanup();return;}
@@ -12598,7 +12672,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    titleText.textContent=targetTitle;
    title.append("「",titleText,"」");
    option.append("與 ",position," ",title," 交換");
-   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target);};
+   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target,e.detail===0);};
    option.onkeydown=e=>{
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){
      e.preventDefault();const choices=Array.from(menu.children),i=choices.indexOf(option);
@@ -12623,6 +12697,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   window.visualViewport?.addEventListener("resize",positionMenu,options);
   window.visualViewport?.addEventListener("scroll",positionMenu,options);
   positionMenu();window.OptionScrollHints?.watch(menu);
+  const pane=scope.closest(".modal-body");
+  // Ignore queued scroll events from before the menu opened.
+  const top=pane?.scrollTop,left=pane?.scrollLeft;
+  pane?.addEventListener("scroll",()=>{if(pane.scrollTop!==top||pane.scrollLeft!==left)cleanup();},options);
   outsideHandler=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))cleanup();};
   document.addEventListener("pointerdown",outsideHandler,true);
   menu.firstElementChild.focus({preventScroll:true});
