@@ -4486,7 +4486,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
       <div class="modal-head">
         <h2 id="detailTitle"></h2>
         <button type="button" class="exp-focus-btn discreet-toggle" id="detailDiscreetBtn" title="低調模式：點一下切換，長按或按滑鼠右鍵設定隱藏欄位" aria-label="低調模式" aria-pressed="false" aria-haspopup="dialog" aria-controls="discreetDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9.8 5.5a12.3 12.3 0 0 1 2.2-.2c6.2 0 10 6.7 10 6.7a18.6 18.6 0 0 1-3 3.9M6.1 6.9A18.1 18.1 0 0 0 2 12s3.8 6.7 10 6.7c1.8 0 3.5-.5 5-1.3M9.6 9.6a3.4 3.4 0 0 0 4.8 4.8"/></svg></button>
-        <button data-dialog-close class="x" id="detailClose" aria-label="關閉">×</button>
+        <button data-dialog-close class="x" id="detailClose" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="display:block;pointer-events:none"><path d="M1 1L15 15M15 1L1 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>
       <div class="modal-body dtl-body" id="detailBody"></div>
     </div>
@@ -6008,7 +6008,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AN";
+const APP_VERSION = "2026.12.14AO";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11314,8 +11314,8 @@ function renderDetailBody(d, areaExpanded=false){
   const status = visible.has("status") ? communityFieldValue(d,"status") : "";
   const title = document.getElementById("detailTitle");
   const titleName = name ? `<span class="dtl-name dtl-copy" data-community-field="name" data-copy="${esc(name)}">${esc(name)}</span>` : "<span>物件明細</span>";
-  title.innerHTML = `<span class="dtl-title-text">${titleName} <span class="dtl-view-label">查看</span></span>` +
-    (status ? `<span class="dtl-cat dtl-copy" data-community-field="status" data-copy="${esc(status)}">${esc(status)}</span>` : "");
+  title.innerHTML = (status ? `<span class="dtl-cat dtl-copy" data-community-field="status" data-copy="${esc(status)}">${esc(status)}</span>` : "") +
+    `<span class="dtl-title-text">${titleName} <span class="dtl-view-label">查看</span></span>`;
   if (!visible.size){
     body.innerHTML = '<p class="discreet-empty">明細欄位已全部隱藏</p>';
     return;
