@@ -1951,6 +1951,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 /* Keep the next line's inline decoration inside its own line during preview. */
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed)>div{overflow:clip}
 .note-compact [contenteditable]{caret-color:transparent}
+:is(.note-compact,.need-order-float.note-preview) .note-clip-link{visibility:hidden}
 .note-compact .need-order-slot{background:color-mix(in srgb,var(--accent-deep) 9%,transparent)}
 /* 真正起拖後，只框住另外兩段。浮動段在外層，空位和原段不套用。 */
 .ordering > [data-need-font-seg]:not(.lifted){
@@ -6007,7 +6008,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AK";
+const APP_VERSION = "2026.12.14AL";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12299,6 +12300,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(d.layer){
    d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
    if(d.compact){
+    for(const link of d.clippedLinks||[])link.classList.remove("note-clip-link");
     scope.style.removeProperty("--note-preview-lines");
     if(d.leading)scope.style.removeProperty("--lift-leading");
     for(const seg of segments)seg.style.removeProperty("--note-preview-count");
@@ -12418,6 +12420,26 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const sel=window.getSelection();
   if(sel&&(scope.contains(sel.anchorNode)||scope.contains(sel.focusNode)))sel.removeAllRanges();
  }
+ // 連結自動折到下一行時，膠囊上緣可能伸進最後一行。只在起拖量一次，先讀位置再切換樣式。
+ function maskPreviewLinks(source,ghost){
+  const clipped=[];
+  for(const seg of [...segments,ghost]){
+   if(seg===source)continue;
+   const body=seg.querySelector(".needexp-ed,.fneed-ed");
+   const links=body.querySelectorAll(".need-link,.need-link-chip");
+   if(!links.length)continue;
+   const box=rect(body),style=getComputedStyle(body);
+   // 浮動段有縮放，讓文字下緣和連結使用同一套畫面座標。
+   const limit=box.bottom-(parseFloat(style.paddingBottom)+parseFloat(style.borderBottomWidth))*box.height/body.offsetHeight;
+   for(const link of links){
+    const r=rect(link);
+    if(r.top>limit+1)break;
+    if(r.height&&r.top+r.height/2>limit)clipped.push(link);
+   }
+  }
+  for(const link of clipped)link.classList.add("note-clip-link");
+  return clipped;
+ }
  function lift(d){
   const src=sections.get(d.sg);
   if(d.compact)compactNotes(d);
@@ -12449,6 +12471,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const grip=rect(ghost.querySelector(".need-order-handle")),top=rect(ghost).top;
   d.grabY=grip.top-top+d.gripRatio*grip.height;
   d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
+  if(d.compact)d.clippedLinks=maskPreviewLinks(src,ghost);
   if(!d.vertical){
    d.grabX=grip.left+d.gripRatioX*grip.width;
    d.gripTop=grip.top-top;
