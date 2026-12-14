@@ -1928,7 +1928,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 }
 .note-compact :is(.nseg-head,.dtl-need-head)::after,.note-compact .fneed-head::before{content:none!important}
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){
-  box-sizing:border-box;flex:none;min-height:0;line-height:1.62;
+  box-sizing:border-box;flex:none;min-height:0;line-height:var(--lift-leading,1.62);
   /* 以最大字級的兩行決定共同高度，各段只顯示放得下的完整行，剩餘空間留在下內距。 */
   --preview-space:var(--note-preview-lines,2lh);
   height:calc(var(--preview-space) + 14px);padding:6px 10px max(6px,calc(var(--preview-space) + 6px - var(--note-preview-count,2) * 1lh));
@@ -1944,9 +1944,10 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
  :is(.note-compact,.note-preview) .nseg-hbtn{padding-inline:5px}
  :is(.note-compact,.note-preview) .fneed-head .need-order-title{min-width:65px}
 }
+/* 空白行也跟隨預覽行高，不讓鍵盤收起時的 1.5em 下限推走末行。 */
+:is(.note-compact,.need-order-float.note-preview) .fneed-ed div{min-height:1lh}
 @media(max-height:655px){
- :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){line-height:1.36}
- :is(.note-compact,.need-order-float.note-preview) .fneed-ed div{min-height:1.36em}
+ :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){line-height:var(--lift-leading,1.36)}
 }
 .need-order-menu{position:fixed;z-index:20000;min-width:172px;max-width:calc(100vw - 16px);padding:5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0002}
 .need-order-menu button{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:.85rem;line-height:1.5;padding:10px 12px;border-radius:6px;cursor:pointer}
@@ -5951,7 +5952,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AF";
+const APP_VERSION = "2026.12.14AG";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12215,7 +12216,12 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   },options);
   window.addEventListener("blur",e=>{if(e.target===window)cleanup();},options);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)cleanup();},options);
-  window.addEventListener("resize",()=>{if(drag)cleanup();},options);
+  window.addEventListener("resize",()=>{
+   const d=drag;if(!d)return;
+   // 收鍵盤只改變可用高度時，沿用當次預覽和落點，僅更新浮層位置。
+   if(d.keyboardWidth===innerWidth&&d.layer)draw(d);
+   else cleanup();
+  },options);
   window.addEventListener("pointerdown",e=>{
    if(drag||!e.isPrimary){e.stopImmediatePropagation();e.preventDefault();cleanup();}
   },options);
@@ -12229,6 +12235,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
    if(d.compact){
     scope.style.removeProperty("--note-preview-lines");
+    if(d.leading)scope.style.removeProperty("--lift-leading");
     for(const seg of segments)seg.style.removeProperty("--note-preview-count");
     scope.style.removeProperty("min-height");scope.style.removeProperty("padding-top");
     d.pane.scrollTop=d.returnTop;d.pane.scrollLeft=d.returnLeft;
@@ -12293,6 +12300,11 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.returnTop=pane.scrollTop;d.returnLeft=pane.scrollLeft;
   scope.style.minHeight=initial.height+"px";
   scope.classList.add("note-compact");
+  if(d.keyboardWidth!==undefined){
+   // 只鎖定本次拖曳。下次再拖會依當時的視窗高度取新的行距。
+   d.leading=matchMedia("(max-height:655px)").matches?"1.36":"1.62";
+   scope.style.setProperty("--lift-leading",d.leading);
+  }
   // 三段套用相同的預覽行距。讀取畫面上的實際行高，包含空欄、表單草稿和短螢幕設定。
   const heights=segments.map(seg=>parseFloat(getComputedStyle(seg.querySelector(".needexp-ed,.fneed-ed")).lineHeight));
   const available=Math.ceil(Math.max(...heights)*2);
@@ -12321,6 +12333,19 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   scope.style.paddingTop=d.offset+"px";
   for(const b of d.boxes.values())b.dy+=d.offset;
  }
+ function releaseFormSelection(d,ev){
+  if(!scope.classList.contains("f-need3"))return;
+  const active=document.activeElement;
+  if(scope.contains(active)&&active.matches(".fneed-t,.fneed-ed")){
+   if(ev.pointerType==="touch")d.keyboardWidth=innerWidth;
+   // 先讓瀏覽器完成組字和原有的失焦處理，再收起 input 或富文字選取。
+   active.blur();
+   if(active instanceof HTMLInputElement&&active.selectionStart!==active.selectionEnd)
+    active.setSelectionRange(active.selectionEnd,active.selectionEnd);
+  }
+  const sel=window.getSelection();
+  if(sel&&(scope.contains(sel.anchorNode)||scope.contains(sel.focusNode)))sel.removeAllRanges();
+ }
  function lift(d){
   const src=sections.get(d.sg);
   if(d.compact)compactNotes(d);
@@ -12330,6 +12355,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const ghost=d.ghost=src.cloneNode(true);
   ghost.className=d.compact?"need-order-float note-preview":"need-order-float";
   if(d.compact)ghost.style.setProperty("--note-preview-lines",d.previewLines);
+  if(d.leading)ghost.style.setProperty("--lift-leading",d.leading);
   ghost.removeAttribute("data-need-font-seg");
   for(const el of ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    el.removeAttribute("contenteditable");el.removeAttribute("id");el.removeAttribute("tabindex");
@@ -12410,7 +12436,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(e.button!==0||!e.isPrimary||window._saveBlocked)return;
   begin();suppressClick=false;if(cardMenu||phoneTextLayout.matches)btn.classList.add("note-pressed");
   const d=capture(e,btn,(d,ev)=>{
-   if(!d.layer)lift(d);
+   if(!d.layer){releaseFormSelection(d,ev);lift(d);}
    const dy=ev.clientY-(d.y??d.y0);
    if(Math.abs(dy)>1)d.direction=Math.sign(dy);
    d.x=ev.clientX;d.y=ev.clientY;draw(d);
