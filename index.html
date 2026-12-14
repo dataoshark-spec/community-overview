@@ -1900,8 +1900,51 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 }
 @media(prefers-reduced-motion:reduce){.nseg-grid.ordering>.nseg:not(.lifted),.need-order-mini .mini-row.slide{transition:none}}
 
-.need-order-source{opacity:.62}
-.need-order-target{outline:2px dashed var(--accent);outline-offset:4px;border-radius:10px}
+/* 手機表格、卡片的三段內容按各自的行高保留空間，另計框線和內距。 */
+@media(max-width:819px){
+  #tableWrap .nseg-grid:not(.note-compact) .nseg-ed{min-height:max(104px,calc(3lh + 26px))}
+}
+.dtl-notes:not(.note-compact) .needexp-ed{min-height:calc(3lh + 26px)}
+.f-need3:not(.note-compact) .fneed-ed{box-sizing:border-box;min-height:calc(3lh + 22px)}
+@media(max-width:819px){
+ .nseg-grid .need-order-handle{-webkit-tap-highlight-color:transparent}
+ .nseg-grid .need-order-handle:hover:not(:focus-visible){outline:none;box-shadow:none;background:none}
+}
+:is(.dtl-notes,.f-need3) .need-order-handle{-webkit-tap-highlight-color:transparent}
+:is(.dtl-notes,.f-need3) .need-order-handle:hover:not(:focus-visible),
+.need-order-handle.note-pressed,.note-compact .need-order-handle,.note-preview .need-order-handle{
+  outline:none;box-shadow:none;background:none;border:none
+}
+.note-compact{display:flex;flex-direction:column;gap:7px;position:relative;flex:none;user-select:none;-webkit-user-select:none;cursor:grabbing;box-sizing:border-box}
+.note-compact>.lifted{opacity:0}
+.note-compact>[data-need-font-seg]:not(.lifted){transition:transform .18s cubic-bezier(.2,.7,.3,1)}
+@media(prefers-reduced-motion:reduce){.note-compact>[data-need-font-seg]:not(.lifted){transition:none}}
+.note-compact>[data-need-font-seg],.need-order-float.note-preview{
+  display:flex;flex-direction:column;gap:5px;box-sizing:border-box;flex:none;padding:6px 5px;min-width:0;border:0;border-radius:15px
+}
+:is(.note-compact,.need-order-float.note-preview) :is(.nseg-head,.dtl-need-head){
+  position:static!important;margin:0!important;padding:0!important;background:transparent!important;box-shadow:none!important;
+  flex:none;row-gap:4px;min-height:26px
+}
+.note-compact :is(.nseg-head,.dtl-need-head)::after,.note-compact .fneed-head::before{content:none!important}
+:is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){
+  box-sizing:border-box;flex:none;min-height:0;line-height:1.62;height:calc(2lh + 14px);padding:6px 10px;
+  border:1px solid var(--line);box-shadow:none;overflow:clip;overflow-clip-margin:content-box;white-space:pre-wrap;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-overflow:ellipsis
+}
+:is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed) :is(.need-h,.nh){font-size:inherit}
+.need-order-float.note-preview :is(.needexp-ed,.fneed-ed){background:var(--surface-1)}
+:is(.note-compact,.need-order-float.note-preview) :is(.dtl-empty,.tneed-ph){display:none}
+.note-compact [contenteditable]{caret-color:transparent}
+.note-compact .need-order-slot{background:color-mix(in srgb,var(--accent-deep) 9%,transparent)}
+@media(max-width:360px){
+ :is(.note-compact,.note-preview) .nseg-hbtn{padding-inline:5px}
+ :is(.note-compact,.note-preview) .fneed-head .need-order-title{min-width:65px}
+}
+@media(max-height:655px){
+ :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed){line-height:1.36}
+ :is(.note-compact,.need-order-float.note-preview) .fneed-ed div{min-height:1.36em}
+}
 .need-order-menu{position:fixed;z-index:20000;min-width:172px;max-width:calc(100vw - 16px);padding:5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0002}
 .need-order-menu button{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:.85rem;line-height:1.5;padding:10px 12px;border-radius:6px;cursor:pointer}
 .need-order-menu button:hover,.need-order-menu button:focus-visible{background:var(--surface-2);outline:2px solid var(--accent)}
@@ -5905,7 +5948,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AC";
+const APP_VERSION = "2026.12.14AD";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12139,8 +12182,9 @@ function commitNeedOrder(id,order){
  if(!saveItems())return false;
  onLocalChange("data");refreshNeedSummary(it,true);return true;
 }
-// 表格展開列用插入排序；卡片沿用原有的排序操作。
-function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh){
+// 三段共用插入排序。卡片和表格各自保留短按選單及原來的儲存方式。
+function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,cardMenu){
+ const getPane=()=>scope.closest(".tbody-wrap,.modal-body");
  const sections=new Map(segments.map(el=>[+el.dataset.needFontSeg,el]));
  const sequence=()=>Array.from(scope.children).filter(el=>el.dataset.needFontSeg).map(el=>+el.dataset.needFontSeg);
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
@@ -12176,10 +12220,14 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
  function endDrag(){
   const d=drag;if(!d)return;
   drag=null;cancelAnimationFrame(d.frame);
-  d.events.abort();
+  d.events.abort();d.grip.classList.remove("note-pressed");
   if(d.grip.hasPointerCapture(d.id))d.grip.releasePointerCapture(d.id);
   if(d.layer){
-   d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical");
+   d.slot.remove();d.layer.remove();scope.classList.remove("ordering","ordering-vertical","note-compact");
+   if(d.compact){
+    scope.style.removeProperty("min-height");scope.style.removeProperty("padding-top");
+    d.pane.scrollTop=d.returnTop;d.pane.scrollLeft=d.returnLeft;
+   }
    for(const el of segments){el.classList.remove("lifted");el.style.removeProperty("transform");}
   }
  }
@@ -12193,8 +12241,8 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   }
   if(closeNeedOrderUI===cleanup){closeNeedOrderUI=()=>{};needOrderBusy=false;}
  }
- function apply(order,sg,focus){
-  const pane=scope.closest(".tbody-wrap");
+ function apply(order,sg,focus,drop){
+  const pane=getPane();
   if(!pane||!scope.isConnected||!order||window._saveBlocked||!readRecord())return;
   const current=sequence();
   if(current.join()===order.join()||current.join()!==needOrder(readRecord()).join())return;
@@ -12203,6 +12251,10 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   refresh();
   if(focus)handles.get(sg).focus({preventScroll:true});
   pane.scrollTop=scrollTop;pane.scrollLeft=scrollLeft;
+  if(drop?.compact){
+   const p=bounds(pane),pos=clamp(drop.y-drop.grabY,p.top+1,Math.max(p.top+1,p.bottom-92));
+   pane.scrollTop+=rect(sections.get(sg)).top-pos;
+  }
  }
  // 主畫面和小窗共用指標生命週期，取消、失焦或第二指均不提交排序。
  function capture(e,grip,move,finish){
@@ -12230,20 +12282,50 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   },options);
   return d;
  }
+ // 暫時縮成兩行，在原本的捲動範圍內排好三個落點，取消可精確回復。
+ function compactNotes(d){
+  const pane=d.pane,initial=rect(scope);
+  d.returnTop=pane.scrollTop;d.returnLeft=pane.scrollLeft;
+  scope.style.minHeight=initial.height+"px";
+  scope.classList.add("note-compact");
+  let r=rect(scope);
+  d.boxes=new Map(d.original.map(sg=>{
+   const b=rect(sections.get(sg));return [sg,{dx:0,dy:b.top-r.top,width:b.width,height:b.height}];
+  }));
+  d.gap=parseFloat(getComputedStyle(scope).rowGap);
+  const last=d.boxes.get(d.original[d.original.length-1]);
+  d.total=last.dy+last.height;
+  const grip=rect(d.grip),grab=grip.top-r.top+d.gripRatio*grip.height;
+  // 原註欄若從畫面下半部展開，先盡量把三個落點帶進可視範圍。
+  let p=bounds(pane);
+  if(r.top>p.top&&r.top+d.total>p.bottom){
+   pane.scrollTop+=Math.min(r.top-p.top,r.top+d.total-p.bottom);
+   r=rect(scope);p=bounds(pane);
+  }
+  const start=Math.max(p.top,r.top);
+  const top=clamp(d.y0-grab,start-Math.max(0,d.total-(p.bottom-start)),Math.max(start,p.bottom-d.total));
+  if(top<r.top){pane.scrollTop+=r.top-top;r=rect(scope);}
+  d.offset=Math.max(0,top-r.top);
+  scope.style.paddingTop=d.offset+"px";
+  for(const b of d.boxes.values())b.dy+=d.offset;
+ }
  function lift(d){
-  const src=sections.get(d.sg),box=d.boxes.get(d.sg);
+  const src=sections.get(d.sg);
+  if(d.compact)compactNotes(d);
+  const box=d.boxes.get(d.sg);
   d.layer=node(document.body,"div","need-order-layer");
   d.layer.inert=true;d.layer.setAttribute("aria-hidden","true");
   const ghost=d.ghost=src.cloneNode(true);
-  ghost.className="need-order-float";ghost.removeAttribute("data-need-font-seg");
+  ghost.className=d.compact?"need-order-float note-preview":"need-order-float";
+  ghost.removeAttribute("data-need-font-seg");
   for(const el of ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    el.removeAttribute("contenteditable");el.removeAttribute("id");el.removeAttribute("tabindex");
   }
-  const style=getComputedStyle(src.querySelector(".nseg-ed"));
-  Object.assign(ghost.querySelector(".nseg-ed").style,{fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color});
-  ghost.style.width=(box.width+16)+"px";d.layer.appendChild(ghost);
+  if(scope.classList.contains("f-need3"))d.layer.classList.add("f-need3");
+  const content=".needexp-ed,.fneed-ed",style=getComputedStyle(src.querySelector(content));
+  Object.assign(ghost.querySelector(content).style,{fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color});
+  ghost.style.width=(box.width+(d.compact?0:16))+"px";d.layer.appendChild(ghost);
   if(d.vertical){
-   // 直排以抓住六點的位置為準。從頂邊縮放，長段和兩排工具列都沿用同一個握點。
    ghost.style.transformOrigin="50% 0";
    const grip=rect(ghost.querySelector(".need-order-handle")),top=rect(ghost).top;
    d.grabY=grip.top-top+d.gripRatio*grip.height;
@@ -12267,7 +12349,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
  function draw(d){
   const r=rect(scope),p=bounds(d.pane),box=d.boxes.get(d.sg),v=d.vertical;
   const inside=d.x>=Math.max(r.left-10,p.left)&&d.x<=Math.min(r.right+10,p.right)
-   &&d.y>=Math.max(r.top-12,p.top)&&d.y<=Math.min(r.bottom+12,p.bottom);
+   &&d.y>=(d.compact?p.top:Math.max(r.top-12,p.top))&&d.y<=(d.compact?p.bottom:Math.min(r.bottom+12,p.bottom));
   // 以未移位的三個區域判定落點，避免其他兩段動畫時來回跳動。
   const axis=v?d.y-r.top:d.x-r.left;
   const to=d.original.findIndex(s=>{
@@ -12277,7 +12359,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   d.next=inside?insert(d.original,d.sg,index):null;
   if(index!==d.index){
    d.index=index;
-   let cursor=0;
+   let cursor=d.offset||0;
    for(const sg of d.next||d.original){
     const b=d.boxes.get(sg);
     if(sg===d.sg){
@@ -12291,17 +12373,18 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   }
   const left=v?r.left:clamp(d.x-d.grabX,r.left-2,r.right-box.width+2);
   // 直排只限制把手所在列，段落超出的部分由浮層裁切；橫排仍用原來的預覽範圍。
-  const height=v?box.height+12:Math.min(box.height+12,Math.max(74,(p.bottom-p.top)*.72));
+  const height=d.compact?box.height:v?box.height+12:Math.min(box.height+12,Math.max(74,(p.bottom-p.top)*.72));
   const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
            :clamp(r.top-15,p.top+1,p.bottom-height-1);
   d.layer.style.clipPath="inset("+p.top+"px 0 "+Math.max(0,innerHeight-p.bottom)+"px 0)";
-  Object.assign(d.ghost.style,{left:(left-8)+"px",top:y+"px",height:height+"px"});
+  Object.assign(d.ghost.style,{left:(left-(d.compact?0:8))+"px",top:y+"px",height:height+"px"});
   // 三段直排時，手指停在可見邊緣也持續往下一段捲，不跨到其他物件。
   d.speed=0;
   if(v&&inside){
    const edge=Math.min(48,(p.bottom-p.top)/4);
-   if(d.direction>0&&d.y>p.bottom-edge)d.speed=Math.min(13,(d.y-p.bottom+edge)*.27,Math.max(0,r.bottom-p.bottom+4));
-   else if(d.direction<0&&d.y<p.top+edge)d.speed=-Math.min(13,(p.top+edge-d.y)*.27,Math.max(0,p.top-r.top+4));
+   const first=r.top+(d.offset||0),last=d.compact?first+d.total:r.bottom;
+   if(d.direction>0&&d.y>p.bottom-edge)d.speed=Math.min(13,(d.y-p.bottom+edge)*.27,Math.max(0,last-p.bottom+4));
+   else if(d.direction<0&&d.y<p.top+edge)d.speed=-Math.min(13,(p.top+edge-d.y)*.27,Math.max(0,p.top-first+4));
   }
   if(Math.abs(d.speed)>=.5&&!d.frame)d.frame=requestAnimationFrame(()=>{
    d.frame=0;
@@ -12312,7 +12395,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
  }
  function start(e,sg,btn){
   if(e.button!==0||!e.isPrimary||window._saveBlocked)return;
-  begin();suppressClick=false;
+  begin();suppressClick=false;if(cardMenu||phoneTextLayout.matches)btn.classList.add("note-pressed");
   const d=capture(e,btn,(d,ev)=>{
    if(!d.layer)lift(d);
    const dy=ev.clientY-(d.y??d.y0);
@@ -12320,15 +12403,16 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
    d.x=ev.clientX;d.y=ev.clientY;draw(d);
   },d=>{
    suppressClick=d.moved;cleanup();
-   if(d.moved)apply(d.next,sg,false);
+   if(d.moved)apply(d.next,sg,false,d);
   });
   const r=rect(scope);
-  d.sg=sg;d.original=sequence();d.pane=scope.closest(".tbody-wrap");
+  d.sg=sg;d.original=sequence();d.pane=getPane();
   d.boxes=new Map(d.original.map(n=>{
    const b=rect(sections.get(n));return [n,{dx:b.left-r.left,dy:b.top-r.top,width:b.width,height:b.height}];
   }));
   const [a,b]=d.boxes.values(),src=d.boxes.get(sg);
   d.vertical=b.dy>a.dy+20;d.gap=d.vertical?b.dy-a.dy-a.height:b.dx-a.dx-a.width;
+  d.compact=d.vertical&&(!!cardMenu||phoneTextLayout.matches);
   d.grabX=d.x0-r.left-src.dx;
   if(d.vertical){const grip=rect(btn);d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);}
   d.pane.addEventListener("scroll",()=>{if(d.layer)draw(d);},{passive:true,signal:d.events.signal});
@@ -12402,7 +12486,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   btn.onclick=e=>{
    e.stopPropagation();
    if(e.detail&&suppressClick){suppressClick=false;return;}
-   if(!window._saveBlocked)openMini(sg,btn);
+   if(!window._saveBlocked)(cardMenu||openMini)(sg,btn);
   };
   btn.onkeydown=e=>{
    const step=keyStep(e.key);if(!step)return;
@@ -12420,8 +12504,8 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  if(segments.length!==3)return;
  const handles=new Map();
  const tableOrder=scope.classList.contains("nseg-grid");
- const instruction=tableOrder?"拖曳整段調整順序；點一下開啟排序；方向鍵移動":"拖曳到另一欄交換；點一下選擇欄位；方向鍵可交換相鄰欄";
- let drag=null,menu=null,suppressClick=false,escapeHandler=null,outsideHandler=null;
+ const instruction=tableOrder?"拖曳整段調整順序；點一下開啟排序；方向鍵移動":"拖曳整段調整順序；點一下選擇交換欄位；方向鍵移動";
+ let menu=null,escapeHandler=null,outsideHandler=null;
  let menuEvents=null;
  function refresh(){
   const it=readRecord();if(!it)return;
@@ -12434,64 +12518,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    btn.setAttribute("aria-label",label);btn.title=label+"："+instruction;
   }
  }
- /* ── 拖曳中的自動捲動 ──
-    把手是 touch-action:none,拖曳期間瀏覽器不會自己捲動;內容一長,要交換的目標欄位就落在
-    畫面外,手指再怎麼拖也碰不到,交換等於做不到。這裡在手指靠近捲動容器邊緣時持續捲動,
-    並且每一幀重算指標下方的目標(手指不動、內容在動時不會有 pointermove 可用)。 */
- const EDGE=52,MAX_V=14;
- let autoRaf=0;
- function scrollerFor(axis){
-  const ov=axis==="y"?"overflowY":"overflowX",
-        size=axis==="y"?"scrollHeight":"scrollWidth",
-        client=axis==="y"?"clientHeight":"clientWidth";
-  for(let n=scope;n;n=n.parentElement){
-   try{ if(/(auto|scroll)/.test(getComputedStyle(n)[ov])&&n[size]-n[client]>1)return n; }catch(e){}
-  }
-  const de=document.scrollingElement||document.documentElement;
-  return de&&de[size]-de[client]>1?de:null;                       // 沒有可捲的祖先就退回整頁
- }
- function viewRect(el){
-  const de=document.scrollingElement||document.documentElement;
-  if(el===de||el===document.documentElement||el===document.body)
-   return {top:0,left:0,bottom:window.innerHeight,right:window.innerWidth};
-  const r=el.getBoundingClientRect();
-  return {top:r.top,left:r.left,bottom:r.bottom,right:r.right};
- }
- function edgeVelocity(pos,lo,hi){                                 // 越靠邊捲越快,上限 MAX_V
-  if(pos<lo+EDGE)return -MAX_V*Math.min(1,(lo+EDGE-pos)/EDGE);
-  if(pos>hi-EDGE)return MAX_V*Math.min(1,(pos-(hi-EDGE))/EDGE);
-  return 0;
- }
- function autoTick(){
-  autoRaf=0;
-  if(!drag||!drag.moved)return;
-  for(const axis of ["y","x"]){
-   const sc=scrollerFor(axis);if(!sc)continue;
-   const r=viewRect(sc);
-   const v=axis==="y"?edgeVelocity(drag.py,r.top,r.bottom):edgeVelocity(drag.px,r.left,r.right);
-   if(!v)continue;
-   const key=axis==="y"?"scrollTop":"scrollLeft",before=sc[key];
-   sc[key]=before+v;
-   if(sc[key]!==before)hover();                                    // 捲到底就不再重算
-  }
-  autoRaf=requestAnimationFrame(autoTick);
- }
- function startAutoScroll(){ if(!autoRaf)autoRaf=requestAnimationFrame(autoTick); }
- function stopAutoScroll(){ if(autoRaf){cancelAnimationFrame(autoRaf);autoRaf=0;} }
- /* 依目前指標座標決定要交換的目標欄位(拖曳與自動捲動共用) */
- function hover(){
-  if(!drag)return;
-  const source=segments.find(el=>+el.dataset.needFontSeg===drag.sg);
-  const hit=document.elementFromPoint?document.elementFromPoint(drag.px,drag.py):null;
-  const target=hit&&hit.closest?hit.closest("[data-need-font-seg]"):null;
-  drag.target=segments.includes(target)&&target!==source?+target.dataset.needFontSeg:null;
-  segments.forEach(el=>el.classList.toggle("need-order-target",+el.dataset.needFontSeg===drag.target));
- }
  function cleanup(){
-  stopAutoScroll();
-  const active=drag;drag=null;
-  if(active&&active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
-  segments.forEach(el=>el.classList.remove("need-order-source","need-order-target"));
   if(menu){
    menuEvents.abort();menuEvents=null;
    window.OptionScrollHints?.forget(menu);menu.remove();menu=null;
@@ -12505,7 +12532,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  function begin(btn){
   closeNeedOrderUI();needOrderBusy=true;closeNeedOrderUI=cleanup;
   escapeHandler=e=>{
-   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();suppressClick=!!drag;cleanup();btn.focus({preventScroll:true});}
+   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();cleanup();btn.focus({preventScroll:true});}
   };
   document.addEventListener("keydown",escapeHandler,true);
  }
@@ -12572,39 +12599,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   }
   btn.dataset.orderSeg=sg;btn.setAttribute("aria-haspopup","menu");btn.setAttribute("aria-expanded","false");
   handles.set(sg,btn);
-  if(tableOrder){btn.setAttribute("aria-haspopup","dialog");continue;}
-  btn.onclick=e=>{e.stopPropagation();if(suppressClick){suppressClick=false;return;}openMenu(sg,btn);};
-  btn.onkeydown=e=>{
-   const delta=({ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1})[e.key];
-   if(!delta)return;
-   e.preventDefault();e.stopPropagation();cleanup();
-   const order=needOrder(readRecord()),target=order[order.indexOf(sg)+delta];
-   if(target)swap(sg,target);
-  };
-  btn.onpointerdown=e=>{
-   if(e.button!==0||!e.isPrimary)return;
-   e.preventDefault();e.stopPropagation();suppressClick=false;begin(btn);
-   drag={id:e.pointerId,btn,sg,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,moved:false,target:null};
-   btn.setPointerCapture(e.pointerId);
-  };
-  btn.onpointermove=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
-   drag.moved=true;e.preventDefault();seg.classList.add("need-order-source");
-   drag.px=e.clientX;drag.py=e.clientY;
-   hover();startAutoScroll();
-  };
-  btn.onpointerup=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   const {moved,target}=drag;suppressClick=moved;cleanup();
-   if(moved&&target)swap(sg,target);
-   // preventDefault(pointerdown) 不阻止 click；由 click 開啟替代選單。
-  };
-  btn.onpointercancel=()=>{suppressClick=true;cleanup();};
-  btn.onlostpointercapture=()=>{if(drag){suppressClick=true;cleanup();}};
+  if(tableOrder)btn.setAttribute("aria-haspopup","dialog");
  }
  refresh();
- if(tableOrder)initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh);
+ initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,tableOrder?null:openMenu);
 }
 
 // 每筆物件的三段字級分開保存，按鈕只改容器樣式。
