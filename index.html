@@ -5757,7 +5757,8 @@ function createStore(storage){
   const saved={...latest,revision:latest.revision+1,items:latest.items.slice()};
   saved.items[index]=after;
   const oldRow={...latest,items:[before]},newRow={...saved,items:[after]};
-  writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order));
+  // 先同步寫入可復原的排序及還原紀錄，主檔整理沿用標記的延後機制。
+  writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order),null,field==="noteOrder");
   if(field==="noteOrder")opts.edit.orderOnly=true;
   return clone(saved);
  }
@@ -5963,7 +5964,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AH";
+const APP_VERSION = "2026.12.14AI";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12230,8 +12231,13 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     if(drag&&mini)abortPointer();else cleanup(true);
    }else if(drag){e.preventDefault();e.stopImmediatePropagation();}
   },options);
-  window.addEventListener("blur",e=>{if(e.target===window)cleanup();},options);
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)cleanup();},options);
+  // 切到其他視窗時，只取消尚未放手的那一趟，小窗內已暫排的順序仍保留。
+  function interrupt(){
+   if(mini){if(drag)abortPointer();return;}
+   cleanup();
+  }
+  window.addEventListener("blur",e=>{if(e.target===window)interrupt();},options);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)interrupt();},options);
   window.addEventListener("resize",()=>{
    const d=drag;if(!d)return;
    // 收鍵盤只改變可用高度時，沿用當次預覽和落點，僅更新浮層位置。
@@ -12373,6 +12379,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const src=sections.get(d.sg);
   if(d.compact)compactNotes(d);
   const box=d.boxes.get(d.sg);
+  const content=".needexp-ed,.fneed-ed",style=getComputedStyle(src.querySelector(content));
+  const textStyle={fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color};
   d.layer=node(document.body,"div","need-order-layer");
   d.layer.inert=true;d.layer.setAttribute("aria-hidden","true");
   const ghost=d.ghost=src.cloneNode(true);
@@ -12384,20 +12392,24 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    el.removeAttribute("contenteditable");el.removeAttribute("id");el.removeAttribute("tabindex");
   }
   if(scope.classList.contains("f-need3"))d.layer.classList.add("f-need3");
-  const content=".needexp-ed,.fneed-ed",style=getComputedStyle(src.querySelector(content));
-  Object.assign(ghost.querySelector(content).style,{fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color});
+  // 橫排三欄在表格內等高，浮動預覽只由本欄撐高，空白也留一行。
+  if(!d.vertical)Object.assign(textStyle,{height:"auto",flex:"none",padding:"9px 10px",minHeight:"calc("+textStyle.lineHeight+" + 18px)"});
+  Object.assign(ghost.querySelector(content).style,textStyle);
   ghost.style.width=(box.width+(d.compact?0:16))+"px";d.layer.appendChild(ghost);
-  if(d.vertical){
-   ghost.style.transformOrigin="50% 0";
-   if(d.compact)Object.assign(ghost.style,{left:"0px",top:"0px",height:box.height+"px",willChange:"transform"});
-   const grip=rect(ghost.querySelector(".need-order-handle")),top=rect(ghost).top;
-   d.grabY=grip.top-top+d.gripRatio*grip.height;
-   d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
-  }
+  Object.assign(ghost.style,{left:"0px",top:"0px",transformOrigin:"50% 0",willChange:"transform"});
+  if(d.compact)ghost.style.height=box.height+"px";
   if(!d.compact){scope.classList.add("ordering");if(d.vertical)scope.classList.add("ordering-vertical");}
   src.classList.add("lifted");
   d.slot=node(scope,"div","need-order-slot");d.slot.setAttribute("aria-hidden","true");
-  Object.assign(d.slot.style,{width:box.width+"px",height:box.height+"px"});
+  Object.assign(d.slot.style,{left:"0px",top:"0px",width:box.width+"px",height:box.height+"px"});
+  // 縮放後的實際握點只需在起拖時量一次。橫排沿用所在標題列的高度。
+  const grip=rect(ghost.querySelector(".need-order-handle")),top=rect(ghost).top;
+  d.grabY=grip.top-top+d.gripRatio*grip.height;
+  d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
+  if(!d.vertical){
+   d.grabX=grip.left+d.gripRatioX*grip.width;
+   d.gripTop=grip.top-top;
+  }
  }
  function bounds(pane){
   const p=rect(pane);
@@ -12410,8 +12422,15 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  }
  function draw(d){
   const r=rect(scope),p=bounds(d.pane),box=d.boxes.get(d.sg),v=d.vertical;
-  const inside=d.x>=Math.max(r.left-10,p.left)&&d.x<=Math.min(r.right+10,p.right)
-   &&d.y>=(d.compact?p.top:Math.max(r.top-12,p.top))&&d.y<=(d.compact?p.bottom:Math.min(r.bottom+12,p.bottom));
+  // 滾輪可捲走整筆，放開時也要重驗。不得沿用捲出前的落點。
+  if(!v&&(r.bottom<=p.top||r.top>=p.bottom||r.right<=p.left||r.left>=p.right)){
+   d.next=null;abortPointer();return;
+  }
+  const inside=v?d.x>=Math.max(r.left-10,p.left)&&d.x<Math.min(r.right+10,p.right)
+   &&d.y>=(d.compact?p.top:Math.max(r.top-12,p.top))&&d.y<(d.compact?p.bottom:Math.min(r.bottom+12,p.bottom))
+   :d.x>=Math.max(r.left,p.left)&&d.x<Math.min(r.right,p.right)
+   &&d.y>=Math.max(r.top-6,p.top)&&d.y<Math.min(r.bottom,p.bottom);
+  const handle=v?null:rect(d.grip);
   // 以未移位的三個區域判定落點，避免其他兩段動畫時來回跳動。
   const axis=v?d.y-r.top:d.x-r.left;
   const to=d.original.findIndex(s=>{
@@ -12425,7 +12444,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    for(const sg of d.next||d.original){
     const b=d.boxes.get(sg);
     if(sg===d.sg){
-     d.slot.style.left=(v?0:cursor)+"px";d.slot.style.top=(v?cursor:0)+"px";
+     d.slot.style.transform=(v?"translateY(":"translateX(")+cursor+"px)";
     }else{
      const shift=cursor-(v?b.dy:b.dx);
      sections.get(sg).style.transform=(v?"translateY(":"translateX(")+shift+"px)";
@@ -12433,15 +12452,18 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     cursor+=(v?b.height:b.width)+d.gap;
    }
   }
-  const left=v?r.left:clamp(d.x-d.grabX,r.left-2,r.right-box.width+2);
-  // 直排只限制把手所在列，段落超出的部分由浮層裁切；橫排仍用原來的預覽範圍。
-  const height=d.compact?box.height:v?box.height+12:Math.min(box.height+12,Math.max(74,(p.bottom-p.top)*.72));
+  const left=v?r.left:clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
+  // 只限制把手所在列。長段的下緣交給可見範圍裁切，避免預覽跳離原標題。
   const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
-           :clamp(r.top-15,p.top+1,p.bottom-height-1);
+           :clamp(handle.top+d.gripRatio*handle.height-d.grabY,p.top-d.gripTop,p.bottom-d.gripBottom-1);
   const clip="inset("+p.top+"px 0 "+Math.max(0,innerHeight-p.bottom)+"px 0)";
   if(clip!==d.clip)d.layer.style.clipPath=d.clip=clip;
-  if(d.compact)d.ghost.style.transform="translate3d("+left+"px,"+y+"px,0) scale(.98)";
-  else Object.assign(d.ghost.style,{left:(left-8)+"px",top:y+"px",height:height+"px"});
+  if(!v){
+   const limit=Math.min(p.bottom-y,Math.max(74,(p.bottom-p.top)*.72));
+   if(d.limit!==limit){d.limit=limit;d.ghost.style.maxHeight=limit+"px";}
+  }else if(!d.compact&&!d.height){d.height=box.height+12;d.ghost.style.height=d.height+"px";}
+  if(!v&&"translate" in d.ghost.style)d.ghost.style.translate=left+"px "+y+"px";
+  else d.ghost.style.transform="translate3d("+left+"px,"+y+"px,0) scale(.98)";
   // 三段直排時，手指停在可見邊緣也持續往下一段捲，不跨到其他物件。
   d.speed=0;
   if(v&&inside){
@@ -12476,11 +12498,12 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.boxes=new Map(d.original.map(n=>{
    const b=rect(sections.get(n));return [n,{dx:b.left-r.left,dy:b.top-r.top,width:b.width,height:b.height}];
   }));
-  const [a,b]=d.boxes.values(),src=d.boxes.get(sg);
+  const [a,b]=d.boxes.values();
   d.vertical=b.dy>a.dy+20;d.gap=d.vertical?b.dy-a.dy-a.height:b.dx-a.dx-a.width;
   d.compact=d.vertical&&(!!cardMenu||phoneTextLayout.matches);
-  d.grabX=d.x0-r.left-src.dx;
-  if(d.vertical){const grip=rect(btn);d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);}
+  const grip=rect(btn);
+  d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);
+  d.gripRatioX=clamp((d.x0-grip.left)/grip.width,0,1);
   d.pane.addEventListener("scroll",()=>{if(d.layer)draw(d);},{passive:true,signal:d.events.signal});
  }
  function openMini(sg,btn,keyboard){
@@ -12545,7 +12568,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     for(const [id,el] of rows)el.classList.toggle("picked",id===n);
     capture(e,row,(d,ev)=>{
      const dy=ev.clientY-d.y0+offset;
-     const inside=ev.clientX>=b.left-8&&ev.clientX<=b.right+8&&ev.clientY>=b.top-8&&ev.clientY<=b.bottom+8;
+     const inside=ev.clientX>=b.left&&ev.clientX<b.right&&ev.clientY>=b.top&&ev.clientY<b.bottom;
      const to=inside?clamp(from+Math.sign(dy)*Math.round(Math.abs(dy)/pitch),0,2):from;
      if(d.index===undefined){
       stopMotion();row.classList.add("dragging");
@@ -12556,7 +12579,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
       for(const [i,id] of draft.entries())if(id!==n)
        rows.get(id).style.transform="translateY("+(d.next.indexOf(id)-i)*pitch+"px)";
      }
-     row.style.transform="translateY("+clamp(dy,-pitch*from-8,(2-from)*pitch+8)+"px)";
+     row.style.transform=inside?"translateY("+clamp(dy,-pitch*from-8,(2-from)*pitch+8)+"px)":"none";
     },d=>{if(d.next){draft=d.next;render(true);}});
    };
   }
@@ -12685,11 +12708,12 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   function positionMenu(){
    const v=window.visualViewport,left=v?.offsetLeft||0,top=v?.offsetTop||0;
    const width=v?.width||innerWidth,height=v?.height||innerHeight;
-   menu.style.maxHeight=Math.max(1,height-16)+"px";
-   menu.style.maxWidth=Math.max(1,width-16)+"px";
-   const r=btn.getBoundingClientRect(),mr=menu.getBoundingClientRect();
+   // 保留再按同一把手收起選單的空間。長標題放不下時只捲動選單。
+   const r=btn.getBoundingClientRect(),above=r.top-4-(top+8),below=top+height-8-(r.bottom+4);
+   Object.assign(menu.style,{left:left+8+"px",maxWidth:Math.max(1,width-16)+"px",maxHeight:Math.max(1,above,below)+"px"});
+   const mr=menu.getBoundingClientRect(),up=mr.height>below&&above>below;
    menu.style.left=Math.max(left+8,Math.min(r.left,left+width-mr.width-8))+"px";
-   menu.style.top=Math.max(top+8,Math.min(r.bottom+4,top+height-mr.height-8))+"px";
+   menu.style.top=(up?r.top-4-mr.height:r.bottom+4)+"px";
   }
   menuEvents=new AbortController();
   const options={signal:menuEvents.signal,passive:true};
