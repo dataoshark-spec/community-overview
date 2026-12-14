@@ -940,6 +940,24 @@ async function openCommunityTarget(value,showOpenNotice=false){
     #modalBg .form-choice-control:focus-within>input,#modalBg .form-choice-control:has(.form-choice-menu)>input{border-color:var(--accent-deep);box-shadow:0 0 0 3px var(--accent-tint);}
   #modalBg .form-choice-menu{padding:6px 6px 0;overflow:hidden;}
   #modalBg .form-choice-menu.short-choice-space{overflow-y:auto;}
+  #modalBg .form-choice-menu [hidden]{display:none;}
+  #modalBg .form-choice-menu:focus{outline:none;}
+  #modalBg .form-choice-menu .choice-search{flex:none;padding:4px 3px 9px;border-bottom:1px solid var(--line);margin-bottom:3px;}
+  #modalBg .form-choice-menu [data-card-query]{padding:8px 40px 8px 9px;}
+  #modalBg .form-choice-menu [data-card-query]:focus{border-color:var(--accent-deep);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-deep) 18%,transparent);}
+  #modalBg .form-choice-menu .choice-empty{background:var(--surface-2);margin-bottom:3px;min-height:40px;}
+  #modalBg .form-choice-menu .choice-feedback{color:var(--ink-soft);font-weight:400;overflow-wrap:anywhere;line-height:1.4;}
+  #modalBg .form-choice-menu .fo-use-query{min-width:0;}
+  #modalBg .form-choice-menu [data-card-save]:disabled{opacity:.5;cursor:default;}
+  #modalBg .form-choice-menu .choice-custom{padding:8px 9px;grid-template-columns:minmax(0,1fr);}
+  #modalBg .form-choice-menu .choice-footer-actions{font-size:14px;}
+  #modalBg .form-choice-menu.choice-compact{padding-top:2px;gap:1px;}
+  #modalBg .form-choice-menu.choice-compact .choice-search{margin:0;padding-block:2px;}
+  #modalBg .form-choice-menu.choice-compact .choice-custom{padding-block:2px;gap:1px;}
+  #modalBg .form-choice-menu.choice-compact .fo-use-query{margin-block:0;padding-block:3px;font-size:14px;}
+  #modalBg .form-choice-menu .cselect-opt mark{background:#fff0b8;color:#302600;}
+  [data-theme=dark] #modalBg .form-choice-menu .cselect-opt mark{color:inherit;background:#856517;}
+  @media(pointer:coarse){#modalBg .form-choice-menu .cselect-opt{min-height:44px;}}
   .short-choice-space .choice-list{flex:none;overflow:visible;}
   .choice-list{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
   .choice-option-row{display:flex;align-items:center;gap:3px;padding:1px 0;}
@@ -950,7 +968,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #modalBg .form-choice-menu .choice-empty{justify-content:center;color:var(--ink-soft);}
   .choice-rename{flex:none;font-family:inherit;font-size:.73rem;font-weight:600;color:var(--accent-deep);border:1px solid var(--line);border-radius:7px;background:var(--card);padding:4px 6px;cursor:pointer;}
   .choice-custom{flex:none;display:grid;gap:7px;margin:0 -6px;padding:9px 15px;border-top:1px solid var(--line);}
-  #modalBg .choice-custom input,#choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
+  #choiceRenameDialog input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:9px 11px;}
   .choice-footer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .choice-footer-actions>button:only-child{grid-column:1/-1;}
   .choice-footer-actions>button{min-width:0;justify-content:center;}
@@ -2289,7 +2307,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fieldOptionMenu [data-save-option]:disabled{opacity:.5;cursor:default;}
 #fieldOptionMenu .fo-name-empty{overflow-wrap:anywhere;margin:0;}
 #fieldOptionMenu .fo-full-name-row [data-option-query]:focus{border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);}
-:is(#fieldOptionMenu,#bulkFillPicker) .fo-use-query{display:block;max-width:100%;margin:3px auto;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
+:is(#fieldOptionMenu,#bulkFillPicker,#form-choice-options) .fo-use-query{display:block;max-width:100%;margin:3px auto;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
 #fieldOptionMenu:has([data-option-query]) [data-clear][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--line);}
 [data-theme=dark] #fieldOptionMenu .fo-option mark{color:inherit;background:#856517;}
 #fieldOptionMenu .fo-name-empty{font-size:13px;color:var(--ink-soft);padding:8px;}
@@ -6021,7 +6039,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15C";
+const APP_VERSION = "2026.12.15D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10974,12 +10992,15 @@ const choiceMenu = document.createElement("div");
 choiceMenu.id = "form-choice-options";
 choiceMenu.className = "cselect-menu form-choice-menu";
 choiceMenu.setAttribute("role","dialog");
-let activeChoice = null;
+choiceMenu.tabIndex=-1;
+choiceMenu.dataset.cardPicker="";
+let activeChoice = null, choiceDraft = null;
 
 function closeFormChoice(returnFocus = false){
   if(!activeChoice) return;
   const button = activeChoice;
   activeChoice = null;
+  choiceDraft = null;
   button.setAttribute("aria-expanded","false");
   window.OptionScrollHints?.forget(choiceMenu.querySelector('.choice-list'));
   window.OptionScrollHints?.forget(choiceMenu);choiceMenu.remove();
@@ -10996,7 +11017,7 @@ function positionFormChoice(){
   const viewportLeft = viewport?.offsetLeft ?? 0;
   const left = Math.max(bodyLeft, viewportLeft) + 8;
   const right = Math.min(bodyLeft + body.clientWidth, viewportLeft + (viewport?.width ?? innerWidth)) - 8;
-  const width = Math.min(Math.max(anchor.width, 249), Math.max(0, right - left));
+  const width = Math.min(Math.max(anchor.width, 276), Math.max(0, right - left));
   choiceMenu.style.width = width + "px";
   choiceMenu.style.left = (Math.max(left, Math.min(anchor.left, right - width)) - anchor.left) + "px";
   const top=Math.max(bounds.top,viewport?.offsetTop ?? 0);
@@ -11006,28 +11027,20 @@ function positionFormChoice(){
   const list=choiceMenu.querySelector(".choice-list");
   const footer=choiceMenu.querySelector(".choice-custom");
   const style=getComputedStyle(choiceMenu);
-  const fixedHeight=footer.offsetHeight + parseFloat(style.rowGap) + parseFloat(style.paddingTop)
+  choiceMenu.classList.toggle("choice-compact",bottom-top<250);
+  const search=choiceMenu.querySelector(".choice-search");
+  const fixedHeight=footer.offsetHeight + search.offsetHeight + parseFloat(getComputedStyle(search).marginBottom) + 2*parseFloat(style.rowGap) + parseFloat(style.paddingTop)
     + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-  const up=below < list.scrollHeight+fixedHeight && above>below;
-  const space=up ? above : below;
+  const up=below<fixedHeight+Math.min(list.scrollHeight,176)&&above>below;
+  const space=up?above:below;
+  const overlap=space<fixedHeight+44||anchor.bottom<top||anchor.top>bottom;
+  const height=overlap?Math.max(0,bottom-top-4):space;
   choiceMenu.classList.toggle("opens-up",up);
-  choiceMenu.style.maxHeight=space+"px";
-  // On very short screens the footer scrolls with the choices so both remain reachable.
-
-  // With the keyboard open the anchor itself can sit outside the visible area.
-  // If neither side fits the input and its action, let the menu overlap the anchor.
-  const editing=choiceMenu.contains(document.activeElement) && document.activeElement.matches("[data-custom]");
-  const availableTop=up ? anchor.top-6-space : anchor.bottom+6;
-  const overlap=editing && ((up && anchor.top-6>bottom) || space<fixedHeight+44 || availableTop<top || availableTop+Math.min(space,fixedHeight+44)>bottom);
-  if(overlap){
-    choiceMenu.style.maxHeight=Math.max(0,bottom-top-4)+"px";
-    choiceMenu.style.top=(top+2-anchor.top)+"px";
-    choiceMenu.style.bottom="auto";
-  }else{
-    choiceMenu.style.removeProperty("top");
-    choiceMenu.style.removeProperty("bottom");
-  }
-  choiceMenu.classList.toggle("short-choice-space",!editing && space < fixedHeight+44);
+  choiceMenu.style.maxHeight=height+"px";
+  choiceMenu.style.top=overlap?(top+2-anchor.top)+"px":"";
+  choiceMenu.style.bottom=overlap?"auto":"";
+  // Keep the list as the scrollport even when a complete row barely fits.
+  choiceMenu.classList.toggle("short-choice-space",height<fixedHeight+32);
 }
 function applyChoiceValue(button,value){
   const input=F[button.dataset.optionsFor];
@@ -11088,92 +11101,163 @@ function manageChoice(button,oldName){
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
   closeFormChoice();document.body.append(dialog);validate();dialog.showModal();input.focus();input.select();
 }
-function addFormChoice(){
-  if(!activeChoice)return;
-  const field=activeChoice.dataset.optionsFor,input=choiceMenu.querySelector("[data-custom]"),feedback=choiceMenu.querySelector("[role=status]");
-  const name=input.value.trim();if(!name){input.focus();return;}
-  const known=CommunityFields.getOptions(field);
-  const existing=known.find(entry=>choiceNameKey(entry.name)===choiceNameKey(name));
-  if(!existing){
-    const ok=CommunityData.transaction(features=>{managerCatalog(features)[field].push({name});},[],{resetAt:formBaseResetAt,checkLatest(latest){
-      if((latest.settings.communityFeatures?.values?.catalogs?.[field]||[]).some(entry=>choiceNameKey(entry.name)===choiceNameKey(name))||latest.items.some(item=>choiceNameKey(String(item[field]??""))===choiceNameKey(name)))throw Error("選項已更新，請重新開啟清單。");
-    }});
-    if(!ok){feedback.textContent=CommunityData.lastError;return;}
+// The picker edits the form's draft. Only the outer save writes a property.
+function renderFormChoice(raw, filter){
+  const d=choiceDraft;
+  if(!d)return;
+  if(d.input.value!==raw)d.input.value=raw;
+  const {value,hint,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
+  d.value=value;
+  for(const row of [d.blank,...d.rows]){
+    const selected=row.name===value;
+    row.button.setAttribute("aria-selected",String(selected));
+    row.button.classList.toggle("sel",selected);
   }
-  applyChoiceValue(activeChoice,existing?.name||name);closeFormChoice(true);
+  d.blank.line.hidden=filter&&!!raw.trim();
+  d.clear.hidden=!raw;
+  d.message.textContent="";
+  d.use.hidden=true;
+  if(partial){
+    // Equivalent names imported with different spellings require an explicit pick.
+    const key=CommunityFields.foldOption(raw.trim());
+    if(d.rows.some(r=>r.folded===key))d.message.textContent="請選擇清單中的一項。";
+    else{
+      d.use.textContent="選用新值「"+raw.trim()+"」";
+      d.use.hidden=false;
+    }
+  }else if(hint)d.message.textContent="儲存物件時一併新增此選項。";
+  d.save.disabled=value==null;
+  d.list.scrollTop=0;
+  positionFormChoice();
+}
+function saveFormChoice(){
+  const d=choiceDraft;
+  if(!d||d.composing||d.value==null)return;
+  if(d.resetAt!==(window._resetAt||0)||JSON.stringify(CommunityFields.getOptions(d.field).map(o=>o.name))!==d.snapshot){
+    d.message.textContent="選項已更新，請關閉後重新開啟。";
+    d.save.disabled=true;
+    positionFormChoice();return;
+  }
+  if(d.value!==d.original)applyChoiceValue(activeChoice,d.value);
+  closeFormChoice(true);
 }
 function openFormChoice(button){
   closeFormChoice();
-  activeChoice = button;
-  const field = button.dataset.optionsFor;
-  const value = F[field].value;
-  const known=CommunityFields.getOptions(field).map(option=>option.name);
-  const names = new Set(["",...known,value]);
-  const options = Array.from(names,name=>{
-    const row = document.createElement("button");
-    row.type="button";
-    row.className="cselect-opt";
-    row.setAttribute("role","option");
-    row.setAttribute("aria-selected",String(name===value));
-    row.classList.toggle("sel",name===value);
-    row.dataset.value=name;
-    row.tabIndex=-1;
-    const label=document.createElement("span");
-    label.className="nm";
-    label.textContent=name || "—";
-    if(!name){row.classList.add("choice-empty");row.setAttribute("aria-label","留白");}
-    row.append(label);
-    if(name)row.classList.add('field-choice-ring');
-    if(!name || !known.includes(name))return row;
-    const wrapper=document.createElement("div"),rename=document.createElement("button");
-    wrapper.className="choice-option-row";rename.type="button";rename.className="choice-rename";rename.dataset.rename=name;
-    rename.textContent="重新命名";rename.setAttribute("aria-label","重新命名「"+name+"」");wrapper.append(row,rename);return wrapper;
-  });
-  const list=document.createElement("div");list.className="choice-list";list.setAttribute("role","group");list.setAttribute("aria-label","選項");list.append(...options);
-  const footer=document.createElement("div");footer.className="choice-custom";
-  footer.innerHTML='<input data-custom maxlength="80" aria-label="自訂選項" placeholder="自訂…" autocomplete="off"><p class="choice-feedback" role="status"></p><div class="choice-footer-actions"><button type="button" data-close-choice class="btn-ghost">關閉</button><button type="button" data-add-choice class="btn-primary">加入</button></div>';
-  window.OptionScrollHints?.forget(choiceMenu.querySelector('.choice-list'));
-  choiceMenu.replaceChildren(list,footer);
+  activeChoice=button;
+  const field=button.dataset.optionsFor,original=F[field].value;
+  const known=CommunityFields.getOptions(field).map(entry=>entry.name);
+  const label=button.labels[0].textContent.trim();
+  const prompt="輸入或搜尋"+label;
+  choiceMenu.innerHTML=`<div class="fo-full-name-row choice-search"><span class="fo-name-entry">
+    <input class="fo-input" data-card-query maxlength="80" autocomplete="off">
+    <button type="button" class="fo-name-clear" data-card-clear aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button>
+    </span></div>
+    <div class="choice-list" role="listbox" aria-label="選項"></div>
+    <div class="choice-custom"><p class="choice-feedback" role="status"></p><button type="button" class="fo-use-query" hidden></button>
+    <div class="choice-footer-actions"><button type="button" data-close-choice class="fo-secondary">關閉</button><button type="button" data-card-save class="fo-primary">儲存</button></div></div>`;
+  const d=choiceDraft={
+    field,original,rows:[],composing:false,snapshot:JSON.stringify(known),resetAt:window._resetAt||0,
+    input:choiceMenu.querySelector("[data-card-query]"),clear:choiceMenu.querySelector("[data-card-clear]"),
+    list:choiceMenu.querySelector(".choice-list"),save:choiceMenu.querySelector("[data-card-save]"),
+    message:choiceMenu.querySelector("[role=status]"),use:choiceMenu.querySelector(".fo-use-query")
+  };
+  d.input.placeholder=prompt;
+  d.input.setAttribute("aria-label",prompt);
+  const names=new Set(known);
+  for(const name of new Set(["",...names,original])){
+    const row=document.createElement("button");
+    row.type="button";row.className="cselect-opt";row.setAttribute("role","option");
+    row.dataset.cardValue=name;row.tabIndex=-1;
+    const text=document.createElement("span");
+    text.className="nm";text.textContent=name||"—";row.append(text);
+    const entry={name,button:row,line:row,label:text,folded:CommunityFields.foldOption(name)};
+    if(!name){
+      row.classList.add("choice-empty");row.setAttribute("aria-label","留白");d.blank=entry;
+    }else{
+      row.classList.add("field-choice-ring");
+      if(names.has(name)){
+        const wrapper=document.createElement("div"),rename=document.createElement("button");
+        wrapper.className="choice-option-row";
+        rename.type="button";rename.className="choice-rename";rename.dataset.rename=name;
+        rename.textContent="重新命名";rename.setAttribute("aria-label","重新命名「"+name+"」");
+        wrapper.append(row,rename);entry.line=wrapper;
+      }
+      d.rows.push(entry);
+    }
+    d.list.append(entry.line);
+  }
   choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
   button.parentElement.append(choiceMenu);
-  positionFormChoice();
-  window.OptionScrollHints?.watch(choiceMenu);window.OptionScrollHints?.watch(list);
-  const selected = choiceMenu.querySelector(".sel");
-  selected.focus({preventScroll:true});
-  list.scrollTop=selected.offsetTop-list.offsetTop-list.clientHeight/2;
+  renderFormChoice(original,false);
+  window.OptionScrollHints?.watch(choiceMenu);window.OptionScrollHints?.watch(d.list);
+  if(matchMedia("(pointer:fine)").matches){
+    d.input.focus({preventScroll:true});
+    d.input.setSelectionRange(original.length,original.length);
+  }else choiceMenu.focus({preventScroll:true});
+  const selected=choiceMenu.querySelector(".sel");
+  if(selected)d.list.scrollTop=selected.offsetTop-d.list.offsetTop-d.list.clientHeight/2;
 }
 for(const button of choiceButtons){
   button.addEventListener("click",()=>activeChoice===button?closeFormChoice():openFormChoice(button));
   button.addEventListener("keydown",e=>{
-    if(e.key==="ArrowDown" && !e.isComposing){e.preventDefault();openFormChoice(button);}
+    if(e.repeat&&["Enter"," "].includes(e.key)){e.preventDefault();return;}
+    if(e.key==="ArrowDown"&&!e.isComposing){e.preventDefault();openFormChoice(button);}
+  });
+}
+for(const type of ["input","compositionstart","compositionend"]){
+  choiceMenu.addEventListener(type,e=>{
+    const d=choiceDraft;
+    if(!d||e.target!==d.input)return;
+    e.stopPropagation();
+    if(type!=="input")d.composing=type==="compositionstart";
+    renderFormChoice(d.input.value,true);
   });
 }
 choiceMenu.addEventListener("click",e=>{
-  if(!activeChoice)return;
-  const rename=e.target.closest("[data-rename]");
-  if(rename){manageChoice(activeChoice,rename.dataset.rename);return;}
-  if(e.target.closest("[data-close-choice]")){closeFormChoice(true);return;}
-  if(e.target.closest("[data-add-choice]")){addFormChoice();return;}
-  const row=e.target.closest("[role=option]");
-  if(!row || !activeChoice) return;
-  applyChoiceValue(activeChoice,row.dataset.value);
-  closeFormChoice(true);
+  const d=choiceDraft;
+  if(!d)return;
+  const target=e.target.closest("button");
+  if(!target)return;
+  if(target.hasAttribute("data-close-choice")){closeFormChoice(true);return;}
+  if(d.composing)return;
+  if(target.hasAttribute("data-rename")){manageChoice(activeChoice,target.dataset.rename);return;}
+  if(target===d.clear){renderFormChoice("",true);d.input.focus({preventScroll:true});return;}
+  if(target===d.save){saveFormChoice();return;}
+  if(target===d.use){renderFormChoice(d.input.value.trim(),false);d.save.focus({preventScroll:true});return;}
+  if(!target.hasAttribute("data-card-value"))return;
+  const name=target.dataset.cardValue;
+  if(name&&!d.original){d.value=name;saveFormChoice();return;}
+  const at=target.getBoundingClientRect().top;
+  renderFormChoice(name,false);
+  d.list.scrollTop+=target.getBoundingClientRect().top-at;
 });
 choiceMenu.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeFormChoice(true);return;}
-  if(e.target.matches("[data-custom]")){if(e.key==="Enter"&&!e.isComposing){e.preventDefault();addFormChoice();}return;}
-  if(!e.target.matches("[role=option]"))return;
-  if(e.key==="F2"){e.preventDefault();e.target.closest(".choice-option-row")?.querySelector(".choice-rename")?.click();return;}
-  const rows=Array.from(choiceMenu.querySelectorAll("[role=option]"));
-  const i=rows.indexOf(document.activeElement);
+  const d=choiceDraft;
+  if(!d)return;
+  e.stopPropagation();
+  if(e.isComposing||e.keyCode===229||d.composing)return;
+  if(e.key==="Escape"){e.preventDefault();closeFormChoice(true);return;}
+  const row=e.target.closest("[data-card-value]");
+  if(e.key==="Enter"){
+    if(e.repeat){e.preventDefault();return;}
+    if(e.target===d.input||row?.getAttribute("aria-selected")==="true"){
+      e.preventDefault();saveFormChoice();
+    }
+    return;
+  }
+  if(row&&e.key==="F2"){e.preventDefault();row.closest(".choice-option-row")?.querySelector(".choice-rename")?.click();return;}
+  if(!row&&!(e.key==="ArrowDown"&&(e.target===d.input||e.target===choiceMenu)))return;
+  const rows=[d.blank,...d.rows].filter(r=>!r.line.hidden).map(r=>r.button);
+  const i=rows.indexOf(row);
+  if(e.key==="ArrowUp"&&i===0){e.preventDefault();d.input.focus({preventScroll:true});return;}
   const next={ArrowDown:Math.min(rows.length-1,i+1),ArrowUp:Math.max(0,i-1),Home:0,End:rows.length-1}[e.key];
-  if(next!==undefined){e.preventDefault();rows[next].focus();}
+  if(next!==undefined){e.preventDefault();rows[next]?.focus();}
 });
 document.addEventListener("pointerdown",e=>{
   if(activeChoice && !choiceMenu.contains(e.target) && !activeChoice.contains(e.target)) closeFormChoice();
 },true);
-choiceMenu.addEventListener("focusin",e=>{if(e.target.matches("[data-custom]")) positionFormChoice();});
+choiceMenu.addEventListener("focusin",e=>{if(e.target===choiceDraft?.input)positionFormChoice();});
 window.addEventListener("resize",positionFormChoice);
 window.visualViewport?.addEventListener("resize",positionFormChoice);
 window.visualViewport?.addEventListener("scroll",positionFormChoice);
@@ -19283,6 +19367,12 @@ function paintPropertyState(state){
     const options={resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase};
     const ok=CommunityData.transaction(features=>{
       if(context.catalogs)features.catalogs=context.catalogs;
+      // Save only confirmed, new form options with the final property. Location
+      // options below use the actual result of the shared-community resolution.
+      for(const [field,name] of context.formOptions||[]){
+        const catalog=managerCatalog(features)[field];
+        if(!catalog.some(entry=>choiceNameKey(entry.name)===choiceNameKey(name)))catalog.push({name});
+      }
       retainLocationChoices(features,changes,items,next);
       features.locations=next;
     },changes,options);
@@ -19394,6 +19484,13 @@ function paintPropertyState(state){
     }
     const community=communityOf(next.name),oldCommunity=communityOf(old?.name),nextState=copy(state);
     const context={resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved(){clearFormDraft();closeForm();}};
+    for(const field of ['layout','status']){
+      const value=text(next[field]);
+      if(!value||value===text(old?.[field]))continue;
+      if(!CommunityFields.getOptions(field).some(o=>o.name===value)){
+        (context.formOptions??=[]).push([field,value]);
+      }
+    }
     const plan={state:nextState,item:next,before:old,community,kind:'defaults',form:true,isEdit,snapshot:recordSignature(items),context,needsResolution:[],count:members(records,community).length+(oldCommunity===community?0:1)};
     if(!community){plan.changes=[next];return finishPlan(plan);}
     const existing=Object.hasOwn(state.registry,community)||members(records,community).length>0;
