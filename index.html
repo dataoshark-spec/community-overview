@@ -1547,6 +1547,13 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .need-link-chip{cursor:pointer;}
   .need-link-chip:hover{background:var(--accent-tint-bd);color:var(--accent-deep);}
   .need-link:empty,.need-link-chip:empty{display:none;}   /* 刪線分割時偶發空標籤殼 → 不顯示幽靈泡沫 */
+  /* 用同字級、同斷行規則的透明全形字將原生刪線延伸到膠囊兩端。負邊距抵銷寬度，額外的半像素重疊避免取整斷線。 */
+  :is(s,strike,.need-del,span[style*="line-through"]) :is(.need-link,.need-link-chip)::before,
+  :is(s,strike,.need-del,span[style*="line-through"]) :is(.need-link,.need-link-chip)::after{
+    content:"連" / "";color:transparent;forced-color-adjust:none;-webkit-text-fill-color:transparent;text-shadow:none;letter-spacing:calc(7.5px - 1em);word-spacing:0;pointer-events:none;
+  }
+  :is(s,strike,.need-del,span[style*="line-through"]) :is(.need-link,.need-link-chip)::before{margin-inline:-7px -.5px;position:relative;inset-inline-start:-.5px;}
+  :is(s,strike,.need-del,span[style*="line-through"]) :is(.need-link,.need-link-chip)::after{margin-inline-end:-7.5px;}
   .need-del{text-decoration:line-through;text-decoration-thickness:1px;}   /* 細刪除線,劃在字的垂直中間 */
   .needexp-ed s,.needexp-ed strike{text-decoration-thickness:1px;}         /* execCommand 剛套上、尚未正規化前也維持細線 */
   /* 備註標題優先用本機繁中粗體，避免網路字型只載入部分文字時混用字重。 */
@@ -5964,7 +5971,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AI";
+const APP_VERSION = "2026.12.14AJ";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
