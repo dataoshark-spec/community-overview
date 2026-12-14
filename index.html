@@ -4099,6 +4099,52 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 }
 
 
+
+/* 單筆選單的標題、搜尋、留白及動作列共用 12px 內距。 */
+#fieldOptionMenu:has(.fo-values){
+  width:min(320px,calc(100vw - 20px));max-width:calc(100vw - 20px);padding-inline:12px;
+}
+#fieldOptionMenu:has(.fo-values) .fo-head{padding-inline:0;}
+#fieldOptionMenu .fo-full-name{margin-inline:0;padding-inline:0;}
+#fieldOptionMenu .fo-add:has(.choice-footer-actions){padding-inline:0;}
+#fieldOptionMenu .caf-picker-status{margin-inline:0;}
+#fieldOptionMenu .fo-values .fo-option{padding-inline:9px;}
+#fieldOptionMenu .fo-values .fo-option[aria-pressed=true]>span:first-child{font-weight:600;}
+#fieldOptionMenu .fo-values :is(.fo-delete,.fo-rename),#modalBg .choice-option-row .choice-rename{min-height:30px;font-size:12px;}
+#fieldOptionMenu :is([data-save-full-name],[data-save-option]):disabled{opacity:.5;cursor:default;}
+#fieldOptionMenu .fo-full-name-row input:focus,#modalBg .form-choice-menu [data-card-query]:focus{
+  border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);outline-offset:0;box-shadow:none;
+}
+#fieldOptionMenu .fo-values :is(.fo-option,.fo-clear),#modalBg .form-choice-menu .cselect-opt,
+#bulkFillPicker.bulk-community .bulk-value{font-size:14px;}
+#modalBg .form-choice-menu :is(.choice-list,.choice-search){padding-inline:6px;}
+#modalBg .form-choice-menu .choice-custom{padding-inline:12px;}
+#modalBg .form-choice-menu .cselect-opt{padding-inline:9px;}
+#modalBg .form-choice-menu .choice-empty{min-height:40px;}
+#bulkFillPicker.bulk-community .bulk-name-search input{font-size:14px;height:40px;}
+#bulkFillPicker.bulk-community .fo-actions button{min-height:40px;}
+@media(max-width:819px){
+  #fieldOptionMenu.show:has(.fo-values){width:min(400px,calc(100vw - 24px));transform:translate(-50%,min(-50%,var(--option-top,0px)));}
+  #fieldOptionMenu:has(.fo-values) .fo-head{padding-inline:12px;}
+}
+@media(pointer:coarse){
+  #fieldOptionMenu .fo-values :is(.fo-option,.fo-clear),#modalBg .form-choice-menu .cselect-opt,
+  #bulkFillPicker.bulk-community .bulk-value{font-size:15px;}
+  #fieldOptionMenu .fo-values :is(.fo-delete,.fo-rename,.fo-clear),#modalBg .choice-option-row .choice-rename,
+  #modalBg .form-choice-menu .choice-empty,#bulkFillPicker.bulk-community .fo-actions button{min-height:44px;}
+  #bulkFillPicker.bulk-community .bulk-name-search input{font-size:16px;height:44px;}
+}
+@media(max-height:420px){
+  #fieldOptionMenu:has(.fo-values) .fo-head{min-height:46px;padding-block:2px;margin-bottom:4px;}
+  #fieldOptionMenu:has(.fo-values) .fo-full-name{margin-bottom:4px;padding-bottom:4px;}
+  #fieldOptionMenu:has(.fo-values) .fo-add{margin-top:3px;padding-block:4px;}
+  #bulkFillPicker.bulk-community form{padding-block:5px;}
+  #bulkFillPicker.bulk-community .fo-note{margin-block:4px;}
+  #bulkFillPicker.bulk-community .bulk-name-search{margin-bottom:4px;}
+  #bulkFillPicker.bulk-community .bulk-list-frame{padding-top:3px;}
+}
+
+#fieldOptionMenu:focus{outline:none;}
 </style><script>
 
 /* Compact color controls use the same editable palette as link and marker settings. */
@@ -6039,7 +6085,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15D";
+const APP_VERSION = "2026.12.15E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7958,11 +8004,29 @@ function reorderCards(cards,list){
   cardsEl.append(fragment);
   return true;
 }
+function pickerTableSnapshot(){
+  const prior=visibilitySnapshot();
+  if(prior)prior.pickerRows=new Map(items.map(item=>[item.id,JSON.stringify(item)]));
+  return prior;
+}
 function updateVisibleRows(list,prior){
   if(!prior?.rows||!list.length||!tableWrap.contains(prior.body))return false;
   const table=prior.body.querySelector(".ptable"),fields=tableFields();
   if(!fields.length||table.classList.contains("ro")===editMode)return false;
   const columns=fields.map(field=>({field,heading:esc(tableHeaderLabel(field))}));
+  if(prior.pickerRows){
+    if(fields.join()!==prior.fields.join()||list.length!==prior.rows.length||
+       list.some((item,i)=>prior.rows[i].dataset.id!==item.id||!prior.body.contains(prior.rows[i])))return false;
+    const replacements=[];
+    for(let i=0;i<list.length;i++){
+      const item=list[i];
+      if(prior.pickerRows.get(item.id)!==JSON.stringify(item))replacements.push([prior.rows[i],trowHTML(item,columns)]);
+    }
+    prior.retainedRows=new Set(prior.rows);prior.addedFields=new Set();
+    for(const [row,markup] of replacements){prior.retainedRows.delete(row);row.outerHTML=markup;}
+    observeTableLinks();queueTableDueFit();
+    return true;
+  }
   const wanted=new Set(list.map(item=>item.id));
   const kept=prior.rows.filter(row=>wanted.has(row.dataset.id));
   const byId=new Map(prior.rows.map(row=>[row.dataset.id,row]));
@@ -10790,6 +10854,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("keydown", e => {
   if(customOrderOpen())return;
   if (discreetDialog.open || statusHideDialog.open) return;
+  if (document.getElementById('bulkFillPicker')?.open) return;
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
@@ -11110,8 +11175,10 @@ function renderFormChoice(raw, filter){
   d.value=value;
   for(const row of [d.blank,...d.rows]){
     const selected=row.name===value;
-    row.button.setAttribute("aria-selected",String(selected));
-    row.button.classList.toggle("sel",selected);
+    if(row.button.getAttribute("aria-selected")!==String(selected)){
+      row.button.setAttribute("aria-selected",String(selected));
+      row.button.classList.toggle("sel",selected);
+    }
   }
   d.blank.line.hidden=filter&&!!raw.trim();
   d.clear.hidden=!raw;
@@ -17721,10 +17788,10 @@ function paintPropertyState(state){
         panel.style.maxWidth=Math.max(0,right-left-24)+'px';panel.style.maxHeight=Math.max(0,bottom-top-24)+'px';
         panel.setAttribute('aria-modal','true');
       }
-      if(active.optionDraft&&active.mode==='menu'){
+      if(active.mode==='menu'){
         const span=bottom-top;
-        active.optionDraft.top??=-menu.getBoundingClientRect().height/2;
-        menu.style.setProperty('--option-top',Math.max(12-span/2,active.optionDraft.top)+'px');
+        active.pickerTop??=-menu.getBoundingClientRect().height/2;
+        menu.style.setProperty('--option-top',Math.max(12-span/2,active.pickerTop)+'px');
       }
       tint.style.setProperty('--picker-left',tint.style.left);tint.style.setProperty('--picker-top',tint.style.top);
       tint.style.setProperty('--picker-width',tint.style.maxWidth);tint.style.setProperty('--picker-height',tint.style.maxHeight);
@@ -17772,8 +17839,8 @@ function paintPropertyState(state){
     const similar=[];let count=0;
     for(const {line,label,name,folded} of rows){
       const i=folded.indexOf(key);
-      line.hidden=i<0;
-      if(line.hidden)continue;
+      if(line.hidden!==(i<0))line.hidden=i<0;
+      if(i<0)continue;
       count++;
       if(folded===key)similar.push(name);
       if(!key||foldOption(name.slice(i,i+query.length))!==key){
@@ -17807,7 +17874,10 @@ function paintPropertyState(state){
     });
     const {value,hint,partial}=matchOptions(active.field,rows,d.raw,d.filter,d.picked,d.composing);
     d.value=value;
-    rows.forEach(r=>r.button.setAttribute('aria-pressed',String(r.name===value)));
+    for(const r of rows){
+      const pressed=String(r.name===value);
+      if(r.button.getAttribute('aria-pressed')!==pressed)r.button.setAttribute('aria-pressed',pressed);
+    }
     const clear=menu.querySelector('[data-clear]');
     clear.hidden=d.filter&&!!d.raw.trim();clear.setAttribute('aria-pressed',String(value===''));
     menu.querySelector('[data-reset-query]').hidden=!d.raw;
@@ -17825,6 +17895,7 @@ function paintPropertyState(state){
     error('');filterOptions();menu.querySelector('.fo-values').scrollTop=0;
   }
   for(const type of ['compositionstart','compositionend'])menu.addEventListener(type,e=>{
+    if(active&&e.target.hasAttribute('data-full-name')){active.nameComposing=type==='compositionstart';return;}
     if(!active?.optionDraft||!e.target.hasAttribute('data-option-query'))return;
     active.optionDraft.composing=type==='compositionstart';setOptionQuery(e.target.value,true);
   });
@@ -17832,6 +17903,8 @@ function paintPropertyState(state){
     const d=active?.optionDraft;
     if(!d||d.composing||d.value==null||!catalogFresh())return;
     const value=d.value===''?'':validName(d.value);if(value===null)return;
+    const field=active.field,before=active.baseItems.find(i=>i.id===active.id),now=items.find(i=>i.id===active.id);
+    if(!['planUnit','area'].includes(field)&&before&&now&&value===valueOf(before,field)&&value===valueOf(now,field)){close();return;}
     if(active.options.some(o=>o.name===value)||!value){choose(value);return;}
     const next=clone(catalogs);next[active.field].push({name:value});
     choose(value,next);
@@ -17841,31 +17914,39 @@ function paintPropertyState(state){
     const input=menu.querySelector('[data-full-name]'),term=active.nameQuery||'';
     const key=term.toLowerCase(),draftName=valueOf({name:input.value},'name');
     let matches=0;
-    for(const row of menu.querySelectorAll('.fo-line')){
+    const rows=active.nameRows??=Array.from(menu.querySelectorAll('.fo-line'),row=>{
       const button=row.querySelector('[data-select]'),name=active.options[Number(button.dataset.select)].name;
-      const index=name.toLowerCase().indexOf(key);
-      row.hidden=index<0;
-      if(row.hidden)continue;
+      return {row,button,name,label:button.firstElementChild,folded:name.toLowerCase()};
+    });
+    for(const {row,button,name,label,folded} of rows){
+      const index=folded.indexOf(key);
+      if(row.hidden!==(index<0))row.hidden=index<0;
+      if(index<0)continue;
       matches++;
-      button.setAttribute('aria-pressed',String(name===draftName));
-      const label=button.firstElementChild;
+      const pressed=String(name===draftName);
+      if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
       if(!key){if(label.childElementCount)label.textContent=name;continue;}
       const mark=document.createElement('mark');mark.textContent=name.slice(index,index+term.length);
       label.replaceChildren(name.slice(0,index),mark,name.slice(index+term.length));
     }
     menu.querySelector('[data-clear-name]').hidden=!input.value;
+    menu.querySelector('[data-save-full-name]').disabled=!!active.clearedSearch;
     const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName));
     const empty=menu.querySelector('.fo-name-empty');
     empty.hidden=!term||matches>0;
     empty.textContent=empty.hidden?'':'找不到符合的社區。按「儲存」即可將「'+term+'」設為這筆物件的社區。';
   }
-  function pickDraftCommunity(name){
+  function pickDraftCommunity(name,button){
+    const at=button?.getBoundingClientRect().top;
+    active.clearedSearch=false;
     const suffix=active.nameSuffix??suffixOf(active.fullNameDraft);
     active.fullNameDraft=name+suffix;active.nameQuery='';
     const input=menu.querySelector('[data-full-name]');
     input.value=active.fullNameDraft;filterNameOptions();
-    menu.querySelector('.fo-values').scrollTop=0;
-    input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
+    const list=menu.querySelector('.fo-values');
+    if(button)list.scrollTop+=button.getBoundingClientRect().top-at;else list.scrollTop=0;
+    if(matchMedia('(pointer:fine)').matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
+    else menu.querySelector('[data-save-full-name]').focus({preventScroll:true});
   }
   function showMenu(reposition=true){
     if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
@@ -17880,7 +17961,7 @@ function paintPropertyState(state){
       '<p class="fo-name-empty" role="status" hidden></p></div><div class="fo-add"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>'+
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
-    if(active.field==='name')filterNameOptions();else{active.optionDraft.rows=null;filterOptions();}
+    if(active.field==='name'){active.nameRows=null;filterNameOptions();}else{active.optionDraft.rows=null;filterOptions();}
     menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;
     if(reposition)place();
   }
@@ -17957,7 +18038,7 @@ function paintPropertyState(state){
     refreshCatalogs();active={returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
     const input=menu.querySelector('[data-full-name],[data-option-query]');
     if(input&&matchMedia('(pointer:fine)').matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
-    else menu.querySelector('button').focus({preventScroll:true});
+    else {menu.tabIndex=-1;menu.focus({preventScroll:true});}
   }
   function error(message){menu.querySelector('.fo-error').textContent=message;}
   function validName(raw){const name=String(raw).trim();if(!name){error('請輸入名稱。');return null;}if(active.field==='parkingCount'){
@@ -17967,17 +18048,18 @@ function paintPropertyState(state){
     // Both first picks and confirmed edits use the same guarded write.
     if(!active)return false;
     const item=items.find(x=>x.id===active.id),field=active.field;if(!item)return false;
-    const context={...saveOptions(),catalogs:nextCatalogs,catalogBase:JSON.stringify(CommunityData.read('catalogs',null)),onSaved(){close();applyFilter();}};
+    const context={...saveOptions(),catalogs:nextCatalogs,catalogBase:JSON.stringify(CommunityData.read('catalogs',null)),pickerEdit:true,managerSave:true,onSaved(){close();}};
     if(['name','planUnit','area'].includes(field))return window.CommunityShared.edit({id:item.id,field,value:name,fullNameDraft:active.fullNameDraft},context);
     const next={...item,[field]:name,updatedAt:Date.now()};
+    context.orderTable=pickerTableSnapshot();
     if(!CommunityData.transaction(features=>{if(nextCatalogs)features.catalogs=nextCatalogs;},[next],context)){error(CommunityData.lastError||'尚未儲存成功，請重試。');return false;}
-    close();applyFilter();toast('已更新這筆'+labels[field]);return true;
+    close();if(!window.CommunitySortProfiles)applyFilter();toast('已更新這筆'+labels[field]);return true;
   }
   function saveFullName(){
-    if(!active||active.field!=='name')return;
+    if(!active||active.field!=='name'||active.nameComposing||active.clearedSearch||!catalogFresh())return;
     const raw=menu.querySelector('[data-full-name]').value.trim();
     const value=normalizeName(active.keepNameOpen?raw.replace(/[／/]\s*$/,''):raw);
-    window.CommunityShared.edit({id:active.id,field:'fullName',value},{...saveOptions(),onSaved(){close();applyFilter();}});
+    window.CommunityShared.edit({id:active.id,field:'fullName',value},{...saveOptions(),pickerEdit:true,managerSave:true,onSaved(){close();}});
   }
   function showRename(index){
     cancelTint();active.mode='rename';active.renaming=active.options[index].name;
@@ -18281,16 +18363,18 @@ function paintPropertyState(state){
     else if(b.hasAttribute('data-clear-name')){
       const input=menu.querySelector('[data-full-name]');
       active.nameSuffix=active.nameSuffix??suffixOf(active.fullNameDraft);
-      input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true});
+      input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));active.clearedSearch=true;menu.querySelector('[data-save-full-name]').disabled=true;input.focus({preventScroll:true});
     }
     else if(b.hasAttribute('data-clear')){if(active.field==='name')pickDraftCommunity('');else setOptionQuery('',false);}
     else if(b.hasAttribute('data-select')){
       const name=active.options[Number(b.dataset.select)].name;
-      if(active.field==='name')pickDraftCommunity(name);
+      if(active.field==='name')pickDraftCommunity(name,b);
       else{
         // Only an actual pick can commit a previously blank cell. Searching or
         // clearing a nonempty draft never changes its original save policy.
+        const at=b.getBoundingClientRect().top;
         setOptionQuery(name,false);
+        menu.querySelector('.fo-values').scrollTop+=b.getBoundingClientRect().top-at;
         if(name&&active.optionDraft.initiallyEmpty)saveOption();
       }
     }
@@ -18308,6 +18392,7 @@ function paintPropertyState(state){
   menu.addEventListener('input',event=>{
     if(active?.optionDraft&&event.target.hasAttribute('data-option-query')){setOptionQuery(event.target.value,true);return;}
     if(active?.field!=='name'||!event.target.hasAttribute('data-full-name'))return;
+    active.clearedSearch=false;
     const value=event.target.value,previous=valueOf({name:active.fullNameDraft},'name'),name=valueOf({name:value},'name');
     const suffix=suffixOf(value);
     if(suffix||(name===previous&&suffixOf(active.fullNameDraft)))active.nameSuffix=suffix;
@@ -18349,7 +18434,7 @@ function paintPropertyState(state){
   document.addEventListener('pointerdown',()=>{if(active)active.returnKeyboardFocus=false;},true);
   document.addEventListener('keydown',event=>{
     if(active)active.returnKeyboardFocus=true;
-    if(active?.optionDraft&&menu.contains(event.target)&&(active.optionDraft.composing||event.isComposing||event.keyCode===229)){event.stopPropagation();return;}
+    if(active&&menu.contains(event.target)&&(active.nameComposing||active.optionDraft?.composing||event.isComposing||event.keyCode===229)){event.stopPropagation();return;}
     if(event.key==='Escape'&&active){event.preventDefault();event.stopImmediatePropagation();if(draft)cancelTint();else if(['rename','delete','order'].includes(active.mode))showMenu();else close();return;}
     if(menu.contains(event.target)){
       const grip=event.target.closest('.fo-order-grip');
@@ -18415,10 +18500,6 @@ function paintPropertyState(state){
     if(active.mode==='delete'){toast('請先確認刪除或取消。');return false;}
     if(draft){tint.querySelector('[data-tint-done]').click();if(draft)return false;}
     if(active.mode==='rename'){rename();if(active?.mode==='rename')return false;close();return true;}
-    if(active.field==='name'){
-      const item=items.find(item=>item.id===active.id),input=menu.querySelector('[data-full-name]');
-      if(input&&input.value!==String(item?.name||'')){saveFullName();return !active;}
-    }
     close();return true;
   },getLabel(field){return labels[field];},getOptions(field){refreshCatalogs();return fields.includes(field)?options(field):[];}};
   paint();
@@ -19364,7 +19445,7 @@ function paintPropertyState(state){
     if(window._saveBlocked){error('請先完成目前的資料儲存。');return false;}
     if(context.locationBase!=null&&context.locationBase!==JSON.stringify(CommunityData.read('locations',null))){error('社區資料已更新，這次輸入仍保留，請重新確認。');return false;}
     if(context.catalogBase!=null&&context.catalogBase!==JSON.stringify(CommunityData.read('catalogs',null))){error('欄位選項已更新，請取消後重新開啟「區域調整」。');return false;}
-    const options={resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase};
+    const options={resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase,managerSave:context.pickerEdit===true,orderTable:context.pickerEdit?pickerTableSnapshot():null};
     const ok=CommunityData.transaction(features=>{
       if(context.catalogs)features.catalogs=context.catalogs;
       // Save only confirmed, new form options with the final property. Location
@@ -19377,7 +19458,7 @@ function paintPropertyState(state){
       features.locations=next;
     },changes,options);
     if(!ok){error(CommunityData.lastError||'這次變更尚未儲存，請保留輸入後重試。');return false;}
-    state=next;close();context.onSaved?.();applyFilter();toast(message);return true;
+    state=next;close();context.onSaved?.();if(!context.pickerEdit||!window.CommunitySortProfiles)applyFilter();toast(message);return true;
   }
   function finishPlan(plan){
     if(recordSignature(items)!==plan.snapshot){error('資料已變動，請取消後重新選擇。');return false;}
@@ -19408,6 +19489,7 @@ function paintPropertyState(state){
     if(request.field==='name'&&request.fullNameDraft!=null)request={...request,fullNameDraft:normalizeName(request.fullNameDraft)};
     if(request.field==='fullName')request={...request,value:normalizeName(request.value)};
     ensureState();const plan=planEdit(state,items,request);if(!plan)return false;
+    if(context.pickerEdit&&!plan.changes.length&&!plan.needsResolution.length&&!context.catalogs){context.onSaved?.();return true;}
     plan.context={resetAt:window._resetAt||0,baseItems:copy(items),locationBase:JSON.stringify(CommunityData.read('locations',null)),...context};
     if(plan.needsResolution.length){showResolution(plan);return false;}return finishPlan(plan);
   }
@@ -22672,7 +22754,7 @@ function searchBulkOptions(){
  if(partial){
    const b=document.createElement('button');b.className='fo-use-query';b.type='button';
    b.textContent='選用新值「'+custom.value.trim()+'」';
-   b.onclick=()=>pickBulkOption(custom.value.trim());nameHint.hidden=false;nameHint.append(b);
+   b.onclick=()=>{pickBulkOption(custom.value.trim());if(!applyChoice.disabled)applyChoice.focus({preventScroll:true});};nameHint.hidden=false;nameHint.append(b);
  }
  listFrame.hidden=d.rows.every(r=>r.line.hidden);
  choices.scrollTop=0;refreshChoiceHints();
@@ -22752,6 +22834,7 @@ function openBulkFill(f){
  bulkPicker.querySelector('[data-scope]').textContent=searchable?'多選模式 已選 '+fillKeys.length+' 格'+hint:'多選模式 已選'+fillKeys.length+'格'+hint;
  const isLink=f==='links';
  const values=isLink?[{name:'無連結'}]:CommunityFields.getOptions(f);
+ if(nameDraft)nameDraft.known=new Set(values.map(o=>o.name));
  const byId=new Map(fillBase.map(it=>[it.id,it]));
  const current=new Set(fillKeys.map(k=>{
    const item=byId.get(JSON.parse(k)[0]);
@@ -22815,8 +22898,14 @@ custom.oninput=()=>{
 };
 bulkPicker.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>bulkPicker.close());
 bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open){nameDraft=null;if(menu.hidden)hideMenu(true);}});
+bulkPicker.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&(nameDraft?.composing||e.isComposing||e.keyCode===229)){e.stopPropagation();e.preventDefault();}
+});
 bulkPicker.querySelector('form').onsubmit=e=>{
  e.preventDefault();if(applyChoice.disabled||nameDraft?.composing)return;
+ if(nameDraft?.known.has(nameDraft.value)&&!CommunityFields.getOptions(nameDraft.field).some(o=>o.name===nameDraft.value)){
+   choiceError.textContent='欄位選項已更新，請重新開啟再選擇。';return;
+ }
  try{applyFill(nameDraft?nameDraft.value:choices.querySelector(':checked')?.value??custom.value);bulkPicker.close();}
  catch(err){choiceError.textContent=err.message;}
 };
