@@ -6021,7 +6021,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15B";
+const APP_VERSION = "2026.12.15C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17872,7 +17872,7 @@ function paintPropertyState(state){
     const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
     refreshCatalogs();active={returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
     const input=menu.querySelector('[data-full-name],[data-option-query]');
-    if(input&&!mobileFields.matches&&matchMedia('(pointer:fine)').matches){input.focus({preventScroll:true});input.setSelectionRange(input.hasAttribute('data-option-query')?0:input.value.length,input.value.length);}
+    if(input&&matchMedia('(pointer:fine)').matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
     else menu.querySelector('button').focus({preventScroll:true});
   }
   function error(message){menu.querySelector('.fo-error').textContent=message;}
