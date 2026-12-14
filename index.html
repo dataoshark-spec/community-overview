@@ -1952,6 +1952,42 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 :is(.note-compact,.need-order-float.note-preview) :is(.needexp-ed,.fneed-ed)>div{overflow:clip}
 .note-compact [contenteditable]{caret-color:transparent}
 .note-compact .need-order-slot{background:color-mix(in srgb,var(--accent-deep) 9%,transparent)}
+/* 真正起拖後，只框住另外兩段。浮動段在外層，空位和原段不套用。 */
+.ordering > [data-need-font-seg]:not(.lifted){
+  --note-frame:#a6b6b6;
+  --note-paper:#f9fbfb;
+}
+[data-theme="dark"] .ordering > [data-need-font-seg]:not(.lifted){
+  --note-frame:#73868d;
+  --note-paper:var(--surface-1);
+}
+.ordering > [data-need-font-seg]:not(.lifted) > :is(.needexp-ed,.fneed-ed){
+  background:var(--note-paper);
+  border-color:color-mix(in srgb,var(--line) 28%,transparent);
+}
+.note-compact.ordering > [data-need-font-seg]:not(.lifted){
+  background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--note-frame);
+}
+/* 桌面欄位沒有內距，沿用欄間留白；標題原有 6px 負邊距。 */
+.nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted){position:relative;isolation:isolate}
+.nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted)::before{
+  content:"";position:absolute;inset:-6px -3px -3px;z-index:-1;pointer-events:none;
+  border:1px solid var(--note-frame);border-radius:14px;background:var(--card);
+}
+#tableWrap tr.needexp .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head{
+  background:var(--card);border-radius:14px 14px 0 0;box-shadow:none;
+}
+/* 長文捲到中段後，讓上框和圓角跟著工具列，遮掉底下的直線。 */
+#tableWrap tr.needexp .nseg-grid.ordering-vertical:not(.note-compact) > .nseg:not(.lifted) > .nseg-head{position:relative}
+#tableWrap tr.needexp .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before{
+  content:"";position:absolute;inset:0 -3px;z-index:-1;pointer-events:none;background:var(--card);
+  border:1px solid var(--note-frame);border-bottom:none;border-radius:14px 14px 0 0;
+  box-shadow:0 0 0 12px var(--accent-tint);clip-path:inset(0 -1px);
+}
+#tableWrap.edit-mode tr.needexp .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before,
+#tableWrap tr.needexp.editing .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before{
+  box-shadow:0 0 0 12px var(--surface-3);
+}
 @media(max-width:360px){
  :is(.note-compact,.note-preview) .nseg-hbtn{padding-inline:5px}
  :is(.note-compact,.note-preview) .fneed-head .need-order-title{min-width:65px}
@@ -5971,7 +6007,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.14AJ";
+const APP_VERSION = "2026.12.14AK";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
