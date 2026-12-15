@@ -3869,7 +3869,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker .bulk-list-frame{position:relative;display:grid;grid-template-rows:minmax(0,1fr);min-height:42px;}
 #bulkFillPicker .bulk-list-frame[hidden]{display:none;}
 #bulkFillPicker .bulk-values{overflow:auto;overscroll-behavior:contain;}
-#bulkFillPicker,#bulkFillPicker .bulk-values,.option-scroll-list.option-scroll-list{scrollbar-width:none!important;scrollbar-gutter:auto}
+#bulkFillPicker,#bulkFillPicker .bulk-values,.option-scroll-list.option-scroll-list{scrollbar-width:none!important;scrollbar-gutter:auto;overscroll-behavior-y:none!important}
 #bulkFillPicker::-webkit-scrollbar,#bulkFillPicker .bulk-values::-webkit-scrollbar,.option-scroll-list::-webkit-scrollbar{display:none}
 :is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-hint{position:absolute;inset-inline:0;height:min(54px,35%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;box-sizing:border-box;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--card) 72%)}
 :is(#bulkFillPicker,.option-scroll-layer) .bulk-scroll-up{top:0;transform:rotate(180deg)}
@@ -3907,9 +3907,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker .bulk-name-search input:focus{border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);}
 #bulkFillPicker .bulk-name-search .fo-name-clear{width:42px;}
 #bulkFillPicker .bulk-name-search svg{width:14px;height:14px;}
-#bulkFillPicker.bulk-community .bulk-list-frame{max-height:332px;padding-top:9px;border-top:1px solid var(--line);min-height:54px;}
+#bulkFillPicker.bulk-community .bulk-list-frame{max-height:332px;--bulk-list-top:9px;padding-top:var(--bulk-list-top);border-top:1px solid var(--line);min-height:54px;}
 #bulkFillPicker.bulk-community .bulk-values{scroll-padding-block:20px;}
-#bulkFillPicker.bulk-community .bulk-scroll-up{top:9px;}
+#bulkFillPicker.bulk-community .bulk-scroll-up{top:var(--bulk-list-top);}
 #bulkFillPicker.bulk-community .bulk-value{min-height:46px;padding:4px 10px;column-gap:9px;border-radius:8px;line-height:1.45;}
 #bulkFillPicker.bulk-community .bulk-value:has(:checked){background:var(--surface-2);}
 #bulkFillPicker.bulk-community .bulk-value:has(:focus-visible){outline:1px solid var(--accent-deep);outline-offset:-1px;}
@@ -4144,7 +4144,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   #bulkFillPicker.bulk-community form{padding-block:5px;}
   #bulkFillPicker.bulk-community .fo-note{margin-block:4px;}
   #bulkFillPicker.bulk-community .bulk-name-search{margin-bottom:4px;}
-  #bulkFillPicker.bulk-community .bulk-list-frame{padding-top:3px;}
+  #bulkFillPicker.bulk-community .bulk-list-frame{--bulk-list-top:3px;}
 }
 
 #fieldOptionMenu:focus{outline:none;}
@@ -6088,7 +6088,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15G";
+const APP_VERSION = "2026.12.15H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -22728,10 +22728,9 @@ const applyChoice=bulkPicker.querySelector('[type=submit]'),choiceError=bulkPick
 const listFrame=choices.parentElement;
 const upHint=listFrame.querySelector('.up'),downHint=listFrame.querySelector('.down');
 function refreshChoiceHints(){
- const remaining=choices.scrollHeight-choices.clientHeight;
- const scrollable=bulkPicker.open&&!listFrame.hidden&&remaining>1;
- upHint.hidden=!scrollable||choices.scrollTop<=1;
- downHint.hidden=!scrollable||choices.scrollTop>=remaining-1;
+ const edges=bulkPicker.open&&!listFrame.hidden&&window.OptionScrollHints?.edges(choices);
+ upHint.hidden=!edges?.up;
+ downHint.hidden=!edges?.down;
 }
 choices.addEventListener('scroll',refreshChoiceHints,{passive:true});
 new ResizeObserver(refreshChoiceHints).observe(choices);
@@ -23124,12 +23123,15 @@ paint();
 <style>
 .option-scroll-layer{position:fixed;top:0;left:0;pointer-events:none;overflow:hidden}
 .option-scroll-layer [hidden]{display:none!important}
+/* 滾動層與遮罩的實體像素取整可能不同，補齊上下接縫。 */
+:is(.form-choice-menu,#fieldOptionMenu) > .option-scroll-layer{overflow:visible}
+:is(.form-choice-menu,#fieldOptionMenu) > .option-scroll-layer .bulk-scroll-hint::after,#bulkFillPicker .bulk-list-frame .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
 #sortMenu{max-height:min(50dvh,340px);overflow-y:auto;overscroll-behavior:contain}
 </style>
 <script>
 /* Paint hints outside the list so they never affect scrolling, option indexing or drag handles. */
 window.OptionScrollHints=(()=>{
- const tracked=new Map(),pending=new Set();
+ const tracked=new Map(),pending=new Set(),tolerance=4;
  let frame=0;
  function queue(list){
    pending.add(list);
@@ -23138,6 +23140,24 @@ window.OptionScrollHints=(()=>{
      for(const item of pending)tracked.get(item)?.paint();
      pending.clear();
    });
+ }
+ // 清單邊緣容許 4px；選項全都可見時，外側留白不顯示箭頭。
+ function edges(list,box=list.getBoundingClientRect()){
+   const limit=list.scrollHeight-list.clientHeight;
+   if(!list.clientHeight||limit<=tolerance)return null;
+   const top=box.top+list.clientTop,bottom=box.bottom-parseFloat(getComputedStyle(list).borderBottomWidth);
+   function item(first){
+     for(let el=first?list.firstElementChild:list.lastElementChild;el;el=first?el.nextElementSibling:el.previousElementSibling){
+       if(el.hidden||!el.offsetHeight||el.classList.contains('option-scroll-layer'))continue;
+       const position=getComputedStyle(el).position;
+       if(position==='absolute'||position==='fixed'||position==='sticky')continue;
+       return el.getBoundingClientRect();
+     }
+   }
+   return {
+     up:list.scrollTop>tolerance && item(true)?.top<top-tolerance,
+     down:limit-list.scrollTop>tolerance && item(false)?.bottom>bottom+tolerance
+   };
  }
  function watch(list){
    if(!list||tracked.has(list))return;
@@ -23157,22 +23177,26 @@ window.OptionScrollHints=(()=>{
    });
    let x=0,y=0;
    function paint(){
-     const limit=list.scrollHeight-list.clientHeight;
-     if(limit<=1||!list.clientHeight||!list.isConnected||getComputedStyle(list).visibility==='hidden'){
+     if(!list.isConnected||!list.clientHeight||list.scrollHeight-list.clientHeight<=tolerance){
        layer.remove();return;
      }
-     if(layer.parentNode!==list.parentNode)list.parentNode.append(layer);
+     const style=getComputedStyle(list);
+     if(style.visibility==='hidden'||!['auto','scroll'].includes(style.overflowY)){
+       layer.remove();return;
+     }
      const rect=list.getBoundingClientRect(),edge=rect.top+list.clientTop;
+     const visible=edges(list,rect);
+     if(layer.parentNode!==list.parentNode)list.parentNode.append(layer);
      const head=list.querySelector(':scope > .fo-head'),foot=list.querySelector(':scope > .category-custom');
      const top=Math.max(edge,head?.getBoundingClientRect().bottom??edge);
-     const bottom=Math.min(edge+list.clientHeight,foot?.getBoundingClientRect().top??Infinity);
+     const bottom=Math.min(rect.bottom-parseFloat(style.borderBottomWidth),foot?.getBoundingClientRect().top??Infinity);
      const origin=layer.getBoundingClientRect();
      x+=rect.left+list.clientLeft-origin.left;y+=top-origin.top;
      layer.style.transform='translate('+x+'px,'+y+'px)';
-     layer.style.width=list.clientWidth+'px';layer.style.height=Math.max(0,bottom-top)+'px';
-     const z=getComputedStyle(list).zIndex;
+     layer.style.width=(rect.width-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth))+'px';layer.style.height=Math.max(0,bottom-top)+'px';
+     const z=style.zIndex;
      layer.style.zIndex=z==='auto'?'1':z;
-     hints[0].hidden=list.scrollTop<=1;hints[1].hidden=limit-list.scrollTop<=1;
+     hints[0].hidden=!visible?.up;hints[1].hidden=!visible?.down;
    }
    const refresh=()=>queue(list);
    const resize=new ResizeObserver(refresh);resize.observe(list);
@@ -23199,7 +23223,7 @@ window.OptionScrollHints=(()=>{
  window.addEventListener('resize',refreshVisible);window.visualViewport?.addEventListener('resize',refreshVisible);
  window.visualViewport?.addEventListener('scroll',refreshVisible);
  document.addEventListener('transitionend',e=>{for(const list of tracked.keys())if(e.target.contains(list))queue(list);});
- return {watch,forget};
+ return {watch,forget,edges};
 })();
 </script>
 
