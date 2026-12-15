@@ -2340,19 +2340,9 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fltBg .option-scroll-layer{overflow:visible}
 #fltBg .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
 #fltBody .fopt-main input[type="checkbox"]{
-  appearance:none;flex:none;box-sizing:border-box;width:18px;height:18px;margin:0;cursor:pointer;
-  border:1px solid var(--ink-soft);border-radius:3px;display:grid;place-items:center;background:var(--card);
-}
-#fltBody .fopt-main input[type="checkbox"]:checked{background:var(--accent-deep);border-color:var(--accent-deep)}
-#fltBody .fopt-main input[type="checkbox"]:checked::after{
-  content:"";width:5px;height:10px;box-sizing:content-box;border:solid var(--card);border-width:0 2px 2px 0;
-  transform:translateY(-1px) rotate(45deg);
+  appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent-deep);
 }
 #fltBody .fopt-main input[type="checkbox"]:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
-@media(forced-colors:active){
-  #fltBody .fopt-main input[type="checkbox"]{appearance:auto}
-  #fltBody .fopt-main input[type="checkbox"]:checked::after{content:none}
-}
 
 .fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
@@ -6169,7 +6159,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16B";
+const APP_VERSION = "2026.12.16C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
