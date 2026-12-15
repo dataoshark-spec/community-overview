@@ -1237,6 +1237,11 @@ async function openCommunityTarget(value,showOpenNotice=false){
     background:#233139;color:#fff;font-size:.9rem;font-weight:600;line-height:1.5;text-align:center;
     overflow-wrap:anywhere;text-wrap:pretty;box-shadow:0 4px 18px #15232b33;opacity:0;pointer-events:none;
     transition:opacity .16s ease,transform .16s ease;}
+  #toast.picker-result{z-index:12501;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
+    bottom:calc(30px + var(--safe-bottom));padding:12px 20px;border-radius:999px;
+    background:#16222A;color:#fff;text-align:center;font-size:.9rem;font-weight:600;line-height:1.5;
+    box-shadow:0 8px 24px rgba(0,0,0,.28);}
+  [data-theme="dark"] #toast.picker-result{background:#243036;}
   .toast.with-detail{padding:12px 17px;text-align:start;}
   .toast.with-detail:has(.copied-value,.copy-hint){text-align:center;}
   .toast .notice-detail{display:block;margin-top:6px;padding-top:6px;border-top:1px solid #ffffff38;
@@ -6102,7 +6107,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15T";
+const APP_VERSION = "2026.12.15U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10643,8 +10648,13 @@ customOrderUI.list.addEventListener("lostpointercapture",()=>stopCustomDrag(true
 // ---- Toast + confirm dialog (native alert/confirm are blocked in the sandbox) ----
 const toastEl = document.getElementById("toast");
 let toastTimer = null;
-function toast(msg, detail, detailClass){
+function toastPickerResult(action, count){
+  const message = action === "delete" ? "已刪除選項" : "已重新命名";
+  toast(message + (count ? "，已更新 " + count + " 筆物件" : ""), null, null, true);
+}
+function toast(msg, detail, detailClass, pickerResult = false){
   if (window._saveBlocked) return;
+  toastEl.classList.toggle("picker-result", pickerResult === true);
   toastEl.replaceChildren(msg);
   const hasDetail = detail != null && detail !== "";
   toastEl.classList.toggle("with-detail", hasDetail);
@@ -10661,7 +10671,7 @@ function toast(msg, detail, detailClass){
   }
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
-  const duration = Math.min(7500, Math.max(hasDetail ? 3600 : 2200, toastEl.textContent.length * 115));
+  const duration = pickerResult === true ? 2200 : Math.min(7500, Math.max(hasDetail ? 3600 : 2200, toastEl.textContent.length * 115));
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), duration);
 }
 // ---- 全螢幕遮罩:背景捲動鎖定 + 焦點輔助 ----
@@ -11358,7 +11368,7 @@ function deleteCardChoice(button,name){
       }
       if(current===name&&F[field].value.trim()===name)applyChoiceValue(button,target);
       saveFormDraft();dialog.close();renderCover();applyFilter();
-      toast('已刪除'+label+'選項',name);
+      toastPickerResult('delete',plan.changes.length);
     }catch(cause){error.textContent=cause.message||'尚未刪除成功，請重試。';}
   };
   closeFormChoice();document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
@@ -11399,7 +11409,7 @@ function manageChoice(button,oldName){
     if(affected.some(item=>item.id===editingId)&&formBaseRec?.[field]?.trim()===oldName)formBaseRec[field]=name;
     if(F[field].value.trim()===oldName)applyChoiceValue(button,name);
     saveFormDraft();dialog.close();renderCover();applyFilter();
-    toast("已重新命名", "已更新 " + changes.length + " 筆物件");
+    toastPickerResult('rename',changes.length);
   };
   dialog.addEventListener("keydown",e=>e.stopPropagation());
   cancel.onclick=close.onclick=()=>dialog.close();
@@ -15977,8 +15987,15 @@ function stageManagerChange(base,mutate,changes=[],nextCats=null,onSaved,unusedC
   renderCatList();
   return true;
 }
+// A mixed batch reports the most recent action without counting unrelated earlier edits.
+function recordManagerResult(action,before){
+  if(managerSession.result?.action!==action)managerSession.result={action,ids:new Set()};
+  managerSession.draft.items.forEach((row,i)=>{
+    if(row!==before.items[i])managerSession.result.ids.add(row.id);
+  });
+}
 function finishManager(){
-  const {base,draft,kind,afterSave,orderFields}=managerSession;
+  const {base,draft,kind,afterSave,orderFields,result}=managerSession;
   const kindChanged=kind!==tabKind;
   const orderOnly=orderFields!==null;
   const changed=draft!==base && (!orderOnly || [...orderFields].some(field=>{
@@ -16002,6 +16019,14 @@ function finishManager(){
     if(listView.classList.contains('active'))saveNav('list',currentCat);
   }
   closeCatManager();
+  // Manager edits are drafts until Done. Count each changed record once at commit.
+  if(changed&&result){
+    const count=draft.items.reduce((n,row,i)=>{
+      const before=base.items[i];
+      return n+Number(result.ids.has(row.id)&&['name','planUnit','area','cat'].some(key=>row[key]!==before[key]));
+    },0);
+    toastPickerResult(result.action,count);
+  }
   // The commit subscriber refreshes the view after the draft and tab selection are final.
   if(changed)return;
   renderCover();
@@ -16202,7 +16227,8 @@ function openManagerRename(trigger,name){
     if(!dialog.open||composing())return;validate();if(submit.disabled)return;
     const value=input.value.trim();
     if(saveManagerEntry(base,field,name,value)){
-      dialog.dataset.successor=value;dialog.close();toast('已重新命名'+managerLabel());
+      recordManagerResult('rename',base);
+      dialog.dataset.successor=value;dialog.close();
     }else error.textContent=CommunityData.lastError||'尚未儲存';
   };
   validate();dialog.showModal();input.focus({preventScroll:true});
@@ -16232,7 +16258,8 @@ function openManagerDelete(trigger,name){
         if(listView.classList.contains('active'))saveNav('list',currentCat);
       },field==='name'&&!used&&!changes.size);
       if(!ok){error.textContent=CommunityData.lastError||'尚未刪除';return;}
-      dialog.dataset.successor=target;dialog.close();toast('已刪除' + label + '選項', name);
+      recordManagerResult('delete',base);
+      dialog.dataset.successor=target;dialog.close();
     }catch(err){error.textContent=err.message;}
   };
   dialog.showModal();dialog.querySelector('[data-category-cancel]').focus({preventScroll:true});
@@ -18478,7 +18505,7 @@ function paintPropertyState(state){
         Object.assign(d,{raw:'',filter:false,picked:null});
       }
     }
-    active.baseItems=clone(items);active.catalogBase=JSON.stringify(catalogs);showMenu();applyFilter();toast('已重新命名，同名物件一起更新');
+    active.baseItems=clone(items);active.catalogBase=JSON.stringify(catalogs);showMenu();applyFilter();toastPickerResult('rename',changes.length);
   }
   // option-delete-model:start
   const optionDeleteModel=(()=>{
@@ -18621,7 +18648,7 @@ function paintPropertyState(state){
         for(const section of ['catalogs','locations','links','orders','districtBars','districtTabs'])if(Object.hasOwn(proposal.features,section))features[section]=proposal.features[section];
       },proposal.changes,{...saveOptions(),baseItems:base.items,baseFeatures:base.features,managerCats:managedKey?cats.filter(c=>c.key!==managedKey):null});
       if(!ok){error(CommunityData.lastError||'尚未刪除成功，請重試。');return;}
-      close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toast('已刪除' + labels[field] + '選項', from);
+      close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
 
