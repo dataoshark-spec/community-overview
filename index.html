@@ -6094,7 +6094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15I";
+const APP_VERSION = "2026.12.15J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11189,9 +11189,11 @@ function renderFormChoice(raw, filter){
   if(!d)return;
   if(d.input.value!==raw)d.input.value=raw;
   const {value,hint,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
+  // An empty search shows the current selection. Only an explicit dash can clear it.
   d.value=value;
+  const shown=value??(!raw.trim()?d.original:null);
   for(const row of [d.blank,...d.rows]){
-    const selected=row.name===value;
+    const selected=row.name===shown;
     if(row.button.getAttribute("aria-selected")!==String(selected)){
       row.button.setAttribute("aria-selected",String(selected));
       row.button.classList.toggle("sel",selected);
@@ -11273,11 +11275,10 @@ function openFormChoice(button){
   choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
   button.parentElement.append(choiceMenu);
-  renderFormChoice(original,false);
+  renderFormChoice("",true);
   window.OptionScrollHints?.watch(choiceMenu);window.OptionScrollHints?.watch(d.list);
   if(matchMedia("(pointer:fine)").matches){
     d.input.focus({preventScroll:true});
-    d.input.setSelectionRange(original.length,original.length);
   }else choiceMenu.focus({preventScroll:true});
   const selected=choiceMenu.querySelector(".sel");
   if(selected)d.list.scrollTop=selected.offsetTop-d.list.offsetTop-d.list.clientHeight/2;
@@ -11325,7 +11326,7 @@ choiceMenu.addEventListener("keydown",e=>{
   const row=e.target.closest("[data-card-value]");
   if(e.key==="Enter"){
     if(e.repeat){e.preventDefault();return;}
-    if(e.target===d.input||row?.getAttribute("aria-selected")==="true"){
+    if(e.target===d.input||(d.value!=null&&row?.getAttribute("aria-selected")==="true")){
       e.preventDefault();saveFormChoice();
     }
     return;
@@ -17893,8 +17894,9 @@ function paintPropertyState(state){
     });
     const {value,hint,partial}=matchOptions(active.field,rows,d.raw,d.filter,d.picked,d.composing);
     d.value=value;
+    const shown=value??(!d.raw.trim()?d.original:null);
     for(const r of rows){
-      const pressed=String(r.name===value);
+      const pressed=String(r.name===shown);
       if(r.button.getAttribute('aria-pressed')!==pressed)r.button.setAttribute('aria-pressed',pressed);
     }
     const clear=menu.querySelector('[data-clear]');
@@ -17974,13 +17976,13 @@ function paintPropertyState(state){
     const label=active.field==='planUnit'?'重劃':labels[active.field];
     const caseName=tableFields().includes('name')?(String(item.name||'').trim()||'未填案名'):'';
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
-    if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:current,filter:false,picked:current||null,composing:false};
+    if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:'',filter:false,picked:null,composing:false};
     menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
       '<p class="fo-name-empty" role="status" hidden></p></div><div class="fo-add"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>'+
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
-    if(active.field==='name'){active.nameRows=null;filterNameOptions();}else{active.optionDraft.rows=null;filterOptions();}
+    if(active.field==='name'){active.nameRows=null;filterNameOptions();}else{active.optionDraft.original=current;active.optionDraft.rows=null;filterOptions();}
     menu.classList.add('show');if(mobileFields.matches)menu.scrollTop=0;
     if(reposition)place();
   }
@@ -18474,7 +18476,7 @@ function paintPropertyState(state){
         if(event.repeat&&choice){event.preventDefault();return;}
         if(!event.repeat){
           if(event.target.hasAttribute('data-full-name')){event.preventDefault();saveFullName();}
-          else if(event.target.hasAttribute('data-option-query')||choice?.getAttribute('aria-pressed')==='true'){
+          else if(event.target.hasAttribute('data-option-query')||(choice&&active.optionDraft.value!=null&&choice.getAttribute('aria-pressed')==='true')){
             event.preventDefault();saveOption();
           }else if(event.target.hasAttribute('data-rename-input')){event.preventDefault();rename();}
         }
