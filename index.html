@@ -6094,7 +6094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15J";
+const APP_VERSION = "2026.12.15K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11240,7 +11240,7 @@ function openFormChoice(button){
     </span></div>
     <div class="choice-list" role="listbox" aria-label="選項"></div>
     <div class="choice-custom"><p class="choice-feedback" role="status"></p><button type="button" class="fo-use-query" hidden></button>
-    <div class="choice-footer-actions"><button type="button" data-close-choice class="fo-secondary">關閉</button><button type="button" data-card-save class="fo-primary">儲存</button></div></div>`;
+    <div class="choice-footer-actions"><button type="button" data-close-choice class="fo-secondary">關閉</button><button type="button" data-card-save class="fo-primary">套用</button></div></div>`;
   const d=choiceDraft={
     field,original,rows:[],composing:false,snapshot:JSON.stringify(known),resetAt:window._resetAt||0,
     input:choiceMenu.querySelector("[data-card-query]"),clear:choiceMenu.querySelector("[data-card-clear]"),
