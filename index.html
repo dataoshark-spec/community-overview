@@ -1157,6 +1157,19 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltBody{overscroll-behavior-y:none}
 @media(max-height:430px){#fltBg .fpanel{max-height:96dvh;padding-top:6px;padding-bottom:7px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:5px}#fltSearch{margin-bottom:4px}}
 #choiceOrder small{margin-left:auto}
+@media (hover:hover) and (pointer:fine){
+  #choiceOrder .fo-order-list:not(.is-dragging) .fo-order-row:hover{
+    background:var(--accent-tint);--order-ink:var(--ink);--order-weight:700;
+  }
+}
+#choiceOrder .fo-order-list:not(.is-dragging) .fo-order-row.is-pressed{
+  background:var(--accent-tint);--order-ink:var(--ink);--order-weight:700;
+}
+/* 讓 Chrome 觸控短名稱（如車數 1）時保留文字目標，避免被吸附到左側拖曳鈕。 */
+#choiceOrder .fo-order-name:active{color:var(--ink)}
+#choiceOrder .fo-order-row .fo-order-grip{color:var(--order-ink,var(--ink-soft))}
+#choiceOrder .fo-order-row .fopt-count{color:var(--order-ink,var(--ink-soft));font-weight:var(--order-weight,inherit)}
+#choiceOrder .fo-order-row.zero-count .fopt-count{color:var(--order-ink,var(--text-faint))}
 #choiceOrder .zero-count :is(.fo-order-name,small),#fltBody .zero-count :is(span,small){color:var(--text-faint)}
 [data-card-value],.bulk-value{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #fltBody .fopt-draggable,#choiceOrder .fo-order-list{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -6159,7 +6172,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16C";
+const APP_VERSION = "2026.12.16D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7805,7 +7818,7 @@ const ChoiceOrder=(()=>{
   function stopPress(){if(press)clearTimeout(press.timer);press=null;}
   function dismiss(){
     if(!session)return;
-    drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
+    clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
   }
   function complete(){
     if(!session||drag)return;
@@ -7896,10 +7909,20 @@ const ChoiceOrder=(()=>{
       onEnd(){drag=null;},canDrop(ev){const r=list.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;}
     });
   },true);
+  let pressedRow=null;
+  function clearPressedRow(){
+    pressedRow?.classList.remove('is-pressed');pressedRow=null;
+  }
+  window.addEventListener('blur',clearPressedRow);
   let pressedButton=null;
   for(const type of ['touchstart','touchmove','touchend','touchcancel'])window.addEventListener(type,e=>{
     if(!session)return;
     e.stopImmediatePropagation();
+    clearPressedRow();
+    if(type==='touchstart'&&e.touches.length===1&&!drag){
+      pressedRow=e.target.closest('#choiceOrder .fo-order-row');
+      pressedRow?.classList.add('is-pressed');
+    }
     if(type==='touchstart')pressedButton=e.touches.length===1?e.target.closest('#choiceOrder [data-dismiss],#choiceOrder [data-order-save]'):null;
     if(type==='touchend'&&pressedButton){
       const b=pressedButton,t=e.changedTouches[0];pressedButton=null;
