@@ -1104,11 +1104,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* ==== 表格欄位標題篩選(參考客戶總覽:勾選式 + 售價範圍 + 長按拖曳排序) ==== */
   .th-flt{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;}
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
-  .th-flt .fmk{position:absolute;top:3px;right:3px;width:5px;height:5px;background:currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
-  .th-flt.on{background:#c3e3d6;color:#064f44;}
-  [data-theme="dark"] .th-flt.on{background:#294a43;color:#c6f3df;}
-  .th-flt.on .fmk{opacity:1;}
+  .th-flt .fmk{position:absolute;top:3px;right:3px;width:5px;height:5px;background:#FFCB47;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt .fmk.sorted{width:auto;height:auto;top:0;right:2px;font:700 9px/1 sans-serif;clip-path:none;background:none;}
+  .th-flt.on .fmk.sorted{right:auto;left:2px;}
+  .thead-wrap th:last-child .th-flt.on .fmk:not(.sorted){top:5px;right:5px;}
   /* 關鍵字搜尋中(聚焦或已有文字):點亮「會被比對」的欄位標題,讓使用者知道搜尋範圍(到期日/連結/電話不在搜尋範圍故不亮) */
   .thead-wrap th .th-label{transition:color .15s;}
   .table-wrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]) .th-label{color:var(--baseline-header-emphasis,#FFE08A);}
@@ -6139,7 +6138,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15X";
+const APP_VERSION = "2026.12.15Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7360,8 +7359,10 @@ function remapColFilterCat(oldKey, newKey){
 }
 function colFilterOn(f){
   if(f==="note"&&viewMode==="table"&&listFilters().tableNoteQuery.trim())return true;
-  if(viewMode==="table"&&listFilters().tableNumericOrder?.field===f)return true;
-  if(f==="floor" && viewMode==="table")return FloorRangePreview.has(listFilters().tableFloorRanges)||!!currentColumns().floor?.size;
+  if(f==="floor" && viewMode==="table"){
+    const {unit,total}=listFilters().tableFloorRanges;
+    return hasRange(unit)||hasRange(total)||!!currentColumns().floor?.size;
+  }
   if(isAreaRangeField(f))return viewMode==="table" && hasRange(listFilters().tableAreaRanges[f]);
   if(f==="price"){const r=currentRange();return r.lo!=null || r.hi!=null;}
   if(f==="due")return viewMode!=="table" && listFilters().due.size>0;
@@ -7998,14 +7999,15 @@ function colGroupHTML(){
 const FILTERABLE = Object.fromEntries(T_FIELDS.map(field=>[field,true]));
 function tableHeaderLabel(field){return field==="planUnit"?"重劃":communityFieldLabel(field);}
 function tHeadHTML(){
-  const fields = tableFields(), flex = tableFlexField(fields);
+  const fields = tableFields(), flex = tableFlexField(fields), order=tableRangeOrder();
   return fields.map(f => {
     const h = tableHeaderLabel(f);
     const rz = (f && f !== flex) ? `<span class="col-resize" data-field="${f}"></span>` : "";
-    const order=tableRangeOrder();
-    const direction=order?.field===f?order.direction:null;
+    const filtered=colFilterOn(f), direction=order?.field===f?order.direction:null;
+    const marker=filtered?'<span class="fmk" aria-hidden="true"></span>':'';
+    const arrow=direction?`<span class="fmk sorted" aria-hidden="true">${direction==="asc"?"↑":"↓"}</span>`:'';
     const lab = (f && FILTERABLE[f])
-      ? `<button type="button" class="th-flt${colFilterOn(f) ? " on" : ""}" data-flt="${f}" aria-haspopup="dialog" aria-controls="fltBg"><span class="th-label">${h}</span><span class="fmk${direction?' sorted':''}" aria-hidden="true">${direction?(direction==='asc'?'↑':'↓'):''}</span></button>`
+      ? `<button type="button" class="th-flt${filtered ? " on" : ""}" data-flt="${f}" aria-haspopup="dialog" aria-controls="fltBg"${filtered?' aria-description="已套用篩選"':""}><span class="th-label">${h}</span>${marker}${arrow}</button>`
       : `<span class="th-label">${h}</span>`;
     return `<th data-col="${f}">${lab}${rz}</th>`;
   }).join("") + (editMode ? `<th></th>` : "");   // 只有編輯模式預留刪除欄。
