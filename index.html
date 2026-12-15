@@ -1116,8 +1116,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .fpanel-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:1.02rem;color:var(--ink);margin-bottom:8px;}
   .fpanel-head{gap:8px;}
 .choice-heading-detail{font:inherit;font-weight:400;color:var(--ink-soft)}
-#fltBody .fopt{flex:none;min-height:44px}
-#fltBody .fopt-main{min-height:34px}
+#fltBody:has(>.fopt){gap:0}
+#fltBody .fopt{flex:none;min-height:44px;padding:0}
+#fltBody .fopt-main{min-height:44px;padding:6px 8px;box-sizing:border-box}
+:is(#fltBody .fopt-main,#choiceOrder .fo-order-row){align-items:center;line-height:1.5}
 #choiceOrder{color:var(--ink);background:var(--card);padding:0;width:min(390px,calc(100vw - 24px));max-width:none;max-height:88vh;max-height:88dvh;overflow:hidden;border:none;border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.24);margin:auto}
 #choiceOrder[open]{display:flex;flex-direction:column}
 #choiceOrder::backdrop{background:rgba(22,34,42,.36)}
@@ -1135,12 +1137,12 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltSearch .filter-reset{position:absolute;inset:0 0 0 auto;width:42px;border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:22px;cursor:pointer}
 #fltSearch .filter-query{position:relative}
 #fltSearch .filter-stats{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 0;border-bottom:1px solid var(--line);font-size:.8rem}
-#fltSearch [data-filter-summary]{color:var(--ink-soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#fltSearch [data-filter-summary]{padding-inline-start:8px;color:var(--ink-soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #fltSearch [data-filter-hits]{color:#936500}
 #fltSearch [data-filter-summary] span{display:inline-block}
 [data-theme=dark] #fltSearch [data-filter-hits]{color:#ffd65c}
 #fltSearch [data-filter-total]{color:var(--ink-soft)}
-#fltSearch [data-filter-matches]{font:inherit;font-weight:700;padding:4px 1px;min-height:36px;flex:none;cursor:pointer;color:var(--accent-deep);border:0;background:transparent}
+#fltSearch [data-filter-matches]{font:inherit;font-weight:700;padding:4px 8px;min-height:36px;flex:none;cursor:pointer;color:var(--accent-deep);border:0;background:transparent}
 #fltSearch [data-filter-matches]:disabled{color:var(--text-faint);cursor:default}
 #fltSearch [data-filter-matches]:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-1px;border-radius:6px}
 #fltBody .filter-text mark{background:#fff0b8;color:#302600;border-radius:2px}
@@ -1152,7 +1154,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltBody .fopt-main .filter-text{white-space:normal;overflow-wrap:anywhere}
 #fltBody .fopt-count{margin-left:auto}
 #fltBg .fpanel-foot>button{min-width:0;padding-inline:4px;font-size:.9rem}
-#choiceOrder .fo-order-list{overflow-anchor:none;overscroll-behavior:none}
+#choiceOrder .fo-order-list{overflow-anchor:none;overscroll-behavior:none;scroll-padding-block:min(44px,22%)}
+#choiceOrder .fo-order-list.is-dragging ~ .option-scroll-layer{visibility:hidden}
 #choiceOrder .fo-order-grip::before{width:14px;height:10px;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat;border-block:1.5px solid currentColor;box-sizing:border-box}
 #fltBody{overscroll-behavior-y:none}
 @media(max-height:430px){#fltBg .fpanel{max-height:96dvh;padding-top:6px;padding-bottom:7px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:5px}#fltSearch{margin-bottom:4px}}
@@ -2345,13 +2348,14 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 @media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #fltBody .fopt{position:relative}
+#choiceOrder .fo-order-row + .fo-order-row::before,
 #fltBody .fopt:not([hidden]) ~ .fopt:not([hidden])::before{
-  content:"";position:absolute;top:-1px;inset-inline:8px;height:1px;background:var(--line);pointer-events:none;
+  content:"";position:absolute;top:0;inset-inline:8px;height:1px;background:var(--line);pointer-events:none;
 }
 #fltBody .fopt-main{gap:9px}
 #fltBody .fopt[data-val="__EMPTY__"] .fopt-main>span:not(.filter-text){position:absolute;left:50%;transform:translateX(-50%)}
-#fltBg .option-scroll-layer{overflow:visible}
-#fltBg .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
+:is(#fltBg,#choiceOrder) .option-scroll-layer{overflow:visible}
+:is(#fltBg,#choiceOrder) .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
 #fltBody .fopt-main input[type="checkbox"]{
   appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent-deep);
 }
@@ -2969,7 +2973,7 @@ button.cl-district-bar{cursor:pointer;}
   #fltBody .floor-range-group input{height:44px;box-sizing:border-box;}
   #fltBody .floor-range-group input:focus{border-color:var(--accent-deep);box-shadow:0 0 0 2px var(--accent-tint);}
   #fltBody .floor-range-group input[aria-invalid="true"]{border-color:var(--danger);}
-  #fltBody .floor-range-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px;font-size:12px;color:var(--ink-soft);}
+  #fltBody .floor-range-summary{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:2px;font-size:12px;color:var(--ink-soft);}
   #floorRangeCount{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;}
   #fltBody .floor-range-error,#fltBody .floor-range-legacy{margin:7px 2px 0;font-size:12px;line-height:1.5;color:var(--danger);}
   #fltBody .floor-range-legacy{color:var(--ink-soft);}
@@ -6172,7 +6176,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16D";
+const APP_VERSION = "2026.12.16E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7673,7 +7677,7 @@ function renderFloorRangeBody(body){
     '<input data-floor-group="'+key+'" data-floor-bound="lo" aria-label="'+label+'下限" inputmode="'+(key==='total'?'numeric':'text')+'" placeholder="下限" value="'+esc(ranges[key].lo??'')+'"><span class="bsep">–</span>'+
     '<input data-floor-group="'+key+'" data-floor-bound="hi" aria-label="'+label+'上限" inputmode="'+(key==='total'?'numeric':'text')+'" placeholder="上限" value="'+esc(ranges[key].hi??'')+'"></div></section>'
   ).join('')+(legacy?.size?'<p class="floor-range-legacy">原勾選：'+[...legacy].map(v=>esc(v==='__EMPTY__'?'空白':v)).join('、')+'；輸入區間後取代。</p>':'')+
-    '<div class="floor-range-summary"><span>留白不限</span><span id="floorRangeCount" role="status"></span></div><p class="floor-range-error" role="alert"></p></div>';
+    '<div class="floor-range-summary"><span id="floorRangeCount" role="status"></span></div><p class="floor-range-error" role="alert"></p></div>';
   const done=document.getElementById('fltDone'),inputs=[...body.querySelectorAll('[data-floor-bound]')],error=body.querySelector('.floor-range-error');
   const updateCount=()=>{body.querySelector('#floorRangeCount').textContent='符合 '+getFilteredItems().length+' 筆';};
   const update=()=>{
@@ -23955,7 +23959,7 @@ window.OptionScrollHints=(()=>{
    refresh();
  }
  function forget(list){tracked.get(list)?.dispose();tracked.delete(list);pending.delete(list);}
- const selector='#catmenu,#catList,#fieldOptionMenu,#fltBody,#tableMoreLinks,#sortMenu,#bulkMenu,#customOrderPanel,#discreetChoices,#statusHideChoices,.cselect-menu:not(.form-choice-menu)';
+ const selector='#catmenu,#catList,#fieldOptionMenu,#fltBody,#choiceOrder .fo-order-list,#tableMoreLinks,#sortMenu,#bulkMenu,#customOrderPanel,#discreetChoices,#statusHideChoices,.cselect-menu:not(.form-choice-menu)';
  const fieldMenu=document.getElementById('fieldOptionMenu');
  let fieldList=null;
  new MutationObserver(()=>{
