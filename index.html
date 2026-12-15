@@ -1151,7 +1151,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 
 #fltBody .flt-none{color:var(--ink-soft);text-align:center;font-size:.93rem;margin:14px 0}
 #fltBody .fopt[hidden],#fltSearch[hidden],#fltSearch [hidden]{display:none!important}
-#fltBody .fopt-main .filter-text{white-space:normal;overflow-wrap:anywhere}
+#fltBody .fopt-main .filter-text:not(.filter-address){white-space:normal;overflow-wrap:anywhere}
 #fltBody .fopt-count{margin-left:auto}
 #fltBg .fpanel-foot>button{min-width:0;padding-inline:4px;font-size:.9rem}
 #choiceOrder,#choiceOrder .fo-order-list{touch-action:pan-y pinch-zoom}
@@ -6177,7 +6177,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16G";
+const APP_VERSION = "2026.12.16H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7756,7 +7756,14 @@ function renderFltBody(query=""){
     + (isDue||f==="note" ? "" : row("__EMPTY__","—", false));
   for(const row of body.querySelectorAll('.fopt')){
     row.classList.toggle('zero-count',!counts.get(row.dataset.val));
-    if(textFilterFields.has(f))row.querySelector('.fopt-main span').classList.add('filter-text');
+    if(textFilterFields.has(f)){
+      const label=row.querySelector('.fopt-main span');
+      label.classList.add('filter-text');
+      if(f==='addr'&&row.dataset.val!=='__EMPTY__'){
+        label.classList.add('filter-address');
+        label.title=label.textContent;
+      }
+    }
   }
   const refreshSummary=renderFilterSearch(body,f,query);
   body.querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
