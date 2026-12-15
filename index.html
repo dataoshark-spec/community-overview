@@ -947,6 +947,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #modalBg .form-choice-menu [data-card-query]:focus{border-color:var(--accent-deep);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-deep) 18%,transparent);}
   #modalBg .form-choice-menu .choice-empty{background:var(--surface-2);margin-bottom:3px;min-height:40px;}
   #modalBg .form-choice-menu .choice-feedback{color:var(--ink-soft);font-weight:400;overflow-wrap:anywhere;line-height:1.4;}
+  #modalBg .form-choice-menu [data-card-hint].is-new{color:var(--accent-deep);}
+  #modalBg .form-choice-menu [data-card-hint] .choice-word{white-space:nowrap;}
+  #modalBg .form-choice-menu [data-card-new-value]{color:#936500;font-weight:600;white-space:pre-wrap;}
+  [data-theme=dark] #modalBg .form-choice-menu [data-card-new-value]{color:#ffd65c;}
   #modalBg .form-choice-menu .fo-use-query{min-width:0;}
   #modalBg .form-choice-menu [data-card-save]:disabled{opacity:.5;cursor:default;}
   #modalBg .form-choice-menu .choice-custom{padding:8px 9px;grid-template-columns:minmax(0,1fr);}
@@ -981,6 +985,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #choiceRenameDialog p{margin:8px 0;color:var(--ink-soft);font-size:.88rem;}
   #choiceRenameDialog label{display:grid;gap:5px;font-size:.85rem;}
   #choiceRenameDialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+  #choiceRenameDialog[data-draft-dialog]{max-height:calc(100dvh - 24px);overflow-wrap:anywhere;overscroll-behavior:contain;}
+  #choiceRenameDialog[data-draft-dialog] input{min-width:0;font-size:16px;}
+  #choiceRenameDialog[data-draft-dialog] .choice-feedback{color:var(--danger);}
   .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;}
   .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}   /* 格局/樓層/售價 各 1/3 */
   /* ===== 表單連結群組:預設收合成一排三欄,可展開成三排 ===== */
@@ -6094,7 +6101,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15L";
+const APP_VERSION = "2026.12.15M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11081,6 +11088,7 @@ bindTablePanelSwipe(choiceMenu,()=>!!activeChoice,()=>closeFormChoice(),true,tar
 function closeFormChoice(returnFocus = false){
   if(!activeChoice) return;
   const button = activeChoice;
+  choiceDraft?.dialog?.close();
   activeChoice = null;
   choiceDraft = null;
   button.setAttribute("aria-expanded","false");
@@ -11183,6 +11191,103 @@ function manageChoice(button,oldName){
 bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,()=>dialog.close());
   closeFormChoice();document.body.append(dialog);validate();dialog.showModal();input.focus();input.select();
 }
+function showNewChoiceHint(d,value){
+  const word=text=>{
+    const el=document.createElement("span");
+    el.className="choice-word";el.textContent=text;
+    return el;
+  };
+  const name=document.createElement("span");
+  name.dataset.cardNewValue="";name.textContent=value;
+  d.message.classList.add("is-new");
+  d.message.replaceChildren("按 ",word("選擇")," 將 ",name," 帶入"+d.label+"，",word("儲存"),"整頁後才會生效。");
+}
+// Only the extra row that came from this form can be edited locally.
+// Never send it to the catalog manager or mutate the form before 選擇.
+function setDraftChoiceName(entry,name){
+  entry.name=name;
+  entry.folded=CommunityFields.foldOption(name);
+  entry.label.textContent=name;
+  entry.button.dataset.cardValue=name;
+  entry.rename.dataset.draftRename=name;
+  entry.remove.dataset.draftDelete=name;
+  entry.rename.setAttribute("aria-label","重新命名「"+name+"」");
+  entry.remove.setAttribute("aria-label","刪除「"+name+"」");
+}
+function manageDraftChoice(d,trigger){
+  const entry=d.draftRow;
+  if(d.dialog||!entry||!entry.line.contains(trigger))return;
+  const deleting=trigger===entry.remove;
+  const dialog=document.createElement("dialog");
+  d.dialog=dialog;
+  dialog.id="choiceRenameDialog";dialog.dataset.draftDialog="";
+  dialog.setAttribute("aria-labelledby","draftChoiceTitle");
+  dialog.setAttribute("aria-describedby","draftChoiceNote");
+  dialog.innerHTML='<h2 id="draftChoiceTitle"></h2><p data-old></p>'+
+    (deleting?'':'<label>新名稱<input maxlength="80" autocomplete="off"></label>')+
+    '<p id="draftChoiceNote"></p><p class="choice-feedback" role="status"></p><footer><button type="button" class="btn-ghost" data-draft-cancel>取消</button><button type="button" class="btn-primary" data-draft-confirm></button></footer>';
+  dialog.querySelector("h2").textContent=(deleting?"刪除":"重新命名")+d.label;
+  dialog.querySelector("[data-old]").textContent="暫存選項　"+entry.name;
+  dialog.querySelector("#draftChoiceNote").textContent=deleting?
+    "只移除此暫存選項。按「選擇」才會帶回表單。":"按「選擇」才會將新名稱帶回表單。";
+  const input=dialog.querySelector("input"),confirm=dialog.querySelector("[data-draft-confirm]");
+  const cancel=dialog.querySelector("[data-draft-cancel]"),feedback=dialog.querySelector("[role=status]");
+  confirm.textContent=deleting?"確認刪除":"確認改名";
+  let composing=false;
+  function validate(){
+    if(!input)return;
+    const name=input.value.trim(),key=choiceNameKey(name);
+    const duplicate=d.rows.some(r=>r!==entry&&choiceNameKey(r.name)===key);
+    feedback.textContent=duplicate?"這個名稱已存在。":"";
+    confirm.disabled=composing||!name||name===entry.name||duplicate;
+  }
+  function finish(){
+    if(d.dialog!==dialog)return;
+    d.dialog=null;
+    if(dialog.open)dialog.close();
+    dialog.remove();
+  }
+  if(input){
+    input.value=entry.name;
+    input.addEventListener("input",validate);
+    input.addEventListener("compositionstart",()=>{composing=true;validate();});
+    input.addEventListener("compositionend",()=>{composing=false;validate();});
+    validate();
+  }
+  confirm.onclick=()=>{
+    if(!dialog.open||choiceDraft!==d||composing)return;
+    validate();if(confirm.disabled)return;
+    if(!choiceOptionsCurrent(d)){
+      feedback.textContent="選項已更新，請關閉後重新開啟。";
+      confirm.disabled=true;return;
+    }
+    const next=deleting?(d.value!=null&&d.value!==entry.name?d.value:""):input.value.trim();
+    finish();
+    if(deleting){
+      entry.line.remove();d.rows=d.rows.filter(row=>row!==entry);d.draftRow=null;
+    }else setDraftChoiceName(entry,next);
+    d.pending=next;
+    renderFormChoice(next,false);
+    revealChoiceSelection(d);
+    d.save.focus({preventScroll:true});
+  };
+  cancel.onclick=finish;
+  dialog.addEventListener("close",finish,{once:true});
+  dialog.addEventListener("keydown",e=>{
+    e.stopPropagation();
+    if(e.isComposing||e.keyCode===229||composing)return;
+    if(e.key==="Escape"){e.preventDefault();finish();}
+    if(e.key==="Enter"&&(e.target===input||e.repeat)){e.preventDefault();if(!e.repeat)confirm.click();}
+  });
+  bindTablePanelSwipe(dialog,()=>dialog.open&&!composing,finish,true);
+  document.body.append(dialog);dialog.showModal();
+  (input||cancel).focus({preventScroll:true});
+  input?.select();
+}
+function revealChoiceSelection(d){
+  const selected=d.list.querySelector(".sel");
+  if(selected)d.list.scrollTop=selected.offsetTop-d.list.offsetTop-d.list.clientHeight/2;
+}
 // The picker edits the form's draft. Only the outer save writes a property.
 function renderFormChoice(raw, filter){
   const d=choiceDraft;
@@ -11191,7 +11296,7 @@ function renderFormChoice(raw, filter){
   const {value,hint,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
   // An empty search shows the current selection. Only an explicit dash can clear it.
   d.value=value;
-  const shown=value??(!raw.trim()?d.original:null);
+  const shown=value??(!raw.trim()?d.pending:null);
   for(const row of [d.blank,...d.rows]){
     const selected=row.name===shown;
     if(row.button.getAttribute("aria-selected")!==String(selected)){
@@ -11202,6 +11307,7 @@ function renderFormChoice(raw, filter){
   d.blank.line.hidden=filter&&!!raw.trim();
   d.clear.hidden=!raw;
   d.message.textContent="";
+  d.message.classList.remove("is-new");
   d.use.hidden=true;
   if(partial){
     // Equivalent names imported with different spellings require an explicit pick.
@@ -11211,15 +11317,19 @@ function renderFormChoice(raw, filter){
       d.use.textContent="選用新值「"+raw.trim()+"」";
       d.use.hidden=false;
     }
-  }else if(hint)d.message.textContent="儲存物件時一併新增此選項。";
+  }else if(hint&&value)showNewChoiceHint(d,value);
   d.save.disabled=value==null;
   d.list.scrollTop=0;
   positionFormChoice();
 }
+function choiceOptionsCurrent(d){
+  return d.resetAt===(window._resetAt||0)&&JSON.stringify(CommunityFields.getOptions(d.field).map(o=>o.name))===d.snapshot;
+}
 function saveFormChoice(){
   const d=choiceDraft;
   if(!d||d.composing||d.value==null)return;
-  if(d.resetAt!==(window._resetAt||0)||JSON.stringify(CommunityFields.getOptions(d.field).map(o=>o.name))!==d.snapshot){
+  if(!choiceOptionsCurrent(d)){
+    d.message.classList.remove("is-new");
     d.message.textContent="選項已更新，請關閉後重新開啟。";
     d.save.disabled=true;
     positionFormChoice();return;
@@ -11239,10 +11349,10 @@ function openFormChoice(button){
     <button type="button" class="fo-name-clear" data-card-clear aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button>
     </span></div>
     <div class="choice-list" role="listbox" aria-label="選項"></div>
-    <div class="choice-custom"><p class="choice-feedback" role="status"></p><button type="button" class="fo-use-query" hidden></button>
+    <div class="choice-custom"><p class="choice-feedback" role="status" data-card-hint></p><button type="button" class="fo-use-query" hidden></button>
     <div class="choice-footer-actions"><button type="button" data-close-choice class="fo-secondary">關閉</button><button type="button" data-card-save class="fo-primary">選擇</button></div></div>`;
   const d=choiceDraft={
-    field,original,rows:[],composing:false,snapshot:JSON.stringify(known),resetAt:window._resetAt||0,
+    field,label,original,pending:original,rows:[],composing:false,snapshot:JSON.stringify(known),resetAt:window._resetAt||0,
     input:choiceMenu.querySelector("[data-card-query]"),clear:choiceMenu.querySelector("[data-card-clear]"),
     list:choiceMenu.querySelector(".choice-list"),save:choiceMenu.querySelector("[data-card-save]"),
     message:choiceMenu.querySelector("[role=status]"),use:choiceMenu.querySelector(".fo-use-query")
@@ -11261,12 +11371,18 @@ function openFormChoice(button){
       row.classList.add("choice-empty");row.setAttribute("aria-label","留白");d.blank=entry;
     }else{
       row.classList.add("field-choice-ring");
+      const wrapper=document.createElement("div"),rename=document.createElement("button");
+      wrapper.className="choice-option-row";
+      rename.type="button";rename.className="choice-rename";rename.textContent="重新命名";
+      wrapper.append(row,rename);entry.line=wrapper;
       if(names.has(name)){
-        const wrapper=document.createElement("div"),rename=document.createElement("button");
-        wrapper.className="choice-option-row";
-        rename.type="button";rename.className="choice-rename";rename.dataset.rename=name;
-        rename.textContent="重新命名";rename.setAttribute("aria-label","重新命名「"+name+"」");
-        wrapper.append(row,rename);entry.line=wrapper;
+        rename.dataset.rename=name;rename.setAttribute("aria-label","重新命名「"+name+"」");
+      }else{
+        const remove=document.createElement("button");
+        remove.type="button";remove.className="choice-rename";remove.textContent="刪除";
+        wrapper.append(remove);
+        entry.rename=rename;entry.remove=remove;d.draftRow=entry;
+        setDraftChoiceName(entry,name);
       }
       d.rows.push(entry);
     }
@@ -11280,8 +11396,7 @@ function openFormChoice(button){
   if(matchMedia("(pointer:fine)").matches){
     d.input.focus({preventScroll:true});
   }else choiceMenu.focus({preventScroll:true});
-  const selected=choiceMenu.querySelector(".sel");
-  if(selected)d.list.scrollTop=selected.offsetTop-d.list.offsetTop-d.list.clientHeight/2;
+  revealChoiceSelection(d);
 }
 for(const button of choiceButtons){
   button.addEventListener("click",()=>activeChoice===button?closeFormChoice():openFormChoice(button));
@@ -11306,6 +11421,7 @@ choiceMenu.addEventListener("click",e=>{
   if(!target)return;
   if(target.hasAttribute("data-close-choice")){closeFormChoice(true);return;}
   if(d.composing)return;
+  if(target.matches("[data-draft-rename],[data-draft-delete]")){manageDraftChoice(d,target);return;}
   if(target.hasAttribute("data-rename")){manageChoice(activeChoice,target.dataset.rename);return;}
   if(target===d.clear){renderFormChoice("",true);d.input.focus({preventScroll:true});return;}
   if(target===d.save){saveFormChoice();return;}
@@ -11340,7 +11456,7 @@ choiceMenu.addEventListener("keydown",e=>{
   if(next!==undefined){e.preventDefault();rows[next]?.focus();}
 });
 document.addEventListener("pointerdown",e=>{
-  if(activeChoice && !choiceMenu.contains(e.target) && !activeChoice.contains(e.target)) closeFormChoice();
+  if(activeChoice && !choiceDraft?.dialog?.open && !choiceMenu.contains(e.target) && !activeChoice.contains(e.target)) closeFormChoice();
 },true);
 choiceMenu.addEventListener("focusin",e=>{if(e.target===choiceDraft?.input)positionFormChoice();});
 window.addEventListener("resize",positionFormChoice);
