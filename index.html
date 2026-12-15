@@ -1104,6 +1104,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* ==== 表格欄位標題篩選(參考客戶總覽:勾選式 + 售價範圍 + 長按拖曳排序) ==== */
   .th-flt{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;}
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
+  @media(forced-colors:none){.th-flt[data-pointer-focus]:focus-visible{outline:none;box-shadow:none;}}
   .th-flt .fmk{position:absolute;top:3px;right:3px;width:5px;height:5px;background:#FFCB47;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt .fmk.sorted{width:auto;height:auto;top:0;right:2px;font:700 9px/1 sans-serif;clip-path:none;background:none;}
   .th-flt.on .fmk.sorted{right:auto;left:2px;}
@@ -6168,7 +6169,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16A";
+const APP_VERSION = "2026.12.16B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7287,8 +7288,8 @@ function matchesDueFilter(item){
   if(!dueFilter.size)return true;
   return dueFilter.has(filterOptionKey(item,"due"));
 }
-let fltField = null;
-const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價（萬）", agent:"承辦", store:"門市" };
+let fltField = null, fltFromPointer = false;
+const FLT_NAME = { parkingType:"車類", parkingCount:"車數", planUnit:"重劃", area:"區域", status:"狀態", due:"到期", cat:"類別", layout:"格局", floor:"樓層", price:"售價", agent:"承辦", store:"門市" };
 const numOrNull = v => { try { const n = PropertyCore.price(v); return n === "" ? null : n; } catch(_){ return NaN; } };
 function anyColFilter(mode=viewMode){
   const filters=listFilters(),range=currentRange(filters,mode);
@@ -7594,10 +7595,11 @@ function renderFilterSearch(body,field,query=''){
   return summary;
 }
 
-function openColFlt(f,trigger){
+function openColFlt(f,trigger,fromPointer=false){
   if(viewMode==="table"&&!tableFields().includes(f))return;
   closeOtherOverlays("flt");
   fltField = f;
+  fltFromPointer = fromPointer;
   document.getElementById("fltDone").disabled=false;
   const title=document.getElementById("fltTitle");title.dataset.filterTitle="";
   choiceHeading(title,"篩選",choiceFieldTitle(f)+"選擇");
@@ -7612,7 +7614,13 @@ function closeColFlt(){
   const field = fltField;
   document.getElementById("fltDone").disabled=false;
   fltBg.classList.remove("open"); fltField=null; unlockOverlay(); applyPendingMergeIfAny();
-  if(field)tableWrap.querySelector('.thead-wrap .th-flt[data-flt="'+field+'"]')?.focus({preventScroll:true});
+  // 篩選可能已重畫表頭，將焦點還給目前的按鈕，僅略過指標開啟後的回焦框。
+  const button=field&&tableWrap.querySelector('.thead-wrap .th-flt[data-flt="'+field+'"]');
+  if(button){
+    button.toggleAttribute("data-pointer-focus",fltFromPointer);
+    button.focus({preventScroll:true});
+  }
+  fltFromPointer=false;
 }
 window.closeColFlt = closeColFlt;
 
@@ -7780,8 +7788,13 @@ tableWrap.addEventListener("click", e => {
   const b=e.target.closest(".th-flt");
   if(!b)return;
   e.stopPropagation();
-  openColFlt(b.dataset.flt,b);
+  openColFlt(b.dataset.flt,b,e.detail>0);
 });
+function revealHeaderFocus(e){
+  if(e.target.matches?.(".th-flt[data-pointer-focus]"))e.target.removeAttribute("data-pointer-focus");
+}
+tableWrap.addEventListener("focusout",revealHeaderFocus);
+tableWrap.addEventListener("keydown",revealHeaderFocus);
 
 // 同一個排序視窗保留原選單及未送出的選取，完成前只移動視窗裡的列。
 function choiceHeading(el,main,detail){
