@@ -6137,7 +6137,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15V";
+const APP_VERSION = "2026.12.15W";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10894,7 +10894,10 @@ const toastEl = document.getElementById("toast");
 let toastTimer = null;
 function toastPickerResult(action, count){
   const message = action === "delete" ? "已刪除選項" : "已重新命名";
-  toast(message + (count ? "，已更新 " + count + " 筆物件" : ""), null, null, true);
+  const updated = action === "rename"
+    ? (count ? "，並更新" + count + "筆物件" : "，並無更新物件")
+    : (count ? "，已更新 " + count + " 筆物件" : "");
+  toast(message + updated, null, null, true);
 }
 function toast(msg, detail, detailClass, pickerResult = false){
   if (window._saveBlocked) return;
