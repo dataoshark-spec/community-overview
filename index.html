@@ -6102,7 +6102,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15S";
+const APP_VERSION = "2026.12.15T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -22020,11 +22020,12 @@ const communityInkHelp=(()=>{
 }
 #tableWrap tr.row-drag-ready{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;}
 #tableWrap tr.row-drag-ready>td{position:relative;cursor:inherit;touch-action:pan-x pinch-zoom;}
-#tableWrap tr.row-drag-ready::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;background:color-mix(in srgb,var(--surface-2) 32%,transparent);}
+/* Keep the tint inside existing cells so Chrome does not allocate an extra column. */
+#tableWrap tr.row-drag-ready>td::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;background:color-mix(in srgb,var(--surface-2) 32%,transparent);}
 #tableWrap tr.row-drag-ready:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #tableWrap tr.row-drag-ready.fo-moving{cursor:grabbing;outline:2px solid var(--accent-deep);outline-offset:-2px;}
-#tableWrap tr.row-drag-ready.fo-moving::after{background:transparent;}
-@media(hover:hover){#tableWrap tr.row-drag-ready:hover:not(.fo-moving)::after{background:color-mix(in srgb,var(--surface-2) 15%,transparent);}}
+#tableWrap tr.row-drag-ready.fo-moving>td::after{background:transparent;}
+@media(hover:hover){#tableWrap tr.row-drag-ready:hover:not(.fo-moving)>td::after{background:color-mix(in srgb,var(--surface-2) 15%,transparent);}}
 #tableWrap .tbody-wrap.is-dragging tr[data-id]{position:relative;transition:transform .13s ease-out;}
 #tableWrap .tbody-wrap.is-dragging tr.fo-moving{z-index:3;transition:none;filter:drop-shadow(0 2px 3px #17232c38);}
 #tableWrap .tbody-wrap.is-dragging tr.fo-moving td{background-color:var(--card);}
