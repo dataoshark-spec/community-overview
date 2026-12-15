@@ -1154,6 +1154,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltBody .fopt-main .filter-text{white-space:normal;overflow-wrap:anywhere}
 #fltBody .fopt-count{margin-left:auto}
 #fltBg .fpanel-foot>button{min-width:0;padding-inline:4px;font-size:.9rem}
+#choiceOrder,#choiceOrder .fo-order-list{touch-action:pan-y pinch-zoom}
 #choiceOrder .fo-order-list{overflow-anchor:none;overscroll-behavior:none;scroll-padding-block:min(44px,22%)}
 #choiceOrder .fo-order-list.is-dragging ~ .option-scroll-layer{visibility:hidden}
 #choiceOrder .fo-order-grip::before{width:14px;height:10px;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat;border-block:1.5px solid currentColor;box-sizing:border-box}
@@ -6176,7 +6177,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16F";
+const APP_VERSION = "2026.12.16G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7822,6 +7823,7 @@ const ChoiceOrder=(()=>{
   function stopPress(){if(press)clearTimeout(press.timer);press=null;}
   function dismiss(){
     if(!session)return;
+    window.removeEventListener('touchmove',orderTouch,true);
     clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
   }
   function complete(){
@@ -7836,6 +7838,7 @@ const ChoiceOrder=(()=>{
   function open(field,values,commit,focus,counts){
     if(session||!values.length)return;
     session={field,values,commit};
+    window.addEventListener('touchmove',orderTouch,{capture:true,passive:false});
     choiceHeading(dialog.querySelector('#choiceOrderTitle'),choiceFieldTitle(field),'排序');
     alert.textContent='';
     const frag=document.createDocumentFragment();
@@ -7917,27 +7920,46 @@ const ChoiceOrder=(()=>{
   function clearPressedRow(){
     pressedRow?.classList.remove('is-pressed');pressedRow=null;
   }
-  window.addEventListener('blur',clearPressedRow);
-  let pressedButton=null;
-  for(const type of ['touchstart','touchmove','touchend','touchcancel'])window.addEventListener(type,e=>{
+  window.addEventListener('blur',()=>{clearPressedRow();swipe=null;});
+  // A gesture belongs to the current dialog only. Never turn a scroll or grip drag into Back.
+  function orderTouch(e){
     if(!session)return;
+    const type=e.type;
     e.stopImmediatePropagation();
     clearPressedRow();
-    if(type==='touchstart'&&e.touches.length===1&&!drag){
-      pressedRow=e.target.closest('#choiceOrder .fo-order-row');
+    if(type==='touchstart'){
+      swipe=null;
+      if(e.touches.length!==1||drag||!dialog.contains(e.target)||e.target.closest('.fo-order-grip'))return;
+      const t=e.touches[0];
+      swipe={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,button:e.target.closest('[data-dismiss],[data-order-save]')};
+      pressedRow=e.target.closest('.fo-order-row');
       pressedRow?.classList.add('is-pressed');
+      return;
     }
-    if(type==='touchstart')pressedButton=e.touches.length===1?e.target.closest('#choiceOrder [data-dismiss],#choiceOrder [data-order-save]'):null;
-    if(type==='touchend'&&pressedButton){
-      const b=pressedButton,t=e.changedTouches[0];pressedButton=null;
-      if(e.cancelable&&swipe&&Math.hypot(t.clientX-swipe.clientX,t.clientY-swipe.clientY)<10&&b.contains(document.elementFromPoint(t.clientX,t.clientY))){
-        e.preventDefault();swipe=null;b.click();return;
-      }
+    if(!swipe)return;
+    if(type==='touchmove'){
+      const t=e.touches[0];
+      if(e.touches.length!==1||t.identifier!==swipe.id){swipe=null;return;}
+      const dx=Math.abs(t.clientX-swipe.x),dy=Math.abs(t.clientY-swipe.y);
+      if(dy>Math.max(12,dx))swipe=null;
+      // Claim horizontal movement before Chrome starts a fling and swallows the next tap.
+      else if(dx>8&&dx>1.5*dy&&e.cancelable)e.preventDefault();
+      return;
     }
-    if(type==='touchstart')swipe=e.touches.length===1&&!e.target.closest('.fo-order-grip')?e.touches[0]:null;
-    if(type==='touchcancel')swipe=null;
-    if(type==='touchend'&&swipe){const t=e.changedTouches[0],dx=Math.abs(t.clientX-swipe.clientX);if(dx>68&&dx>Math.abs(t.clientY-swipe.clientY)*2)dismiss();swipe=null;}
-  },{capture:true,passive:type!=='touchend'});
+    const origin=swipe;swipe=null;
+    if(type!=='touchend'||drag||e.touches.length||e.changedTouches.length!==1)return;
+    const t=e.changedTouches[0],b=origin.button;
+    if(t.identifier!==origin.id)return;
+    const dx=t.clientX-origin.x,dy=t.clientY-origin.y;
+    if(e.cancelable&&b&&Math.hypot(dx,dy)<10&&b.contains(document.elementFromPoint(t.clientX,t.clientY))){
+      e.preventDefault();b.click();return;
+    }
+    if(horizontalBackSwipe(dx,dy,e.timeStamp-origin.time)){
+      if(e.cancelable)e.preventDefault();
+      dismiss();
+    }
+  }
+  for(const type of ['touchstart','touchend','touchcancel'])window.addEventListener(type,orderTouch,{capture:true,passive:type!=='touchend'});
   return {open,bind,dismiss,get active(){return !!session;}};
 })();
 // 分類頁籤與管理器本來就讀 catalogs。篩選、選值共用該順序，只有純資料欄保留獨立排列。
