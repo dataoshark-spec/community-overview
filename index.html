@@ -1652,6 +1652,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #detailBody .dtl-empty svg{position:absolute;left:0;top:-5.5px;width:12px;height:12px;pointer-events:none;}
   #detailBody .dtl-empty rect{height:var(--detail-line-height,1px);y:calc((12px - var(--detail-line-height,1px))/2); }
   #detailBody .dtl-empty-pair{white-space:nowrap;font-size:.78rem;}
+  #detailBody .dtl-cell[data-community-field="links"]:has(> .dtl-empty:only-child){
+    display:grid;grid-template-rows:minmax(1.5em,auto);font-size:.78rem;
+  }
   #detailBody .dtl-empty-pair > .dtl-k{min-width:0;letter-spacing:normal;}
   #detailBody .dtl-empty-pair > .dtl-empty{margin-inline-start:var(--detail-ink-gap,8px);vertical-align:var(--detail-ink-rise,middle);}
   #detailBody .needexp-view:has(> .dtl-empty:only-child){display:grid;grid-template-rows:minmax(1lh,auto);align-items:center;}
@@ -6085,7 +6088,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15F";
+const APP_VERSION = "2026.12.15G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
