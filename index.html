@@ -4121,7 +4121,13 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #fieldOptionMenu .fo-values :is(.fo-option,.fo-clear),#modalBg .form-choice-menu .cselect-opt,
 #bulkFillPicker.bulk-community .bulk-value{font-size:14px;}
 #modalBg .form-choice-menu :is(.choice-list,.choice-search){padding-inline:6px;}
-#modalBg .form-choice-menu .choice-custom{padding-inline:12px;}
+/* 末列重新命名至操作列分隔線，與表格選單對齊。留白放在捲動區之外。 */
+#modalBg .form-choice-menu .choice-custom{padding-inline:12px;margin-top:5.5px;}
+#modalBg .form-choice-menu.choice-compact .choice-custom{margin-top:6.5px;}
+@media(pointer:coarse){
+  #modalBg .form-choice-menu .choice-custom{margin-top:5px;}
+  #modalBg .form-choice-menu.choice-compact .choice-custom{margin-top:6px;}
+}
 #modalBg .form-choice-menu .cselect-opt{padding-inline:9px;}
 #modalBg .form-choice-menu .choice-empty{min-height:40px;}
 #bulkFillPicker.bulk-community .bulk-name-search input{font-size:14px;height:40px;}
@@ -6088,7 +6094,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15H";
+const APP_VERSION = "2026.12.15I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11105,7 +11111,7 @@ function positionFormChoice(){
   const style=getComputedStyle(choiceMenu);
   choiceMenu.classList.toggle("choice-compact",bottom-top<250);
   const search=choiceMenu.querySelector(".choice-search");
-  const fixedHeight=footer.offsetHeight + search.offsetHeight + parseFloat(getComputedStyle(search).marginBottom) + 2*parseFloat(style.rowGap) + parseFloat(style.paddingTop)
+  const fixedHeight=footer.offsetHeight + parseFloat(getComputedStyle(footer).marginTop) + search.offsetHeight + parseFloat(getComputedStyle(search).marginBottom) + 2*parseFloat(style.rowGap) + parseFloat(style.paddingTop)
     + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
   const up=below<fixedHeight+Math.min(list.scrollHeight,176)&&above>below;
   const space=up?above:below;
