@@ -6102,7 +6102,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15R";
+const APP_VERSION = "2026.12.15S";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18801,6 +18801,12 @@ function paintPropertyState(state){
     if(active&&menu.contains(event.target)&&(active.renameComposing?.()||active.nameComposing||active.optionDraft?.composing||event.isComposing||event.keyCode===229)){event.stopPropagation();return;}
     if(event.key==='Escape'&&active){event.preventDefault();event.stopImmediatePropagation();if(draft)cancelTint();else if(['rename','delete','order'].includes(active.mode))showMenu();else close();return;}
     if(menu.contains(event.target)){
+      // The menu captures keydown before it can reach the replacement list.
+      if(active?.mode==='delete'&&event.target.matches('[data-category-option]')&&['ArrowUp','ArrowDown','Home','End'].includes(event.key)){
+        event.stopPropagation();
+        event.target.closest('.ca-list')?.onkeydown?.(event);
+        return;
+      }
       const grip=event.target.closest('.fo-order-grip');
       if(grip&&['ArrowUp','ArrowDown'].includes(event.key)){
         event.preventDefault();event.stopPropagation();
@@ -23650,6 +23656,7 @@ button[data-dialog-close] {
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])::before{content:"";flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:1px solid var(--ink-soft);background:var(--card);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list i{box-sizing:border-box;flex:none;margin-left:auto;width:10px;height:10px;border-radius:50%;border:1px solid var(--border-2);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[aria-pressed="true"]{color:var(--accent-deep);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--accent-deep);font-weight:700;}
+:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""][aria-pressed="true"]{background:var(--accent-tint);border-radius:9px;box-shadow:inset 0 0 0 2px var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])[aria-pressed="true"]::before{border:4px solid var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 @media(hover:hover){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:hover{background:var(--surface-2);}:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot button:enabled:hover{filter:brightness(.95);}}
