@@ -1117,10 +1117,6 @@ async function openCommunityTarget(value,showOpenNotice=false){
 .choice-heading-detail{font:inherit;font-weight:400;color:var(--ink-soft)}
 #fltBody .fopt{flex:none;min-height:44px}
 #fltBody .fopt-main{min-height:34px}
-#fltBody .fopt[data-val="__EMPTY__"]{background:var(--surface-2)}
-#fltBody .fopt[data-val="__EMPTY__"] .fopt-main{display:grid;grid-template-columns:1fr auto 1fr}
-#fltBody .fopt[data-val="__EMPTY__"] small{justify-self:end}
-#fltBody .fopt[data-val="__EMPTY__"]:has(:checked){box-shadow:inset 0 0 0 2px var(--accent-deep);background:var(--accent-tint)}
 #choiceOrder{color:var(--ink);background:var(--card);padding:0;width:min(390px,calc(100vw - 24px));max-width:none;max-height:88vh;max-height:88dvh;overflow:hidden;border:none;border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.24);margin:auto}
 #choiceOrder[open]{display:flex;flex-direction:column}
 #choiceOrder::backdrop{background:rgba(22,34,42,.36)}
@@ -1135,7 +1131,21 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltSearch{position:relative;flex:none;margin:1px 0 9px}
 #fltSearch input{width:100%;min-width:0;height:44px;font:inherit;font-size:16px;border:1px solid var(--border-2);color:var(--ink);background:var(--card);padding:0 42px 0 10px;border-radius:10px}
 #fltSearch input:focus{outline:2px solid var(--accent-deep);outline-offset:-1px}
-#fltSearch button{position:absolute;inset:0 0 0 auto;width:42px;border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:22px;cursor:pointer}
+#fltSearch .filter-reset{position:absolute;inset:0 0 0 auto;width:42px;border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:22px;cursor:pointer}
+#fltSearch .filter-query{position:relative}
+#fltSearch .filter-stats{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 0;border-bottom:1px solid var(--line);font-size:.8rem}
+#fltSearch [data-filter-summary]{color:var(--ink-soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#fltSearch [data-filter-hits]{color:#936500}
+#fltSearch [data-filter-summary] span{display:inline-block}
+[data-theme=dark] #fltSearch [data-filter-hits]{color:#ffd65c}
+#fltSearch [data-filter-total]{color:var(--ink-soft)}
+#fltSearch [data-filter-matches]{font:inherit;font-weight:700;padding:4px 1px;min-height:36px;flex:none;cursor:pointer;color:var(--accent-deep);border:0;background:transparent}
+#fltSearch [data-filter-matches]:disabled{color:var(--text-faint);cursor:default}
+#fltSearch [data-filter-matches]:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-1px;border-radius:6px}
+#fltBody .filter-text mark{background:#fff0b8;color:#302600;border-radius:2px}
+[data-theme=dark] #fltBody .filter-text mark{background:#856517;color:#fff}
+@media(max-height:430px){#fltSearch [data-filter-matches]{min-height:30px}#fltSearch .filter-stats{padding:0}}
+
 #fltBody .flt-none{color:var(--ink-soft);text-align:center;font-size:.93rem;margin:14px 0}
 #fltBody .fopt[hidden],#fltSearch[hidden],#fltSearch [hidden]{display:none!important}
 #fltBody .fopt-main .filter-text{white-space:normal;overflow-wrap:anywhere}
@@ -2320,9 +2330,29 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
 @media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
-#fltBody .fopt-main{gap:7px;}
-#fltBody .fopt-main input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
-#fltBody .fopt-main input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
+#fltBody .fopt{position:relative}
+#fltBody .fopt:not([hidden]) ~ .fopt:not([hidden])::before{
+  content:"";position:absolute;top:-1px;inset-inline:8px;height:1px;background:var(--line);pointer-events:none;
+}
+#fltBody .fopt-main{gap:9px}
+#fltBody .fopt[data-val="__EMPTY__"] .fopt-main>span:not(.filter-text){position:absolute;left:50%;transform:translateX(-50%)}
+#fltBg .option-scroll-layer{overflow:visible}
+#fltBg .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
+#fltBody .fopt-main input[type="checkbox"]{
+  appearance:none;flex:none;box-sizing:border-box;width:18px;height:18px;margin:0;cursor:pointer;
+  border:1px solid var(--ink-soft);border-radius:3px;display:grid;place-items:center;background:var(--card);
+}
+#fltBody .fopt-main input[type="checkbox"]:checked{background:var(--accent-deep);border-color:var(--accent-deep)}
+#fltBody .fopt-main input[type="checkbox"]:checked::after{
+  content:"";width:5px;height:10px;box-sizing:content-box;border:solid var(--card);border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+#fltBody .fopt-main input[type="checkbox"]:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
+@media(forced-colors:active){
+  #fltBody .fopt-main input[type="checkbox"]{appearance:auto}
+  #fltBody .fopt-main input[type="checkbox"]:checked::after{content:none}
+}
+
 .fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
@@ -6138,7 +6168,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15Y";
+const APP_VERSION = "2026.12.16A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7239,15 +7269,18 @@ function listFilters(){return shortcutFilters ?? regularFilters;}
 function currentColumns(filters = listFilters(), mode = viewMode){return mode==="table" ? filters.tableColFilter : filters.colFilter;}
 function currentRange(filters = listFilters(), mode = viewMode){return mode==="table" ? filters.tableFltP : filters.fltP;}
 const DUE_FILTER_LABELS = {dated:"有時間", unknown:"不確定", blank:"空白"};
+// Distinguish an actual option named __EMPTY__ from the stored empty condition.
+function columnValueKey(value){return /^_*__EMPTY__$/.test(value)?'_'+value:value;}
+function columnValueLabel(key){return /^_+__EMPTY__$/.test(key)?key.slice(1):key;}
 function filterOptionKey(item, field){
-  if(field==='name')return namedCommunity(item)||'__EMPTY__';
+  if(field==='name')return columnValueKey(namedCommunity(item))||'__EMPTY__';
   if(field==='links'){
     const state=linkState(item,COMMUNITY_PROPERTY_LINK_SLOT);
     return state==='empty'?'__EMPTY__':state;
   }
   if(field==='note')return noteSearchText(item)?'has':'none';
   if (field === "due") return item.due ? "dated" : item.dueUnknown === true ? "unknown" : "blank";
-  return String(item[field] ?? "").trim() || "__EMPTY__";
+  return columnValueKey(String(item[field] ?? "").trim()) || "__EMPTY__";
 }
 function matchesDueFilter(item){
   const dueFilter = listFilters().due;
@@ -7368,9 +7401,9 @@ function colFilterOn(f){
   if(f==="due")return viewMode!=="table" && listFilters().due.size>0;
   return !!currentColumns()[f]?.size;
 }
-function applyColFilters(list, skipField){
+function applyColFilters(list, skipField, noteQuery){
   if(viewMode==="table"){
-    const term=filterFold(listFilters().tableNoteQuery);
+    const term=filterFold(noteQuery ?? listFilters().tableNoteQuery);
     if(term)list=list.filter(item=>noteSearchText(item).includes(term));
   }
   if(viewMode==="table" && skipField!=="floor" && FloorRangePreview.has(listFilters().tableFloorRanges))list=list.filter(row=>FloorRangePreview.matches(row.floor,listFilters().tableFloorRanges));
@@ -7406,10 +7439,10 @@ function orderedFilterVals(f){
   const rest = present.filter(v => !saved.includes(v)).sort((a,b)=>a.localeCompare(b,"zh-Hant"));
   return saved.concat(rest);
 }
-function columnOptionCounts(field){
+function columnOptionCounts(field,noteQuery){
   const counts = new Map();
   // 其他欄、搜尋及目前社區仍生效，同欄複選時仍看得到每個選項的筆數。
-  for (const item of getFilteredItems(itemsInCommunityScope(), field)){
+  for (const item of getFilteredItems(itemsInCommunityScope(), field,noteQuery)){
     const key = filterOptionKey(item,field);
     counts.set(key,(counts.get(key) || 0) + 1);
   }
@@ -7431,20 +7464,44 @@ function noteSearchText(item){
     return needTokens(raw).map(p=>p.t==='url'?'連結':p.v).join('');
   }).join('\n'));
 }
+// Map a match in normalised phone numbers and full-width text back to the displayed characters.
+function showFilterMatch(row,term,at,literal){
+  const {label,raw}=row;
+  if(at<0||!term){
+    if(label.firstElementChild)label.textContent=raw;
+    return;
+  }
+  let start=at,end=at+term.length;
+  if(!literal&&raw.toLowerCase()!==row.text){
+    if(!row.segments){
+      row.segments=[];
+      let i=0;
+      for(const ch of raw){
+        const folded=filterText(ch,row.field);
+        const part=folded||(row.field!=='tel'&&/\s/.test(ch)?ch.normalize('NFKC'):'');
+        for(let j=0;j<part.length;j++)row.segments.push([i,i+ch.length]);
+        i+=ch.length;
+      }
+    }
+    start=row.segments[at]?.[0]??start;
+    end=row.segments[end-1]?.[1]??end;
+  }
+  const mark=document.createElement('mark');
+  mark.textContent=raw.slice(start,end);
+  label.replaceChildren(raw.slice(0,start),mark,raw.slice(end));
+}
 function renderFilterSearch(body,field,query=''){
   const host=document.getElementById('fltSearch');
   host.hidden=true;host.replaceChildren();
   if(!textFilterFields.has(field)&&field!=='note')return;
-  const note=field==='note',box=document.createElement('input'),clear=document.createElement('button');
-  box.type='text';box.maxLength=500;box.autocomplete='off';box.dataset.filterSearch=field;
+  const note=field==='note';
+  host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">×</button></div>';
+  const box=host.querySelector('input'),clear=host.querySelector('.filter-reset');
+  box.dataset.filterSearch=field;
   box.placeholder=note?'搜尋三段註欄內容':'搜尋'+choiceFieldTitle(field);
   box.setAttribute('aria-label',box.placeholder);
   box.value=note?listFilters().tableNoteQuery:query;
-  clear.type='button';clear.textContent='×';clear.setAttribute('aria-label','清除搜尋');
-  host.append(box,clear);host.hidden=false;
-  const empty=document.createElement('p');empty.className='flt-none';empty.setAttribute('role','status');
-  empty.textContent='沒有符合的選項';empty.hidden=true;
-  const rows=Array.from(body.querySelectorAll('[data-val]'));
+  host.hidden=false;
   const index=new Map();
   if(field==='name'){
     for(const item of items){
@@ -7453,43 +7510,90 @@ function renderFilterSearch(body,field,query=''){
       index.get(key).push(filterFold(item.name));
     }
   }
-  const values=rows.map(el=>[el,filterText(el.dataset.val,field),index.get(el.dataset.val)]);
-  if(!note)body.append(empty);
-  let composing=false;
+  const rows=Array.from(body.querySelectorAll('.fopt[data-val]'),el=>{
+    const value=el.dataset.val,count=el.querySelector('.fopt-count');
+    return {field,el,value,count,raw:el.querySelector('span').textContent,label:el.querySelector('span'),cb:el.querySelector('input'),
+      text:filterText(columnValueLabel(value),field),full:index.get(value),n:parseInt(count.textContent,10)||0};
+  });
+  let composing=false,visible=[],records=0,lastTerm;
+  const valid=()=>fltField===field&&box.isConnected;
+  let all,hits,total,empty;
+  function summary(){
+    if(note)return;
+    hits.textContent='符合 '+visible.length+' 項';
+    total.textContent='共 '+records+' 筆';
+    all.disabled=composing||!visible.length;
+    all.textContent=visible.length&&visible.every(r=>r.cb.checked)?'取消全選':'全選符合';
+  }
+  if(!note){
+    const bar=document.createElement('div');
+    bar.className='filter-stats';
+    bar.innerHTML='<span role="status" data-filter-summary><span data-filter-hits></span> <span data-filter-total></span></span><button type="button" data-filter-matches></button>';
+    host.append(bar);
+    hits=bar.querySelector('[data-filter-hits]');total=bar.querySelector('[data-filter-total]');all=bar.querySelector('button');
+    empty=document.createElement('p');empty.className='flt-none';empty.setAttribute('role','status');
+    empty.textContent='沒有符合的選項';empty.hidden=true;body.append(empty);
+    all.onclick=()=>{
+      if(!valid()||composing||!visible.length)return;
+      const columns=currentColumns(),next=new Set(columns[field]);
+      const add=visible.some(r=>!r.cb.checked);
+      for(const r of visible){
+        r.cb.checked=add;
+        if(add)next.add(r.value);else next.delete(r.value);
+      }
+      columns[field]=next.size?next:null;
+      summary();saveColFilterState();applyFilter();persistColumnFilterEdit();
+    };
+  }
   function update(){
+    if(!valid())return;
     clear.hidden=!box.value;
-    if(composing||fltField!==field||!box.isConnected)return;
     if(note){
       const filters=listFilters();
-      if(filters.tableNoteQuery===box.value)return;
-      filters.tableNoteQuery=box.value;
-      saveColFilterState();applyFilter();persistColumnFilterEdit();
-      const counts=columnOptionCounts('note');
-      for(const el of rows){
-        const n=counts.get(el.dataset.val)||0;
-        el.querySelector('.fopt-count').textContent=n+' 筆';el.classList.toggle('zero-count',!n);
+      if(!composing&&filters.tableNoteQuery!==box.value){
+        filters.tableNoteQuery=box.value;
+        saveColFilterState();applyFilter();persistColumnFilterEdit();
       }
-    }else{
-      const term=filterText(box.value,field);let shown=0;
-      for(const [el,name,full] of values){
-        el.hidden=!!term&&(el.dataset.val==='__EMPTY__'||(!name.includes(term)&&!full?.some(x=>x.includes(term))));
-        if(!el.hidden)shown++;
+      if(lastTerm===box.value)return;
+      lastTerm=box.value;
+      const counts=columnOptionCounts('note',box.value);
+      for(const r of rows){
+        const n=counts.get(r.value)||0;
+        r.count.textContent=n+' 筆';r.el.classList.toggle('zero-count',!n);
       }
-      empty.hidden=!!shown;
+      return;
+    }
+    const normalized=filterText(box.value,field);
+    const term=normalized||filterFold(box.value);
+    const literal=!!term&&!normalized;
+    if(lastTerm!==term){
+      lastTerm=term;visible=[];records=0;
+      for(const r of rows){
+        const at=(literal?filterFold(r.raw):r.text).indexOf(term);
+        const hidden=!!term&&(r.value==='__EMPTY__'||(at<0&&!r.full?.some(x=>x.includes(term))));
+        if(r.el.hidden!==hidden)r.el.hidden=hidden;
+        if(hidden)continue;
+        visible.push(r);records+=r.n;
+        showFilterMatch(r,term,at,literal);
+      }
+      empty.hidden=visible.length>0;
       body.scrollTop=0;
     }
+    summary();
   }
-  box.addEventListener('compositionstart',()=>{composing=true;});
+  box.addEventListener('compositionstart',()=>{composing=true;summary();});
   box.addEventListener('compositionend',()=>{composing=false;update();});
-  box.addEventListener('input',e=>{if(!e.isComposing)update();});
+  box.addEventListener('input',e=>{if(e.isComposing)composing=true;update();});
   box.addEventListener('keydown',e=>{
-    if(composing||e.isComposing||e.keyCode===229)return;
+    if(composing||e.isComposing||e.keyCode===229){e.stopPropagation();return;}
     if(e.key==='ArrowDown'){e.preventDefault();body.querySelector('.fopt:not([hidden]) input')?.focus();}
     if(e.key==='Enter'){e.preventDefault();if(note)closeColFlt();else body.querySelector('.fopt:not([hidden]) input')?.focus();}
   });
   clear.onclick=()=>{if(!composing){box.value='';update();box.focus({preventScroll:true});}};
   update();
+  return summary;
 }
+
 function openColFlt(f,trigger){
   if(viewMode==="table"&&!tableFields().includes(f))return;
   closeOtherOverlays("flt");
@@ -7629,20 +7733,21 @@ function renderFltBody(query=""){
   const st = isDue ? dueFilter : colFilter[f];
   const row=(v,label,drag)=>`<div class="fopt${drag?' fopt-draggable':''}" data-val="${esc(v)}"><label class="fopt-main"><input type="checkbox" value="${esc(v)}"${st?.has(v)?" checked":""}${drag?' title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown"':''}${v==='__EMPTY__'?' aria-label="空白"':''}><span>${esc(label)}</span><small class="fopt-count">${counts.get(v)||0} 筆</small></label></div>`;
 
-  const known = new Set(vals);
+  const known = new Set(vals.map(columnValueKey));
   const missing = st ? [...st].filter(v => v !== "__EMPTY__" && !known.has(v)) : [];
-  body.innerHTML = vals.map(v => row(v, isDue ? DUE_FILTER_LABELS[v] : fixed?fixed[v]:v, !isDue&&!fixed)).join("")
-    + missing.map(v => row(v,v,false)).join("")
+  body.innerHTML = vals.map(v => row(columnValueKey(v), isDue ? DUE_FILTER_LABELS[v] : fixed?fixed[v]:v, !isDue&&!fixed)).join("")
+    + missing.map(v => row(v,columnValueLabel(v),false)).join("")
     + (isDue||f==="note" ? "" : row("__EMPTY__","—", false));
   for(const row of body.querySelectorAll('.fopt')){
     row.classList.toggle('zero-count',!counts.get(row.dataset.val));
-    if(textFilterFields.has(f)&&row.dataset.val!=='__EMPTY__')row.querySelector('.fopt-main span').classList.add('filter-text');
+    if(textFilterFields.has(f))row.querySelector('.fopt-main span').classList.add('filter-text');
   }
-  renderFilterSearch(body,f,query);
+  const refreshSummary=renderFilterSearch(body,f,query);
   body.querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
     const stt = isDue ? dueFilter : colFilter[f] || new Set();
     if (cb.checked) stt.add(cb.value); else stt.delete(cb.value);
     if(!isDue)colFilter[f] = stt.size ? stt : null;
+    refreshSummary?.();
     saveColFilterState();
     applyFilter();
     persistColumnFilterEdit();
@@ -7722,7 +7827,7 @@ const ChoiceOrder=(()=>{
       const name=document.createElement('span');name.className='fo-order-name';name.textContent=value;
       row.append(grip,name);
       if(counts){
-        const n=counts.get(value)||0,tag=document.createElement('small');tag.className='fopt-count';tag.textContent=n+' 筆';
+        const n=counts.get(columnValueKey(value))||0,tag=document.createElement('small');tag.className='fopt-count';tag.textContent=n+' 筆';
         row.append(tag);row.classList.toggle('zero-count',!n);
       }
       frag.append(row);
@@ -7813,8 +7918,8 @@ function reconcileFilterValue(field,from,to){
     if(!filters)continue;
     for(const group of [filters.colFilter,filters.tableColFilter]){
       const selected=group[field];
-      if(!selected?.delete(from))continue;
-      if(to)selected.add(to);
+      if(!selected?.delete(columnValueKey(from)))continue;
+      if(to)selected.add(columnValueKey(to));
       if(!selected.size)group[field]=null;
       if(filters===regularFilters)changed=true;
     }
@@ -7854,13 +7959,14 @@ function rearrangePickerRows(panel,rows,order){
 }
 function sortFilterValues(row){
   const f=fltField,values=orderedFilterVals(f);
-  if(!values.includes(row.dataset.val))return;
+  const activeValue=columnValueLabel(row.dataset.val);
+  if(!values.includes(activeValue))return;
   const refresh=()=>{
     const body=document.getElementById('fltBody'),top=body.scrollTop;renderFltBody(document.querySelector('#fltSearch input')?.value||'');body.scrollTop=top;
   };
   const commit=sharedChoiceFields.has(f)?persistChoiceOrder(f,values,refresh,()=>fltField===f):
     order=>{ensureFltOrder()[f]=order;saveFltOrder();onLocalChange('settings');refresh();};
-  ChoiceOrder.open(f,values,commit,row.dataset.val,columnOptionCounts(f));
+  ChoiceOrder.open(f,values,commit,activeValue,columnOptionCounts(f));
 }
 ChoiceOrder.bind(document.getElementById('fltBody'),'.fopt-draggable',sortFilterValues);
 
@@ -10100,7 +10206,7 @@ function itemsInCommunityScope(){
   if(communityTab&&filterTabsVisible())return items.filter(row=>namedCommunity(row)===communityTab);
   return activeDistrict&&districtTabsVisible()?items.filter(row=>districtOf(row)===activeDistrict):items.slice();
 }
-function getFilteredItems(scope = itemsInCommunityScope(), skipField){
+function getFilteredItems(scope = itemsInCommunityScope(), skipField, noteQuery){
   if (websiteLookup) return items.filter(matchesWebsiteLookup);
   // 多關鍵字搜尋:用「/」(半形或全形「／」皆可)分隔多個條件,「全部命中」才顯示(AND)。
   // 例:「北屯/大樓/322」= 同時符合這三個條件的物件;「/」本身只是分隔符,不參與比對。
@@ -10108,7 +10214,7 @@ function getFilteredItems(scope = itemsInCommunityScope(), skipField){
   const terms = searchEl.value.toLowerCase().split(/[\/／]/).map(t => t.trim()).filter(Boolean);
   let list = hiddenStatus.on ? scope.filter(item=>!hiddenStatus.values.has(String(item.status||"").trim())) : scope;
   if (terms.length) list = list.filter(d => { const hay = searchHay(d); return terms.every(t => hay.includes(t)); });
-  return applyColFilters(list, skipField);
+  return applyColFilters(list, skipField, noteQuery);
 }
 // Briefly keep the previous desktop table ready for a quick return from the cover.
 // Reuse its rows only when the data and display settings still match.
