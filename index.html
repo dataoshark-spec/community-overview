@@ -2316,6 +2316,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fieldOptionMenu:has([data-option-query]){width:min(318px,calc(100vw - 24px));}
 #fieldOptionMenu [data-save-option]:disabled{opacity:.5;cursor:default;}
 #fieldOptionMenu .fo-name-empty{overflow-wrap:anywhere;margin:0;}
+[data-picker-new-value]{color:var(--accent-deep);}
 #fieldOptionMenu .fo-full-name-row [data-option-query]:focus{border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);}
 :is(#fieldOptionMenu,#bulkFillPicker,#form-choice-options) .fo-use-query{display:block;max-width:100%;margin:3px auto;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
 #fieldOptionMenu:has([data-option-query]) [data-clear][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--line);}
@@ -6101,7 +6102,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15Q";
+const APP_VERSION = "2026.12.15R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11499,7 +11500,7 @@ function renderFormChoice(raw, filter){
   const d=choiceDraft;
   if(!d)return;
   if(d.input.value!==raw)d.input.value=raw;
-  const {value,hint,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
+  const {value,isNew,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
   // An empty search shows the current selection. Only an explicit dash can clear it.
   d.value=value;
   const shown=value??(!raw.trim()?d.pending:null);
@@ -11520,10 +11521,10 @@ function renderFormChoice(raw, filter){
     const key=CommunityFields.foldOption(raw.trim());
     if(d.rows.some(r=>r.folded===key))d.message.textContent="請選擇清單中的一項。";
     else{
-      d.use.textContent="選用新值「"+raw.trim()+"」";
+      CommunityFields.offerNewValue(d.use,raw.trim());
       d.use.hidden=false;
     }
-  }else if(hint&&value)showNewChoiceHint(d,value);
+  }else if(isNew)showNewChoiceHint(d,value);
   d.save.disabled=value==null;
   d.list.scrollTop=0;
   positionFormChoice();
@@ -18136,6 +18137,18 @@ function paintPropertyState(state){
     const detail=caseName?' <span class="fo-title-detail" title="'+esc(caseName)+'">'+esc(caseName)+'</span>':'';
     return `<div class="fo-head"><span>${esc(text)}${detail}</span><button data-dialog-close type="button" class="fo-close" data-close aria-label="關閉選單">×</button></div>`;}
   const foldOption=value=>value.normalize('NFKC').toLowerCase();
+  // Keep typed names as plain text, separate from the instruction and punctuation.
+  function newValueMessage(value,before='儲存後新增',after='並填入。'){
+    const message=document.createDocumentFragment(),name=document.createElement('span');
+    name.dataset.pickerNewValue='';
+    name.textContent=value;
+    message.append(before+' ',name);
+    if(after)message.append(' '+after);
+    return message;
+  }
+  function offerNewValue(button,value){
+    button.replaceChildren(newValueMessage(value,'選用新值',''));
+  }
   // Both field editors share matching, numeric validation and safe text-only highlighting.
   // Empty search and an explicit selection of the dash are different actions.
   function matchOptions(field,rows,raw,filter,picked,composing){
@@ -18163,7 +18176,7 @@ function paintPropertyState(state){
     const value=filter?(exact??(query&&!partial?query:null)):picked;
     if(composing||invalid)return {value:null,hint:composing?'':invalid};
     const isNew=value&&!rows.some(r=>r.name===value);
-    return {value,partial,hint:isNew?'儲存後新增「'+value+'」並填入。':''};
+    return {value,partial,isNew};
   }
   function optionEntry(label){
     const prompt='輸入或搜尋'+esc(label);
@@ -18180,7 +18193,7 @@ function paintPropertyState(state){
       const button=line.querySelector('[data-select]'),name=active.options[Number(button.dataset.select)].name;
       return {line,button,label:button.firstElementChild,name,folded:foldOption(name)};
     });
-    const {value,hint,partial}=matchOptions(active.field,rows,d.raw,d.filter,d.picked,d.composing);
+    const {value,hint,partial,isNew}=matchOptions(active.field,rows,d.raw,d.filter,d.picked,d.composing);
     d.value=value;
     const shown=value??(!d.raw.trim()?d.original:null);
     for(const r of rows){
@@ -18191,10 +18204,11 @@ function paintPropertyState(state){
     clear.hidden=d.filter&&!!d.raw.trim();clear.setAttribute('aria-pressed',String(value===''));
     menu.querySelector('[data-reset-query]').hidden=!d.raw;
     const status=menu.querySelector('.fo-name-empty');
-    status.hidden=!hint&&!partial;status.textContent=hint||'';
+    status.hidden=!hint&&!partial&&!isNew;
+    status.replaceChildren(isNew?newValueMessage(value):hint||'');
     if(partial){
       const button=document.createElement('button');button.type='button';button.dataset.useQuery='';
-      button.className='fo-use-query';button.textContent='選用新值「'+d.raw.trim()+'」';
+      button.className='fo-use-query';offerNewValue(button,d.raw.trim());
       status.append(button);
     }
     menu.querySelector('[data-save-option]').disabled=value===null;
@@ -18243,7 +18257,7 @@ function paintPropertyState(state){
     const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName));
     const empty=menu.querySelector('.fo-name-empty');
     empty.hidden=!term||matches>0;
-    empty.textContent=empty.hidden?'':'找不到符合的社區。按「儲存」即可將「'+term+'」設為這筆物件的社區。';
+    empty.replaceChildren(empty.hidden?'':newValueMessage(term));
   }
   function pickDraftCommunity(name,button){
     const at=button?.getBoundingClientRect().top;
@@ -18842,7 +18856,7 @@ function paintPropertyState(state){
     close();
   },true);
   CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
-  window.CommunityFields={foldOption,matchOptions,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
+  window.CommunityFields={foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
     if(document.getElementById('communityDefaultsBg')?.classList.contains('open'))return false;
@@ -23087,7 +23101,7 @@ const nameHint=bulkPicker.querySelector('.bulk-name-hint'),choiceFooter=choiceEr
 const foldName=CommunityFields.foldOption;
 let nameDraft=null;
 function setNameStatus(message=''){
- nameHint.textContent=message;nameHint.hidden=!message;
+ nameHint.replaceChildren(message);nameHint.hidden=!message;
  clearSearch.hidden=!custom.value;
  choiceError.textContent='';
  applyChoice.disabled=nameDraft.composing||nameDraft.value===null;
@@ -23095,14 +23109,14 @@ function setNameStatus(message=''){
 function searchBulkOptions(){
  const d=nameDraft,rows=d.rows.filter(r=>r.radio.value);
  const blank=d.rows[0];
- const {value,hint,partial}=CommunityFields.matchOptions(d.field,rows,custom.value,true,null,d.composing);
+ const {value,hint,partial,isNew}=CommunityFields.matchOptions(d.field,rows,custom.value,true,null,d.composing);
  d.value=value;
  blank.line.hidden=!!custom.value.trim();
  for(const {radio} of d.rows)radio.checked=radio.value===value;
- setNameStatus(hint);
+ setNameStatus(isNew?CommunityFields.newValueMessage(value):hint);
  if(partial){
    const b=document.createElement('button');b.className='fo-use-query';b.type='button';
-   b.textContent='選用新值「'+custom.value.trim()+'」';
+   CommunityFields.offerNewValue(b,custom.value.trim());
    b.onclick=()=>{pickBulkOption(custom.value.trim());if(!applyChoice.disabled)applyChoice.focus({preventScroll:true});};nameHint.hidden=false;nameHint.append(b);
  }
  listFrame.hidden=d.rows.every(r=>r.line.hidden);
@@ -23121,7 +23135,7 @@ function pickBulkOption(raw){
  custom.value=d.value=value;
  const fresh=value&&!d.rows.some(r=>r.radio.value===value);
  for(const {radio} of d.rows)radio.checked=radio.value===value;
- setNameStatus(!value?'儲存後會清空所選的'+d.label+'。':fresh?'儲存後新增「'+value+'」並填入。':'');
+ setNameStatus(!value?'儲存後會清空所選的'+d.label+'。':fresh?CommunityFields.newValueMessage(value):'');
 }
 
 function searchBulkNames(){
@@ -23148,8 +23162,8 @@ function searchBulkNames(){
  if(!nameDraft.composing){
    if(bad)hint='請只輸入社區名稱，每筆戶別會保留。';
    else if(query&&!count){
-    hint='儲存後會將 '+nameDraft.count+' 筆社區名稱改為「'+query+'」。';
-    if(!Object.hasOwn(nameDraft.registry,query))hint+='新社區尚未設定重劃與區域，這兩欄會留空。';
+    hint=CommunityFields.newValueMessage(query,'儲存後會將 '+nameDraft.count+' 筆社區名稱改為','。');
+    if(!Object.hasOwn(nameDraft.registry,query))hint.append('新社區尚未設定重劃與區域，這兩欄會留空。');
    }else if(query&&!exact)hint='請點選符合的社區，或輸入完整新名稱。';
  }
  setNameStatus(hint);listFrame.hidden=!!query&&!count;
