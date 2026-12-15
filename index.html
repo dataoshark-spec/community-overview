@@ -2353,7 +2353,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   content:"";position:absolute;top:0;inset-inline:8px;height:1px;background:var(--line);pointer-events:none;
 }
 #fltBody .fopt-main{gap:9px}
-#fltBody .fopt[data-val="__EMPTY__"] .fopt-main>span:not(.filter-text){position:absolute;left:50%;transform:translateX(-50%)}
+#fltBody .fopt[data-val="__EMPTY__"] .fopt-main>span{position:absolute;left:50%;transform:translateX(-50%)}
 :is(#fltBg,#choiceOrder) .option-scroll-layer{overflow:visible}
 :is(#fltBg,#choiceOrder) .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
 #fltBody .fopt-main input[type="checkbox"]{
@@ -6176,7 +6176,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16E";
+const APP_VERSION = "2026.12.16F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
