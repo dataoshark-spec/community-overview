@@ -4115,7 +4115,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #miniColorDialog footer button {flex:1;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;}
 #miniColorDialog footer [data-mini-apply] {background:var(--ink);color:var(--card);border-color:var(--ink);}
 @media(pointer:coarse){#miniColorDialog footer button {min-height:42px;}}
-.fo-mobile-backdrop{display:none;}
+.fo-mobile-backdrop{display:none;position:fixed;inset:0;z-index:12499;touch-action:none;background:#152f355c;}
+.fo-mobile-backdrop:has(+ #fieldOptionMenu.show[data-category-case]){display:block;}
+#fieldOptionMenu.show[data-category-case]{transform:translate(-50%,-50%);}
 @media(max-width:819px){
   #fieldOptionMenu .fo-line{min-height:48px;}
   #fieldOptionMenu.show:has([data-option-query]){transform:translate(-50%,min(-50%,var(--option-top,0px)));}
@@ -4124,7 +4126,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     #fieldOptionMenu:has([data-option-query]) .fo-full-name{margin-bottom:4px;padding-bottom:4px;}
   }
   #modalBg .choice-option-row .choice-rename{min-height:44px;}
-  .fo-mobile-backdrop:has(+ #fieldOptionMenu.show){display:block;position:fixed;inset:0;z-index:12499;background:rgba(22,35,44,.44);touch-action:none;}
+  .fo-mobile-backdrop:has(+ #fieldOptionMenu.show){display:block;background:rgba(22,35,44,.44);}
   #fieldOptionMenu:has(+ #fieldTintPanel.show){visibility:hidden;}
   #fieldOptionMenu.show,#fieldTintPanel.show{
     width:min(400px,calc(100vw - 24px));min-width:0;box-sizing:border-box;
@@ -6137,7 +6139,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15W";
+const APP_VERSION = "2026.12.15X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18215,6 +18217,7 @@ function paintPropertyState(state){
   document.body.append(shade,menu,tint);
   shade.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
   const mobileFieldOpen=()=>mobileFields.matches&&!!active;
+  const centeredPanel=()=>mobileFields.matches||menu.hasAttribute('data-category-case');
   bindTablePanelSwipe(menu,()=>mobileFieldOpen()&&!draft,dismissFieldLayer);
   bindTablePanelSwipe(tint,()=>mobileFieldOpen()&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
   bindTablePanelSwipe(shade,mobileFieldOpen,dismissFieldLayer);
@@ -18383,7 +18386,7 @@ function paintPropertyState(state){
     const cell=cellForActive();if(!cell){close();return;}
     const view=window.visualViewport,top=view?.offsetTop??0,left=view?.offsetLeft??0;
     const bottom=top+(view?.height??innerHeight),right=left+(view?.width??innerWidth);
-    if(mobileFields.matches){
+    if(centeredPanel()){
       for(const panel of [menu,tint]){
         panel.style.left=(left+(right-left)/2)+'px';panel.style.top=(top+(bottom-top)/2)+'px';
         panel.style.maxWidth=Math.max(0,right-left-24)+'px';panel.style.maxHeight=Math.max(0,bottom-top-24)+'px';
@@ -19090,9 +19093,9 @@ function paintPropertyState(state){
   window.addEventListener('resize',placeOpen);
   window.visualViewport?.addEventListener('resize',placeOpen);
   window.visualViewport?.addEventListener('scroll',placeOpen);
-  // Desktop menus follow the cell. A mobile dialog is centered independently of the table.
+  // Only the ordinary desktop picker follows the cell. Confirmations stay in the viewport.
   tableWrap.addEventListener('scroll',()=>{
-    if(!active||mobileFieldOpen())return;
+    if(!active||centeredPanel())return;
     // Restoring the same offset on a rebuilt table fires scroll without moving the anchor.
     if(active.nameAnchor){
       const rect=cellForActive()?.getBoundingClientRect();
@@ -21173,7 +21176,7 @@ function paintPropertyState(state){
   target(target){const el=target.closest('.tcell[data-field]');return el&&tableWrap.contains(el)&&['planUnit','area','layout','status','parkingType','parkingCount','name'].includes(el.dataset.field)?{id:tFindItem(el)?.id,field:el.dataset.field}:null;},
   open(spec){const el=Array.from(tableWrap.querySelectorAll('.tcell[data-field]')).find(cell=>tFindItem(cell)?.id===spec.id&&cell.dataset.field===spec.field);if(!el)return null;CommunityFields.open(el);return CommunityFields.getActive()?{...spec,el,kind:'option'}:null;},
   commit(){return CommunityFields.finish();},
-  contains(state,target){return !!target.closest('#fieldOptionMenu,#fieldTintPanel,#communityDefaultsBg');}
+  contains(state,target){return !!target.closest('#fieldOptionMenu,#fieldTintPanel,.fo-mobile-backdrop,#communityDefaultsBg');}
  };
  adapters.push(option,scalar);
  const originalCommit=tCommitCell;
