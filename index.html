@@ -1212,6 +1212,12 @@ async function openCommunityTarget(value,showOpenNotice=false){
     border-radius:18px;padding:22px;animation:sheet .2s ease;}
   .confirm-title{font-family:"Noto Serif TC",serif;font-size:1.17rem;font-weight:700;color:var(--ink);line-height:1.5;overflow-wrap:anywhere;}
   .confirm-desc{font-size:.9rem;color:var(--ink-soft);line-height:1.65;margin-top:10px;white-space:pre-line;overflow-wrap:anywhere;}
+  #confirmTitle [data-delete-kind]{color:var(--ink-soft);white-space:nowrap;}
+  #confirmDesc.single-delete{text-align:center;}
+  #confirmDesc .delete-result{display:inline-block;}
+  #confirmDesc.single-delete + .confirm-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;}
+  #confirmDesc.single-delete + .confirm-foot > button{min-width:0;width:100%;padding-inline:6px;}
+  #confirmDesc [data-delete-undo]{color:var(--accent-deep);white-space:nowrap;}
   .confirm-subject{color:var(--ink);font-weight:650;overflow-wrap:anywhere;background:var(--surface-2);
     border-radius:9px;padding:8px 12px;margin-top:12px;}
   .confirm-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:17px;padding-top:13px;border-top:1px solid var(--line);}
@@ -6095,7 +6101,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.15P";
+const APP_VERSION = "2026.12.15Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8937,11 +8943,11 @@ tableWrap.addEventListener("click", e=>{
   if (delBtn&&editMode){
     const it = tFindItem(delBtn); if (!it) return;
     const tr = delBtn.closest("tr");
-    askConfirm("刪除這筆物件？", "刪除後可用「還原」找回最近刪除的物件。", ()=>{
+    askItemDelete(it, ()=>{
       markDeleted([it.id]); saveDeleted();
       items = items.filter(x => x.id !== it.id); saveItems(); onLocalChange("data");
       tr.classList.add("trow-removing"); setTimeout(()=>applyFilter(), 220);
-    }, {subject: tableFields().includes("name") ? it.name : "", action: "刪除物件"});
+    });
     return;
   }
 });
@@ -10795,13 +10801,30 @@ function tabTrapTarget(){
 }
 const confirmBg = document.getElementById("confirmBg");
 let confirmCb = null, confirmCancelCb = null, _confirmDownOnBg = false;
-function askConfirm(title, detail, onYes, {subject = "", action = "確定"} = {}){
+function askItemDelete(item, onYes){
+  const kind = document.createElement("span"), undo = document.createElement("span");
+  kind.dataset.deleteKind = "";
+  kind.textContent = "這筆物件";
+  undo.dataset.deleteUndo = "";
+  undo.textContent = "還原";
+  const subject = tableFields().includes("name") ? (item?.name || "") : "";
+  const title = document.createDocumentFragment(), detail = document.createDocumentFragment();
+  title.append("刪除 ", kind, " ？");
+  const result = document.createElement("span");
+  result.className = "delete-result";
+  result.textContent = "找回最近刪除的物件。";
+  detail.append("刪除後可用 ", undo, " ", result);
+  askConfirm(title, detail, onYes, {subject, action: "刪除物件", singleDelete: true});
+}
+function askConfirm(title, detail, onYes, {subject = "", action = "確定", singleDelete = false} = {}){
   const subjectEl = document.getElementById("confirmSubject");
   subjectEl.textContent = subject;
   subjectEl.hidden = !subject;
-  document.getElementById("confirmTitle").textContent = title;
+  const titleEl = document.getElementById("confirmTitle");
   const descEl = document.getElementById("confirmDesc");
-  descEl.textContent = detail || "";
+  descEl.classList.toggle("single-delete", singleDelete);
+  titleEl.replaceChildren(title);
+  descEl.replaceChildren(detail || "");
   descEl.style.display = detail ? "block" : "none";
   const ok = document.getElementById("confirmOk"), cancel = document.getElementById("confirmCancel");
   ok.textContent = action; ok.className = "btn-danger"; cancel.textContent = "取消";
@@ -10810,7 +10833,14 @@ function askConfirm(title, detail, onYes, {subject = "", action = "確定"} = {}
   confirmBg.classList.add("open");
   focusTrapEl(cancel);
 }
-function closeConfirm(){ confirmBg.classList.remove("open"); unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny(); }
+function closeConfirm(){
+  confirmBg.classList.remove("open");
+  const subjectEl = document.getElementById("confirmSubject");
+  subjectEl.hidden = true;
+  subjectEl.textContent = "";
+  document.getElementById("confirmDesc").classList.remove("single-delete");
+  unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny();
+}
 document.getElementById("confirmOk").addEventListener("click", () => { const cb = confirmCb; closeConfirm(); if (cb) cb(); });
 document.getElementById("confirmCancel").addEventListener("click", () => { const cb = confirmCancelCb; closeConfirm(); if (cb) cb(); });
 confirmBg.addEventListener("pointerdown", e => { _confirmDownOnBg = e.target === confirmBg; });
@@ -12173,7 +12203,7 @@ function saveForm(){
 function deleteItem(id){
   const d = items.find(x => x.id === id);
   if (!d) return;
-  askConfirm("刪除這筆物件？", "刪除後可用「還原」找回最近刪除的物件。", () => {
+  askItemDelete(d, () => {
     items = items.filter(x => x.id !== id);
     markDeleted([id]); saveDeleted();
     saveItems();
@@ -12181,7 +12211,7 @@ function deleteItem(id){
     applyFilter();
     onLocalChange("data");
     toast("已刪除");
-  }, {subject: d.name, action: "刪除物件"});
+  });
 }
 
 document.getElementById("fab").addEventListener("click", () => {
@@ -15280,7 +15310,7 @@ selCancel.addEventListener("click", exitSelectMode);
 selDelete.addEventListener("click", () => {
   if (!selected.size) return;
   const n = selected.size;
-  askConfirm(`刪除所選 ${n} 筆物件？`, "刪除後可按一次「還原」找回這一批物件。", () => {
+  const removeSelected = () => {
     if (openNeedId && selected.has(openNeedId) && typeof closeNeedExp === "function") closeNeedExp();
     markDeleted(selected);
     saveDeleted();
@@ -15291,7 +15321,9 @@ selDelete.addEventListener("click", () => {
     applyFilter();
     onLocalChange("data");
     toast(`已刪除 ${n} 筆物件`);
-  }, {action: "刪除物件"});
+  };
+  if (n === 1) askItemDelete(items.find(item => selected.has(item.id)), removeSelected);
+  else askConfirm(`刪除所選 ${n} 筆物件？`, "刪除後可按一次「還原」找回這一批物件。", removeSelected, {action: "刪除物件"});
 });
 document.getElementById("modalSave").addEventListener("click", saveForm);
 document.getElementById("modalCancel").addEventListener("click", closeForm);
