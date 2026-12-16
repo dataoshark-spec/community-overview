@@ -3565,6 +3565,42 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
 </style>
 <script>
+// 在其他選單的外部點擊處理之前，只攔截剛完成排序的同位置連點。
+const protectOrderDone=(()=>{
+  let last=null,blocked=null;
+  function reset(){last=blocked=null;}
+  function intercept(e){
+    if(!last&&!blocked)return;
+    if(e.type==='pointerdown'){
+      if(!e.isPrimary)return;
+      if(!last||e.button!==0||last.type!==e.pointerType||e.timeStamp-last.time>350||
+          Math.hypot(e.clientX-last.x,e.clientY-last.y)>24){reset();return;}
+      blocked=e.pointerId;
+    }
+    if(blocked==null)return;
+    if(e.type.startsWith('touch')){
+      if(last.type==='touch'&&e.touches.length<2)e.stopImmediatePropagation();
+      return;
+    }
+    if(e.pointerId!=null&&e.pointerId!==blocked)return;
+    if(e.type==='pointercancel'){reset();return;}
+    if(e.type==='click'){
+      if(!e.detail)return; // 鍵盤與程式觸發的操作
+      blocked=null;
+    }
+    e.stopImmediatePropagation();
+    if(e.cancelable)e.preventDefault();
+  }
+  for(const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','click'])
+    window.addEventListener(type,intercept,{capture:true,passive:type.startsWith('touch')});
+  for(const type of ['keydown','blur','pagehide'])window.addEventListener(type,reset);
+  return event=>{
+    reset();
+    if(!event.isTrusted||(!event.changedTouches&&!event.detail))return;
+    const point=event.changedTouches?.[0]||event;
+    last={x:point.clientX,y:point.clientY,time:event.timeStamp,type:event.pointerType||'touch'};
+  };
+})();
 /* One rounded list for the remaining single-select controls, including dynamically rendered settings. */
 (()=>{
   let owner=null,menu=null,active=-1,search='',typedAt=0;
@@ -6176,7 +6212,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16I";
+const APP_VERSION = "2026.12.16J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7827,13 +7863,15 @@ const ChoiceOrder=(()=>{
     window.removeEventListener('touchmove',orderTouch,true);
     clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
   }
-  function complete(){
+  let touchDone=null;
+  function complete(event){
     if(!session||drag)return;
     const values=Array.from(list.children,row=>row.dataset.value);
     if(values.some((v,i)=>v!==session.values[i])){
       const error=session.commit(values);
       if(error){alert.textContent=error;return;}
     }
+    protectOrderDone(touchDone||event);
     dismiss();
   }
   function open(field,values,commit,focus,counts){
@@ -7895,7 +7933,7 @@ const ChoiceOrder=(()=>{
     const b=e.target.closest('button');
     if(!dialog.contains(e.target)){e.preventDefault();return;}
     if(b?.hasAttribute('data-dismiss'))dismiss();
-    else if(b?.hasAttribute('data-order-save'))complete();
+    else if(b?.hasAttribute('data-order-save'))complete(e);
     else if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();}
   },true);
   window.addEventListener('keydown',e=>{
@@ -7953,7 +7991,11 @@ const ChoiceOrder=(()=>{
     if(t.identifier!==origin.id)return;
     const dx=t.clientX-origin.x,dy=t.clientY-origin.y;
     if(e.cancelable&&b&&Math.hypot(dx,dy)<10&&b.contains(document.elementFromPoint(t.clientX,t.clientY))){
-      e.preventDefault();b.click();return;
+      e.preventDefault();
+      // 原生按鈕的 click() 不會帶入觸控位置。
+      touchDone=e;
+      try{b.click();}finally{touchDone=null;}
+      return;
     }
     if(horizontalBackSwipe(dx,dy,e.timeStamp-origin.time)){
       if(e.cancelable)e.preventDefault();
