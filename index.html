@@ -4294,7 +4294,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #fieldOptionMenu:has(.fo-values) .fo-head{padding-inline:0;}
 #fieldOptionMenu .fo-full-name{margin-inline:0;padding-inline:0;}
 #fieldOptionMenu .fo-add:has(.choice-footer-actions){padding-inline:0;}
-#fieldOptionMenu .caf-picker-status{margin-inline:0;}
+#fieldOptionMenu .caf-picker-status{margin-inline:0;line-height:16px;}
 #fieldOptionMenu .fo-values .fo-option{padding-inline:9px;}
 #fieldOptionMenu .fo-values .fo-option[aria-pressed=true]>span:first-child{font-weight:600;}
 #fieldOptionMenu .fo-values :is(.fo-delete,.fo-rename),#modalBg .choice-option-row .choice-rename{min-height:30px;font-size:12px;}
@@ -4327,6 +4327,17 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   #modalBg .form-choice-menu .choice-empty,#bulkFillPicker.bulk-community .fo-actions button{min-height:44px;}
   #bulkFillPicker.bulk-community .bulk-name-search input{font-size:16px;height:44px;}
 }
+#cardTintDialog{
+  position:fixed;inset:0;margin:0;padding:0;border:none;width:100%;height:100%;
+  max-width:none;max-height:none;background:transparent;color:var(--ink);overflow:hidden;
+}
+#cardTintDialog::backdrop{background:rgba(15,30,38,.34);}
+#cardTintDialog #fieldTintPanel.show{transform:translate(-50%,-50%);overscroll-behavior:contain;}
+#cardTintDialog .fo-head>span{min-width:0;overflow-wrap:anywhere;}
+#cardTintDialog .fo-head>button{flex:none;}
+#cardTintDialog .fo-actions button,#modalBg [data-card-color]{touch-action:manipulation;}
+#modalBg .choice-option-row{min-height:44px;}
+@media(pointer:coarse){#modalBg .choice-option-row{min-height:48px;}}
 /* 12px 選擇圈對準列中心，依字級補償中文字的可見中心。 */
 #fieldOptionMenu .fo-values .fo-line{min-height:44px;}
 @media(pointer:coarse){#fieldOptionMenu .fo-values .fo-line{min-height:48px;}}
@@ -6295,7 +6306,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16X";
+const APP_VERSION = "2026.12.16Y";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11475,6 +11486,7 @@ function trapFocusKey(e, container){
 function tabTrapTarget(){
   const rename=document.querySelector("#choiceRenameDialog[open],.manager-dialog[open]");if(rename)return rename;
   const colorDialog=document.querySelector("#miniColorDialog[open]");if(colorDialog)return colorDialog;
+  const tintDialog=document.querySelector('#cardTintDialog[open]');if(tintDialog)return tintDialog;
   const columnText=document.querySelector('#columnTypeDialog.open .cl-dialog');if(columnText)return columnText;
   if(customOrderOpen())return document.querySelector("#customOrderBg .modal");
   if (statusHideDialog.open) return statusHideDialog;
@@ -11806,6 +11818,32 @@ choiceMenu.setAttribute("role","dialog");
 choiceMenu.tabIndex=-1;
 choiceMenu.dataset.cardPicker="";
 let activeChoice = null, choiceDraft = null;
+// A value created in this form has no catalog row until the whole record is saved.
+const formChoiceTints=new Map();
+function restoreChoiceTints(saved){
+  for(const field of ['planUnit','area','layout','status']){
+    const t=saved?.[field];
+    if(!t?.name||t.name!==F[field].value||!/^#[a-f0-9]{6}$/i.test(t.hex)||!Number.isInteger(t.alpha)||t.alpha<0||t.alpha>100)continue;
+    const entry={name:t.name,hex:t.hex,alpha:t.alpha};
+    if(['black','white'].includes(t.text))entry.text=t.text;
+    if(field==='status'){
+      if(t.tintScope==='row')entry.tintScope='row';
+      if(['black','white'].includes(t.rowInk))entry.rowInk=t.rowInk;
+      if([300,500,900].includes(t.rowWeight))entry.rowWeight=t.rowWeight;
+    }
+    formChoiceTints.set(field,entry);
+  }
+}
+function paintChoiceTint(row){
+  const {name,color,tint}=row;
+  color.dataset.cardColor=name;
+  color.title=name+' 細部調整';
+  color.setAttribute('aria-label',color.title);
+  const dot=color.firstElementChild;
+  dot.classList.toggle('none',!tint?.hex||!tint.alpha);
+  dot.style.setProperty('--dot',tint?.hex||'#64748b');
+}
+
 
 // A chosen blank is only a cue for this open form. Never write a dash into a field.
 function showFormChoicePreview(button, value = null){
@@ -12166,6 +12204,8 @@ function showNewChoiceHint(d,value){
 // Never send it to the catalog manager or mutate the form before 選擇.
 function setDraftChoiceName(entry,name){
   entry.name=name;
+  if(entry.tint)entry.tint={...entry.tint,name};
+  paintChoiceTint(entry);
   entry.folded=CommunityFields.foldOption(name);
   entry.label.textContent=name;
   entry.button.dataset.cardValue=name;
@@ -12290,6 +12330,8 @@ function saveFormChoice(){
     d.save.disabled=true;
     positionFormChoice();return;
   }
+  if(d.draftRow?.tint&&d.value===d.draftRow.name)formChoiceTints.set(d.field,d.draftRow.tint);
+  else formChoiceTints.delete(d.field);
   if(d.value!==d.original)applyChoiceValue(activeChoice,d.value);
   else if(d.value==="")activeChoice.setAttribute("data-chosen-blank","");
   closeFormChoice(true);
@@ -12298,7 +12340,8 @@ function openFormChoice(button){
   closeFormChoice();
   activeChoice=button;
   const field=button.dataset.optionsFor,original=F[field].value;
-  const known=CommunityFields.getOptions(field).map(entry=>entry.name);
+  const catalog=new Map(CommunityFields.getOptions(field).map(entry=>[entry.name,entry]));
+  const known=[...catalog.keys()];
   const label=button.labels[0].textContent.trim();
   const prompt="輸入或搜尋"+label;
   choiceMenu.innerHTML=`<div class="fo-full-name-row choice-search"><span class="fo-name-entry">
@@ -12332,7 +12375,13 @@ function openFormChoice(button){
       const wrapper=document.createElement("div"),rename=document.createElement("button");
       wrapper.className="choice-option-row";
       rename.type="button";rename.className="choice-rename";rename.textContent="重新命名";
-      wrapper.append(row,rename);entry.line=wrapper;
+      const color=document.createElement("button");
+      color.type="button";color.className="fo-color";color.setAttribute("aria-haspopup","dialog");
+      color.append(document.createElement('span'));color.firstChild.className="fo-dot";
+      const temp=formChoiceTints.get(field);
+      entry.tint=catalog.get(name)||(temp?.name===name?{...temp}:null);
+      entry.color=color;paintChoiceTint(entry);
+      wrapper.append(row,color,rename);entry.line=wrapper;
       if(names.has(name)){
         rename.dataset.rename=name;rename.setAttribute("aria-label","重新命名「"+name+"」");
         const remove=document.createElement("button");
@@ -12393,6 +12442,20 @@ choiceMenu.addEventListener("click",e=>{
   if(!target)return;
   if(target.hasAttribute("data-close-choice")){closeFormChoice(true);return;}
   if(d.composing)return;
+  if(target.hasAttribute("data-card-color")){
+    const row=d.rows.find(r=>r.color===target);
+    if(!row||d.dialog)return;
+    if(!choiceOptionsCurrent(d)){d.message.textContent='選項已更新，請關閉後重新開啟。';return;}
+    CommunityFields.openCardTint(d,row,value=>{
+      row.tint=value;
+      paintChoiceTint(row);
+      if(row===d.draftRow&&row.name===d.original){
+        formChoiceTints.set(d.field,value);
+        saveFormDraft();
+      }
+    });
+    return;
+  }
   if(target.matches("[data-draft-rename],[data-draft-delete]")){manageDraftChoice(d,target);return;}
   if(target.hasAttribute("data-delete-choice")){deleteCardChoice(activeChoice,target.dataset.deleteChoice);return;}
   if(target.hasAttribute("data-rename")){manageChoice(activeChoice,target.dataset.rename);return;}
@@ -12507,11 +12570,12 @@ function openForm(id){
   formBaseRec=readDraftRec();formBaseResetAt=window._resetAt||0;formConflict=false;
   modalBg.classList.add("open");
   lockOverlay();
+  formChoiceTints.clear();
   const draft=loadFormDraft();
   if(draft){
     const restored=PropertyCore.mergeDraft(draft.base,draft.values,formBaseRec);
     if(!editingId && Object.hasOwn(draft.values,"cat")) restored.cat=draft.values.cat;
-    applyFormDraft(restored);toast("已還原上次修改的欄位", "按「儲存」即可套用。");
+    applyFormDraft(restored);restoreChoiceTints(draft.tints);toast("已還原上次修改的欄位", "按「儲存」即可套用。");
   }
   closeFormChoice();
   window.CommunityShared?.resetFormCommunityName();
@@ -12537,6 +12601,7 @@ function closeForm(){
   closeFormChoice();
   closeNeedOrderUI();
   if(formConflict)saveFormDraft();else clearFormDraft();
+  formChoiceTints.clear();
   modalBg.classList.remove("open"); editingId=null;
   unlockOverlay(); applyPendingMergeIfAny();
 }
@@ -12836,6 +12901,7 @@ function saveFormDraft(){
  try{
   const key=draftKey(),pendingNew=formPendingNewId&&!formPendingNewSaved;
   const payload={version:3,communitySelection:true,id:pendingNew?null:(editingId||null),resetAt:formBaseResetAt,base:PropertyCore.draftValues(formBaseRec),values:PropertyCore.draftValues(readDraftRec())};
+  if(formChoiceTints.size)payload.tints=Object.fromEntries(formChoiceTints);
   if(pendingNew)payload.pendingNewId=formPendingNewId;
   sessionStorage.setItem(key,JSON.stringify(payload));
   if(formConflict)sessionStorage.setItem(key+":retained",JSON.stringify(payload));
@@ -12872,7 +12938,7 @@ function loadFormDraft(){
     JSON.stringify(values[k])!==JSON.stringify(base[k]));
   if(retired)sessionStorage.setItem(draftKey()+":legacy-fields",raw);
   if(r.communitySelection!==true){delete base.cat;delete values.cat;}
-  return {base,values};
+  return {base,values,tints:r.tints};
  }catch(e){return null}
 }
 function clearFormDraft(){try{sessionStorage.removeItem(draftKey());clearPendingNewAlias()}catch(e){}}
@@ -18716,6 +18782,7 @@ function paintPropertyState(state){
   const palette=[['紅色','#ef4444'],['橙色','#f97316'],['黃色','#eab308'],['綠色','#16a34a'],['青色','#0891b2'],['藍色','#2563eb'],['紫色','#7c3aed'],['灰色','#64748b']];
   const initial=Object.fromEntries(fields.map(field=>[field,[]]));
   let catalogs=CommunityData.read('catalogs',initial),active=null,draft=null;
+  let cardTint=null;
   const clone=value=>JSON.parse(JSON.stringify(value));
   const saveOptions=()=>({resetAt:active?.resetAt??(window._resetAt||0),baseItems:active?.baseItems||items});
   function refreshCatalogs(){catalogs=CommunityData.read('catalogs',initial);}
@@ -18729,7 +18796,7 @@ function paintPropertyState(state){
   const mobileFieldOpen=()=>mobileFields.matches&&!!active;
   const centeredPanel=()=>mobileFields.matches||menu.hasAttribute('data-category-case');
   bindTablePanelSwipe(menu,()=>mobileFieldOpen()&&!draft,dismissFieldLayer);
-  bindTablePanelSwipe(tint,()=>mobileFieldOpen()&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
+  bindTablePanelSwipe(tint,()=>(mobileFieldOpen()||mobileFields.matches&&!!cardTint)&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
   bindTablePanelSwipe(shade,mobileFieldOpen,dismissFieldLayer);
   for(const panel of [menu,tint])panel.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],saveOptions());}
@@ -18769,7 +18836,7 @@ function paintPropertyState(state){
     const entry=catalogs[field].find(x=>x.name===name)||{name};
     return field==='name'?communityTint(entry):entry;
   }
-  function tintFor(field,name){if(!colored.has(field))return null;return draft&&draft.field===field&&draft.name===name?draft:option(field,name);}
+  function tintFor(field,name){if(!colored.has(field))return null;return !cardTint&&draft&&draft.field===field&&draft.name===name?draft:option(field,name);}
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   const luminance=channels=>channels.map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4)).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
   const mix=(base,overlay,alpha)=>base.map((n,i)=>Math.round(n*(1-alpha)+overlay[i]*alpha));
@@ -18902,16 +18969,16 @@ function paintPropertyState(state){
   tabTrapTarget=function(){return active?(draft?tint:menu):originalTabTarget();};
   function cellForActive(){return active&&Array.from(tableWrap.querySelectorAll(`.tcell[data-field="${active.field}"]`)).find(c=>c.closest('tr').dataset.id===active.id);}
   function place(){
-    const cell=cellForActive();if(!cell){close();return;}
+    const cell=cellForActive();if(!cell&&!cardTint){close();return;}
     const view=window.visualViewport,top=view?.offsetTop??0,left=view?.offsetLeft??0;
     const bottom=top+(view?.height??innerHeight),right=left+(view?.width??innerWidth);
-    if(centeredPanel()){
-      for(const panel of [menu,tint]){
+    if(cardTint||centeredPanel()){
+      for(const panel of cardTint?[tint]:[menu,tint]){
         panel.style.left=(left+(right-left)/2)+'px';panel.style.top=(top+(bottom-top)/2)+'px';
         panel.style.maxWidth=Math.max(0,right-left-24)+'px';panel.style.maxHeight=Math.max(0,bottom-top-24)+'px';
         panel.setAttribute('aria-modal','true');
       }
-      if(active.mode==='menu'){
+      if(active?.mode==='menu'){
         const span=bottom-top;
         active.pickerTop??=-menu.getBoundingClientRect().height/2;
         menu.style.setProperty('--option-top',Math.max(12-span/2,active.pickerTop)+'px');
@@ -18975,8 +19042,8 @@ function paintPropertyState(state){
     mark();
     if(current.wasFilled)requestAnimationFrame(mark);
   }
-  function close(){if(active)showCellChoice(active.cell,null);communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
-  function cancelTint(){if(!draft)return;communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
+  function close(){if(cardTint)return;if(active)showCellChoice(active.cell,null);communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function cancelTint(){if(!draft)return;if(cardTint){finishCardTint();return;}communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
   function dismissFieldLayer(){
@@ -19445,11 +19512,85 @@ function paintPropertyState(state){
 
   const appearanceDetail='細部調整';
   function appearanceTitle(name){return name+' '+appearanceDetail;}
+  // Use the same editor and controls as the table. Only the host and commit path differ.
+  function openCardTint(owner,row,apply){
+    if(active||cardTint||owner.dialog||!colored.has(owner.field))return;
+    refreshCatalogs();
+    const temporary=row===owner.draftRow;
+    const current=temporary?(row.tint||{name:row.name}):option(owner.field,row.name);
+    const dialog=document.createElement('dialog');
+    dialog.id='cardTintDialog';
+    dialog.setAttribute('aria-label',appearanceTitle(row.name));
+    cardTint={owner,row,apply,temporary,dialog,base:JSON.stringify(CommunityData.read('catalogs',null)),style:tint.getAttribute('style')};
+    owner.dialog=dialog;
+    document.body.append(dialog);
+    dialog.append(tint);
+    tint.removeAttribute('style');
+    dialog.addEventListener('cancel',e=>{e.preventDefault();cancelTint();});
+    dialog.addEventListener('close',()=>{if(cardTint?.dialog===dialog)finishCardTint();},{once:true});
+    dialog.addEventListener('click',e=>{if(e.target===dialog){protectRepeatPress(e);cancelTint();}});
+    dialog.addEventListener('keydown',e=>e.stopPropagation());
+    dialog.showModal();
+    renderTint(owner.field,current);
+    const note=document.createElement('p');
+    note.className='fo-note';
+    note.textContent=temporary?'暫存選項的顏色會在儲存物件後生效。':'按「完成」會立即更新此選項的共用顏色。';
+    const alert=document.createElement('p');
+    alert.className='fo-error';alert.setAttribute('role','alert');alert.hidden=true;
+    tint.querySelector('.fo-actions').before(note,alert);
+  }
+  function finishCardTint(){
+    const {dialog,owner,row,style}=cardTint;
+    cardTint=null;draft=null;owner.dialog=null;
+    tint.classList.remove('show');
+    tint.removeAttribute('aria-modal');
+    if(style==null)tint.removeAttribute('style');else tint.setAttribute('style',style);
+    if(dialog.open)dialog.close();
+    menu.after(tint);dialog.remove();
+    if(row.color.isConnected)row.color.focus({preventScroll:true});
+  }
+  function saveCardTint(entry,next,index){
+    const {owner,temporary,apply,base,dialog}=cardTint;
+    const fail=message=>{
+      const alert=tint.querySelector('[role=alert]');
+      alert.hidden=false;alert.textContent=message;
+      alert.scrollIntoView({block:'nearest'});
+    };
+    const code=tint.querySelector('[data-hex]');
+    if(!/^#[a-f0-9]{6}$/i.test(code.value)){
+      fail('請輸入 # 和 6 位十六進位色碼。');code.focus();return;
+    }
+    if(!dialog.open||!choiceOptionsCurrent(owner)||base!==JSON.stringify(CommunityData.read('catalogs',null))){
+      fail('選項已更新，請關閉後重新開啟。');return;
+    }
+    if(!temporary){
+      const list=next[owner.field];
+      if(index>=0)list[index]=entry;
+      else{
+        // Preserve the position of options discovered from records, even if not yet catalogued.
+        const ordered=options(owner.field);
+        const at=ordered.findIndex(o=>o.name===entry.name);
+        if(at<0){fail('選項已更新，請重新開啟。');return;}
+        const present=new Set(list.map(o=>o.name));
+        for(const o of ordered.slice(0,at))if(!present.has(o.name))list.push({name:o.name});
+        list.push(entry);
+      }
+      if(!CommunityData.write('catalogs',next,[],{resetAt:owner.resetAt,baseItems:items,catalogBase:base})){
+        fail(CommunityData.lastError||'尚未儲存成功，請重試。');return;
+      }
+      refreshCatalogs();
+    }
+    apply(entry);finishCardTint();
+    if(!temporary)toast('已套用底色與文字樣式');
+  }
   function showTint(index){
-    const entry=active.options[index];draft={field:active.field,name:entry.name,rowWeight:entry.rowWeight||null,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
+    renderTint(active.field,active.options[index]);
+  }
+  function renderTint(field,entry){
+    draft={field,name:entry.name,rowWeight:entry.rowWeight||null,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
     tint.setAttribute('aria-label',appearanceTitle(entry.name));
-    tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button data-dialog-close type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[active.field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
-    if(active.field==='status'){
+    tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button data-dialog-close type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
+    if(field==='status'){
       const scope=document.createElement('div');
       scope.className='fo-type-row';
       scope.innerHTML='<span id="fieldTintScopeLabel">套用範圍</span><div class="fo-type-options" role="group" aria-labelledby="fieldTintScopeLabel"><button type="button" data-tint-scope="cell">只限狀態格</button><button type="button" data-tint-scope="row">整列底色</button></div>';
@@ -19468,7 +19609,7 @@ function paintPropertyState(state){
     textControls.innerHTML='<span id="fieldTextColorLabel">文字顏色</span><div class="fo-type-options" role="group" aria-labelledby="fieldTextColorLabel"><button type="button" data-text-color="auto" aria-pressed="false">自動</button><button type="button" data-text-color="black" aria-pressed="false">黑字</button><button type="button" data-text-color="white" aria-pressed="false">白字</button></div>';
     const previewLabel=tint.querySelector('.fo-preview-cell').previousElementSibling;
     previewLabel.before(textControls);
-    if(active.field==='name')communityInkHelp.attach(textControls.querySelector('#fieldTextColorLabel'),'individual');
+    if(field==='name')communityInkHelp.attach(textControls.querySelector('#fieldTextColorLabel'),'individual');
     tint.classList.add('show');tint.scrollTop=0;updateTint();place();
     tint.querySelector(mobileFields.matches?'[data-cancel-tint]':'input[type="range"]').focus({preventScroll:true});
   }
@@ -19513,6 +19654,7 @@ function paintPropertyState(state){
     preview.replaceChildren(...cells);
   }
   function updateTint(){
+    if(cardTint){const alert=tint.querySelector('[role=alert]');if(alert)alert.hidden=true;}
     tint.querySelector('[data-percent]').textContent=draft.alpha+'%';tint.querySelector('input[type="range"]').value=draft.alpha;const swatch=tint.querySelector('[data-field-tint-color]');swatch.value=draft.hex;swatch.style.setProperty('--mini-ink',draft.hex);tint.querySelector('[data-hex]').value=draft.hex;
     tint.querySelectorAll('[data-pure]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pure===draft.hex)));
     tint.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.level)===Number(draft.alpha))));
@@ -19531,7 +19673,7 @@ function paintPropertyState(state){
     preview.style.color=draft.field==='name'&&!draft.text?'var(--name-column-ink, '+individualInk+')':
       draft.tintScope==='row'&&draft.alpha>0&&draft.rowInk?draft.rowInk:individualInk;if(draft.field!=='status'){const cell=cellForActive();preview.style.fontWeight=cell?getComputedStyle(cell).fontWeight:'';}
     tint.querySelectorAll('[data-text-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.textColor===(draft.text||'auto'))));
-    paint();
+    if(!cardTint)paint();
     if(draft.field==='status')updateStatusPreview(preview,visual);
   }
   menu.addEventListener('click',event=>{
@@ -19592,10 +19734,11 @@ function paintPropertyState(state){
   });
   tint.addEventListener('click',event=>{
     event.stopPropagation();const b=event.target.closest('button');if(!b||!draft)return;
-    if(b.hasAttribute('data-cancel-tint')){cancelTint();return;}
+    if(b.hasAttribute('data-cancel-tint')){if(cardTint)protectRepeatPress(event);cancelTint();return;}
     if(b.hasAttribute('data-tint-done')){
       const f=draft.field,name=draft.name,next=clone(catalogs),index=next[f].findIndex(x=>x.name===name),entry={name,hex:draft.hex,alpha:draft.alpha,...(f==='status'&&draft.rowWeight?{rowWeight:draft.rowWeight}:{}),...(f==='status'&&draft.rowInk?{rowInk:draft.rowInk}:{}),...(f==='status'&&draft.tintScope==='row'?{tintScope:'row'}:{}),...(draft.text?{text:draft.text}:{})};
       if(next[f][index]?.tabInk)entry.tabInk=next[f][index].tabInk;
+      if(cardTint){saveCardTint(entry,next,index);if(!cardTint)protectRepeatPress(event);return;}
       if(index<0)next[f].push(entry);else next[f][index]=entry;
       if(!saveCatalog(next)){error(CommunityData.lastError||'尚未儲存成功，請重試。');return;}
       refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);showMenu();paint();toast('已套用底色與文字樣式');return;
@@ -19603,13 +19746,14 @@ function paintPropertyState(state){
     if(b.hasAttribute('data-row-weight'))draft.rowWeight=Number(b.dataset.rowWeight)||null;
     if(b.hasAttribute('data-row-ink'))draft.rowInk=b.dataset.rowInk;
     if(b.dataset.tintScope)draft.tintScope=b.dataset.tintScope;
+    if(cardTint&&b.dataset.pure&&!draft.alpha)draft.alpha=20;
     if(b.dataset.pure)draft.hex=b.dataset.pure;
     if(b.dataset.level)draft.alpha=Number(b.dataset.level);
     if(b.dataset.textColor)draft.text=b.dataset.textColor==='auto'?null:b.dataset.textColor;
     if(b.hasAttribute('data-none')){draft.alpha=0;draft.text=null;}
     updateTint();
   });
-  tint.addEventListener('input',event=>{if(!draft)return;if(event.target.type==='range')draft.alpha=Number(event.target.value);else if(event.target.hasAttribute('data-field-tint-color'))draft.hex=event.target.value;else if(event.target.hasAttribute('data-hex')){if(!/^#[a-f0-9]{6}$/i.test(event.target.value))return;draft.hex=event.target.value;}updateTint();});
+  tint.addEventListener('input',event=>{if(!draft)return;if(cardTint&&!draft.alpha&&(event.target.hasAttribute('data-field-tint-color')||event.target.hasAttribute('data-hex')&&/^#[a-f0-9]{6}$/i.test(event.target.value)))draft.alpha=20;if(event.target.type==='range')draft.alpha=Number(event.target.value);else if(event.target.hasAttribute('data-field-tint-color'))draft.hex=event.target.value;else if(event.target.hasAttribute('data-hex')){if(!/^#[a-f0-9]{6}$/i.test(event.target.value))return;draft.hex=event.target.value;}updateTint();});
   document.addEventListener('click',event=>{
     if(event.target===shade){event.preventDefault();event.stopImmediatePropagation();if(active)dismissFieldLayer();return;}
     if(event.composedPath().includes(menu)||event.composedPath().includes(tint))return;
@@ -19622,6 +19766,9 @@ function paintPropertyState(state){
   },true);
   document.addEventListener('pointerdown',()=>{if(active)active.returnKeyboardFocus=false;},true);
   document.addEventListener('keydown',event=>{
+    if(cardTint&&event.key==='Escape'&&!event.isComposing&&!tint.querySelector('#miniColorDialog[open]')){
+      event.preventDefault();event.stopImmediatePropagation();cancelTint();return;
+    }
     if(active)active.returnKeyboardFocus=true;
     if(active&&menu.contains(event.target)&&(active.renameComposing?.()||active.nameComposing||active.optionDraft?.composing||event.isComposing||event.keyCode===229)){event.stopPropagation();return;}
     if(event.key==='Escape'&&active){event.preventDefault();event.stopImmediatePropagation();if(draft)cancelTint();else if(['rename','delete'].includes(active.mode))showMenu();else close();return;}
@@ -19653,7 +19800,7 @@ function paintPropertyState(state){
     if(tint.contains(event.target)&&!event.target.closest('#miniColorDialog')){event.stopPropagation();return;}
     if(editMode&&!tselMode&&!event.repeat&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target,true);}
   },true);
-  const placeOpen=()=>{if(active)place();};
+  const placeOpen=()=>{if(active||cardTint)place();};
   // Search can expand the menu after the anchored position was measured.
   const nameMenuSizeObserver=new ResizeObserver(()=>{
     if(active?.mode!=='menu'||mobileFields.matches)return;
@@ -19680,7 +19827,7 @@ function paintPropertyState(state){
     close();
   },true);
   CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
-  window.CommunityFields={foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
+  window.CommunityFields={openCardTint,foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
     if(document.getElementById('communityDefaultsBg')?.classList.contains('open'))return false;
@@ -20643,6 +20790,14 @@ function paintPropertyState(state){
         if(!catalog.some(entry=>choiceNameKey(entry.name)===choiceNameKey(name)))catalog.push({name});
       }
       retainLocationChoices(features,changes,items,next);
+      if(context.formTints){
+        const saved=changes.find(item=>item.id===context.formItem);
+        for(const [field,spec] of context.formTints){
+          if(saved?.[field]!==spec.name)continue;
+          const created=features.catalogs?.[field]?.find(o=>o.name===spec.name);
+          if(created)Object.assign(created,spec);
+        }
+      }
       features.locations=next;
     },changes,options);
     if(!ok){error(CommunityData.lastError||'這次變更尚未儲存，請保留輸入後重試。');return false;}
@@ -20755,6 +20910,12 @@ function paintPropertyState(state){
     }
     const community=communityOf(next.name),oldCommunity=communityOf(old?.name),nextState=copy(state);
     const context={resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved(){clearFormDraft();closeForm();}};
+    const tints=[...formChoiceTints].filter(([field,t])=>next[field]===t.name&&!CommunityFields.getOptions(field).some(o=>choiceNameKey(o.name)===choiceNameKey(t.name)));
+    if(tints.length){
+      context.formTints=tints;
+      context.formItem=next.id;
+      context.catalogBase=JSON.stringify(CommunityData.read('catalogs',null));
+    }
     for(const field of ['layout','status']){
       const value=text(next[field]);
       if(!value||value===text(old?.[field]))continue;
@@ -20784,6 +20945,7 @@ function paintPropertyState(state){
     if(!Object.hasOwn(state.registry,community)&&!members(items,community).length)return;
     const shared=ensureCommunity(state,community,items);
     for(const field of fieldKeys)if(typeof shared[field]==='string'&&F[field].value!==shared[field]){
+      formChoiceTints.delete(field);
       F[field].value=shared[field];
       if(F[field].hasAttribute("data-options-for"))resetFormChoiceView(F[field]);
     }
