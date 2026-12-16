@@ -1132,7 +1132,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #choiceOrder::backdrop{background:rgba(22,34,42,.36)}
 #choiceOrder .fpanel-head{padding:10px 14px;margin:0;border-bottom:1px solid var(--line)}
 #choiceOrder .fo-order-list{font-size:.94rem;overscroll-behavior-y:none;padding:5px 10px;min-height:0;max-height:56vh;max-height:56dvh}
-#choiceOrder .fo-order-row{min-height:44px;cursor:default;gap:4px;padding:0 4px}
+#choiceOrder .fo-order-row{min-height:44px;cursor:grab;gap:4px;padding:0 4px}
+#choiceOrder .fo-order-list.is-dragging .fo-order-row{cursor:grabbing}
+#choiceOrder .fo-order-row:active{cursor:grabbing}
 #choiceOrder .fo-order-grip{flex-basis:42px;min-height:44px;border-radius:8px}
 #choiceOrder .fo-order-grip::before{content:'';width:10px;height:15px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.75px) 0 0/5px 5px}
 #choiceOrder .fpanel-foot{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
@@ -6240,7 +6242,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16Q";
+const APP_VERSION = "2026.12.16R";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7857,7 +7859,7 @@ function renderFltBody(query=""){
   const vals = isDue ? Object.keys(DUE_FILTER_LABELS) : fixed?Object.keys(fixed):orderedFilterVals(f);
   const counts = columnOptionCounts(f);
   const st = isDue ? dueFilter : colFilter[f];
-  const row=(v,label,drag)=>`<div class="fopt${drag?' fopt-draggable':''}" data-val="${esc(v)}"><label class="fopt-main"><input type="checkbox" value="${esc(v)}"${st?.has(v)?" checked":""}${drag?' title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown"':''}${v==='__EMPTY__'?' aria-label="空白"':''}><span>${esc(label)}</span><small class="fopt-count">${counts.get(v)||0} 筆</small></label></div>`;
+  const row=(v,label,drag)=>`<div class="fopt${drag?' fopt-draggable':''}" data-val="${esc(v)}"><label class="fopt-main"><input type="checkbox" value="${esc(v)}"${st?.has(v)?" checked":""}${drag?' title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown"':''}${v==='__EMPTY__'?' aria-label="空白"':''}><span>${esc(label)}</span><small class="fopt-count">${counts.get(v)||0} 筆</small></label></div>`;
 
   const known = new Set(vals.map(columnValueKey));
   const missing = st ? [...st].filter(v => v !== "__EMPTY__" && !known.has(v)) : [];
@@ -7937,7 +7939,7 @@ const ChoiceOrder=(()=>{
   function dismiss(){
     if(!session)return;
     window.removeEventListener('touchmove',orderTouch,true);
-    clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
+    cancelRowPress();clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
   }
   let touchDone=null;
   function complete(event){
@@ -7950,7 +7952,8 @@ const ChoiceOrder=(()=>{
     protectRepeatPress(touchDone||event);
     dismiss();
   }
-  function open(field,values,commit,focus,counts=columnOptionCounts(field)){
+  function open(field,values,commit,focus,block='nearest'){
+    const counts=columnOptionCounts(field);
     if(session||!values.length)return;
     session={field,values,commit};
     window.addEventListener('touchmove',orderTouch,{capture:true,passive:false});
@@ -7972,7 +7975,7 @@ const ChoiceOrder=(()=>{
     }
     list.replaceChildren(frag);dialog.showModal();list.scrollTop=0;
     const active=list.children[Math.max(0,values.indexOf(focus))];
-    active.querySelector('button').focus({preventScroll:true});active.scrollIntoView({block:'nearest'});
+    active.querySelector('button').focus({preventScroll:true});active.scrollIntoView({block});
   }
   function move(from,to){
     const row=list.children[from],dest=list.children[to];
@@ -7993,7 +7996,15 @@ const ChoiceOrder=(()=>{
         start(el);
       },470)};
     });
-    root.addEventListener('contextmenu',e=>{if(option(e))e.preventDefault();});
+    root.addEventListener('contextmenu',e=>{
+      const el=option(e);
+      if(!el)return;
+      e.preventDefault();
+      if(session||e.button!==2||e.pointerType&&e.pointerType!=='mouse'||e.sourceCapabilities?.firesTouchEvents)return;
+      stopPress();
+      e.stopPropagation();
+      start(el,'center');
+    });
     root.addEventListener('keydown',e=>{
       if(e.altKey&&e.key==='ArrowDown'&&option(e)&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();start(option(e));}
     },true);
@@ -8021,21 +8032,50 @@ const ChoiceOrder=(()=>{
       e.preventDefault();const i=Array.from(list.children).indexOf(row);move(i,i+(e.key==='ArrowUp'?-1:1));
     }
   },true);
+  // A finger on a scrollable list may be starting a scroll. Leave native
+  // panning alone until a hold, or drag the grip without waiting.
+  let rowPress=null;
+  function cancelRowPress(){
+    rowPress=null;
+  }
+  function startRowDrag(down,row){
+    cancelRowPress();clearPressedRow();swipe=null;
+    const current=session;
+    if(!current||drag||!list.contains(row)||list.childElementCount<2)return;
+    drag=dragOrderRow(down,down.target,row,()=>session===current,move,{
+      onEnd(){drag=null;},canDrop(ev){const r=list.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;}
+    });
+  }
   window.addEventListener('pointerdown',e=>{
     if(!session)return;
     e.stopImmediatePropagation();
-    const grip=e.target.closest('.fo-order-grip');
-    if(!grip||!e.isPrimary||e.button!==0||drag)return;
-    const current=session;
-    drag=dragOrderRow(e,grip,grip.parentElement,()=>session===current,move,{
-      onEnd(){drag=null;},canDrop(ev){const r=list.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;}
-    });
+    cancelRowPress();
+    if(!e.isPrimary){swipe=null;drag?.();return;}
+    const row=e.target.closest('.fo-order-row');
+    if(!row||e.button!==0||drag)return;
+    if(e.pointerType!=='touch'||e.target.closest('.fo-order-grip'))return startRowDrag(e,row);
+    rowPress={down:e,row,holdMs:list.scrollHeight>list.clientHeight?180:0};
   },true);
+  window.addEventListener('pointermove',e=>{
+    const pending=rowPress;
+    if(!pending||pending.down.pointerId!==e.pointerId)return;
+    const {down,row,holdMs}=pending;
+    const dx=Math.abs(e.clientX-down.clientX),dy=Math.abs(e.clientY-down.clientY);
+    // Ignore small hand movements. A sideways stroke still goes back after a hold.
+    if(Math.max(dx,dy)<6)return;
+    cancelRowPress();
+    if(dy>dx&&e.timeStamp-down.timeStamp>=holdMs)startRowDrag(down,row);
+  },true);
+  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+    if(rowPress?.down.pointerId===e.pointerId)cancelRowPress();
+  },true);
+  list.addEventListener('scroll',cancelRowPress,{passive:true});
+  list.addEventListener('contextmenu',e=>e.preventDefault());
   let pressedRow=null;
   function clearPressedRow(){
     pressedRow?.classList.remove('is-pressed');pressedRow=null;
   }
-  window.addEventListener('blur',()=>{clearPressedRow();swipe=null;});
+  window.addEventListener('blur',()=>{cancelRowPress();clearPressedRow();swipe=null;});
   // A gesture belongs to the current dialog only. Never turn a scroll or grip drag into Back.
   function orderTouch(e){
     if(!session)return;
@@ -8049,6 +8089,10 @@ const ChoiceOrder=(()=>{
       swipe={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,button:e.target.closest('[data-dismiss],[data-order-save]')};
       pressedRow=e.target.closest('.fo-order-row');
       pressedRow?.classList.add('is-pressed');
+      return;
+    }
+    if(type==='touchmove'&&drag){
+      if(e.cancelable)e.preventDefault();
       return;
     }
     if(!swipe)return;
@@ -8128,7 +8172,7 @@ function rearrangePickerRows(panel,rows,order){
   for(const row of rows)frag.append(row.line);
   panel.append(frag);panel.scrollTop=top;
 }
-function sortFilterValues(row){
+function sortFilterValues(row,block){
   const f=fltField,values=orderedFilterVals(f);
   const activeValue=columnValueLabel(row.dataset.val);
   if(!values.includes(activeValue))return;
@@ -8137,7 +8181,7 @@ function sortFilterValues(row){
   };
   const commit=sharedChoiceFields.has(f)?persistChoiceOrder(f,values,refresh,()=>fltField===f):
     order=>{ensureFltOrder()[f]=order;saveFltOrder();onLocalChange('settings');refresh();};
-  ChoiceOrder.open(f,values,commit,activeValue,columnOptionCounts(f));
+  ChoiceOrder.open(f,values,commit,activeValue,block);
 }
 ChoiceOrder.bind(document.getElementById('fltBody'),'.fopt-draggable',sortFilterValues);
 
@@ -12166,7 +12210,7 @@ function openFormChoice(button){
       row.classList.add("choice-empty");row.setAttribute("aria-label","留白");d.blank=entry;
     }else{
       row.classList.add("field-choice-ring");
-      if(names.has(name)){row.title='長按調整順序';row.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
+      if(names.has(name)){row.title='長按或按滑鼠右鍵調整順序';row.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
       const wrapper=document.createElement("div"),rename=document.createElement("button");
       wrapper.className="choice-option-row";
       rename.type="button";rename.className="choice-rename";rename.textContent="重新命名";
@@ -12198,7 +12242,7 @@ function openFormChoice(button){
   }else choiceMenu.focus({preventScroll:true});
   revealChoiceSelection(d);
 }
-ChoiceOrder.bind(choiceMenu,'[data-card-value]:not(.choice-empty)',row=>{
+ChoiceOrder.bind(choiceMenu,'[data-card-value][aria-keyshortcuts]',(row,block)=>{
   const d=choiceDraft;
   if(!d||d.composing||d.draftRow?.button===row||!choiceOptionsCurrent(d))return;
   const names=d.rows.filter(r=>r!==d.draftRow).map(r=>r.name);
@@ -12206,7 +12250,7 @@ ChoiceOrder.bind(choiceMenu,'[data-card-value]:not(.choice-empty)',row=>{
     d.snapshot=JSON.stringify(order);
     rearrangePickerRows(d.list,d.rows,order);
   },()=>choiceDraft===d&&choiceOptionsCurrent(d));
-  ChoiceOrder.open(d.field,names,commit,row.dataset.cardValue);
+  ChoiceOrder.open(d.field,names,commit,row.dataset.cardValue,block);
 });
 for(const button of choiceButtons){
   button.addEventListener("click",()=>activeChoice===button?closeFormChoice():openFormChoice(button));
@@ -18951,7 +18995,7 @@ function paintPropertyState(state){
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
     if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:'',filter:false,picked:null,composing:false};
     menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
-      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
+      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
       '<p class="fo-name-empty" role="status" hidden></p></div><div class="fo-add"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>'+
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
@@ -18960,8 +19004,8 @@ function paintPropertyState(state){
     if(reposition)place();
     restoreOptionList(back);
   }
-  function enterOptionOrder(button){
-    if(active?.mode!=='menu')return;
+  function enterOptionOrder(button,block){
+    if(active?.mode!=='menu'||active.nameComposing||active.optionDraft?.composing)return;
     const session=active,field=active.field,opts=active.options;
     const selected=opts[Number(button.dataset.select)]?.name;
     const values=opts.map(o=>o.name);
@@ -18972,7 +19016,7 @@ function paintPropertyState(state){
       const top=menu.querySelector('.fo-values').scrollTop;
       showMenu();menu.querySelector('.fo-values').scrollTop=top;
     },()=>active===session&&catalogFresh());
-    ChoiceOrder.open(field,values,commit,selected);
+    ChoiceOrder.open(field,values,commit,selected,block);
   }
   ChoiceOrder.bind(menu,'[data-select]',enterOptionOrder);
 
@@ -23846,7 +23890,7 @@ custom.addEventListener('compositionend',()=>{if(nameDraft){nameDraft.composing=
 clearSearch.onclick=()=>{
  custom.value='';searchBulkNames();custom.focus({preventScroll:true});
 };
-ChoiceOrder.bind(choices,'label.bulk-value',line=>{
+ChoiceOrder.bind(choices,'label.bulk-value:has(input[aria-keyshortcuts])',(line,block)=>{
   const d=nameDraft;
   if(!d||d.composing||!bulkPicker.open)return;
   const names=d.rows.filter(r=>r.name).map(r=>r.name),selected=line.querySelector('input').value;
@@ -23854,7 +23898,7 @@ ChoiceOrder.bind(choices,'label.bulk-value',line=>{
     fillFeatures.catalogs=CommunityData.snapshot().catalogs;
     rearrangePickerRows(choices,d.rows,['',...order]);refreshChoiceHints();
   },()=>bulkPicker.open&&nameDraft===d&&fillEpoch===(window._resetAt||0));
-  ChoiceOrder.open(d.field,names,commit,selected);
+  ChoiceOrder.open(d.field,names,commit,selected,block);
 });
 function openBulkFill(f){
  const choiceLabel=CommunityFields.getLabel(f)||(f==='links'?'網址':'');
@@ -23901,7 +23945,7 @@ function openBulkFill(f){
        info.textContent=parts.includes(null)?'資料待確認':parts.filter(Boolean).join(' · ')||'尚未設定社區資料';
        text.append(info);
      }
-     if(opt.name){line.title='長按調整順序';radio.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
+     if(opt.name){line.title='長按或按滑鼠右鍵調整順序';radio.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
      nameDraft.rows.push({line,radio,label,name:opt.name,folded:foldName(opt.name)});
    }else line.append(document.createTextNode(opt.name||'—'));
    if(opt.name){
