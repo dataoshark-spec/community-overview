@@ -6266,7 +6266,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16S";
+const APP_VERSION = "2026.12.16T";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7848,7 +7848,7 @@ function renderFltBody(query=""){
   if (area || fltField === "price"){
     const range=area?listFilters().tableAreaRanges[fltField]:fltP;
     const label=choiceFieldTitle(fltField),unit=AREA_LABELS[fltField]?"坪":"萬",inputMode=area?"decimal":"numeric";
-    body.innerHTML = `<div class="fbud-hint">顯示${label}落在此範圍內的物件(單位：${unit})</div>
+    body.innerHTML = `<div class="fbud-hint">顯示${label}落在此範圍內的物件（單位：${unit}）</div>
       <div class="fbud"><input id="fltLo" inputmode="${inputMode}" aria-label="${label}下限" placeholder="下限" value="${range.lo ?? ""}"><span class="bsep">–</span><input id="fltHi" inputmode="${inputMode}" aria-label="${label}上限" placeholder="上限" value="${range.hi ?? ""}"></div>`;
     const lo = document.getElementById("fltLo"), hi = document.getElementById("fltHi");
     const hint = body.querySelector(".fbud-hint"), defaultHint = hint.textContent;
