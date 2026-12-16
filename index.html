@@ -4327,20 +4327,20 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   #modalBg .form-choice-menu .choice-empty,#bulkFillPicker.bulk-community .fo-actions button{min-height:44px;}
   #bulkFillPicker.bulk-community .bulk-name-search input{font-size:16px;height:44px;}
 }
-/* 社區選單的單選圈、名稱和操作按鈕共用列中心。 */
-#fieldOptionMenu[data-field="name"] .fo-line{min-height:44px;}
-@media(pointer:coarse){#fieldOptionMenu[data-field="name"] .fo-line{min-height:48px;}}
-#fieldOptionMenu[data-field="name"] .fo-values .fo-option,
-#bulkFillPicker[data-field="name"] .bulk-value{font-size:16px;line-height:22px;}
-#fieldOptionMenu[data-field="name"] .fo-option::before,
-#bulkFillPicker[data-field="name"] .bulk-value input{width:16px;height:16px;}
-#fieldOptionMenu[data-field="name"] .fo-option[aria-pressed=true]::before,
-#bulkFillPicker[data-field="name"] .bulk-value input:checked{border-width:5px;}
-#fieldOptionMenu[data-field="name"] .fo-line :is(.fo-rename,.fo-delete){display:inline-flex;align-items:center;justify-content:center;line-height:19px;padding-block:4px 5px;}
-/* 讓中文字的可見字面與圓圈對齊。 */
-#fieldOptionMenu[data-field="name"] .fo-option>span,
-#bulkFillPicker[data-field="name"] .bulk-value input+span{padding-block-end:2px;}
-#bulkFillPicker[data-field="name"] .bulk-value{grid-template-columns:16px minmax(0,1fr) 14px;}
+/* 12px 選擇圈對準列中心，依字級補償中文字的可見中心。 */
+#fieldOptionMenu .fo-values .fo-line{min-height:44px;}
+@media(pointer:coarse){#fieldOptionMenu .fo-values .fo-line{min-height:48px;}}
+#fieldOptionMenu .field-choice-ring > span,
+#modalBg .form-choice-menu .field-choice-ring > .nm,
+#bulkFillPicker .bulk-value > input + span:not(.bulk-swatch){
+  line-height:1.375rem;
+  position:relative;bottom:var(--choice-text-lift,1px);
+}
+#bulkFillPicker .bulk-value{font-size:14px;}
+@media(pointer:coarse){
+  #fieldOptionMenu,#modalBg .form-choice-menu,#bulkFillPicker{--choice-text-lift:.5px;}
+  #bulkFillPicker .bulk-value{font-size:15px;}
+}
 #bulkFillPicker[data-field="name"] .bulk-value input+span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-height:420px){
   #fieldOptionMenu:has(.fo-values) .fo-head{min-height:46px;padding-block:2px;margin-bottom:4px;}
@@ -6295,7 +6295,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16W";
+const APP_VERSION = "2026.12.16X";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24139,7 +24139,9 @@ function openBulkFill(f){
        }
      }
      nameDraft.rows.push({line,radio,label,name:opt.name,folded:foldName(opt.name)});
-   }else line.append(document.createTextNode(opt.name||'—'));
+   }else{
+     const label=document.createElement('span');label.textContent=opt.name||'—';line.append(label);
+   }
    if(opt.name){
      const dot=document.createElement('span');
      dot.className='bulk-swatch';
