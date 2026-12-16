@@ -6231,7 +6231,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16M";
+const APP_VERSION = "2026.12.16N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7513,7 +7513,9 @@ function columnOptionCounts(field,noteQuery){
 }
 const fltBg = document.getElementById("fltBg");
 // 文字欄搜尋只縮小選項清單，勾選才篩資料。註欄關鍵字直接比對三段內文。
-const textFilterFields=new Set(['name','addr','tel']);
+const alwaysSearchFields=new Set(['name','addr','tel']);
+const filterSearchThreshold=15;
+let showOptionSearch=null; // Decide once per opening, even if sorting or clearing rebuilds the list.
 const fixedFilters={links:{has:'有網址',none:'無網址'},note:{has:'有內容',none:'無內容'}};
 function filterFold(value){return String(value??'').normalize('NFKC').toLowerCase().trim();}
 function filterText(value,field){
@@ -7579,8 +7581,7 @@ window.addEventListener("pagehide",flushCheckRefresh,true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushCheckRefresh();},true);
 function renderFilterSearch(body,field,query=''){
   const host=document.getElementById('fltSearch');
-  host.hidden=true;host.replaceChildren();
-  if(!textFilterFields.has(field)&&field!=='note')return;
+  if(!showOptionSearch&&field!=='note')return;
   const note=field==='note';
   host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">×</button></div>';
   const box=host.querySelector('input'),clear=host.querySelector('.filter-reset');
@@ -7689,14 +7690,19 @@ function openColFlt(f,trigger,fromPointer=false){
   flushCheckRefresh();
   closeOtherOverlays("flt");
   fltField = f;
+  showOptionSearch=null;
   fltFromPointer = fromPointer;
   document.getElementById("fltDone").disabled=false;
   const title=document.getElementById("fltTitle");title.dataset.filterTitle="";
   choiceHeading(title,"篩選",choiceFieldTitle(f)+"選擇");
-  document.getElementById("fltBody").scrollTop=0;
+  const body=document.getElementById("fltBody");
+  body.style.height="";
+  body.scrollTop=0;
   document.getElementById("fltClear").textContent="清除此欄篩選";
   renderFltBody();
   fltBg.classList.add("open");
+  // Keep the search and footer still as matches narrow. Flexbox can still shrink for a short viewport.
+  if(showOptionSearch)body.style.height=body.scrollHeight+"px";
   lockOverlay(trigger);
   document.getElementById("fltX").focus({preventScroll:true});
 }
@@ -7834,13 +7840,15 @@ function renderFltBody(query=""){
 
   const known = new Set(vals.map(columnValueKey));
   const missing = st ? [...st].filter(v => v !== "__EMPTY__" && !known.has(v)) : [];
+  // Count distinct choices before applying other filters. Include unused and retained choices, not the empty row.
+  showOptionSearch ??= !isDue && !fixed && (alwaysSearchFields.has(f) || known.size+missing.length>=filterSearchThreshold);
   body.innerHTML = vals.map(v => row(columnValueKey(v), isDue ? DUE_FILTER_LABELS[v] : fixed?fixed[v]:v, !isDue&&!fixed)).join("")
     + missing.map(v => row(v,columnValueLabel(v),false)).join("")
     + (isDue||f==="note" ? "" : row("__EMPTY__","—", false));
   for(const row of body.querySelectorAll('.fopt')){
     row.classList.toggle('zero-count',!counts.get(row.dataset.val));
     const label=row.querySelector('.fopt-main>span');
-    if(textFilterFields.has(f))label.classList.add('filter-text');
+    if(showOptionSearch)label.classList.add('filter-text');
     if(row.dataset.val!=='__EMPTY__')label.title=label.textContent;
   }
   const refreshSummary=renderFilterSearch(body,f,query);
