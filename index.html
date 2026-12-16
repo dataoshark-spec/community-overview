@@ -6231,7 +6231,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16N";
+const APP_VERSION = "2026.12.16O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7581,14 +7581,18 @@ window.addEventListener("pagehide",flushCheckRefresh,true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushCheckRefresh();},true);
 function renderFilterSearch(body,field,query=''){
   const host=document.getElementById('fltSearch');
-  if(!showOptionSearch&&field!=='note')return;
   const note=field==='note';
-  host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">×</button></div>';
-  const box=host.querySelector('input'),clear=host.querySelector('.filter-reset');
-  box.dataset.filterSearch=field;
-  box.placeholder=note?'搜尋三段註欄內容':'搜尋'+choiceFieldTitle(field);
-  box.setAttribute('aria-label',box.placeholder);
-  box.value=note?listFilters().tableNoteQuery:query;
+  if(!note&&(field==='due'||fixedFilters[field]))return;
+  let box,clear;
+  if(showOptionSearch||note){
+    host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">×</button></div>';
+    box=host.querySelector('input');
+    clear=host.querySelector('.filter-reset');
+    box.dataset.filterSearch=field;
+    box.placeholder=note?'搜尋三段註欄內容':'搜尋'+choiceFieldTitle(field);
+    box.setAttribute('aria-label',box.placeholder);
+    box.value=note?listFilters().tableNoteQuery:query;
+  }
   host.hidden=false;
   const index=new Map();
   if(field==='name'){
@@ -7604,8 +7608,8 @@ function renderFilterSearch(body,field,query=''){
       text:filterText(columnValueLabel(value),field),full:index.get(value),n:parseInt(count.textContent,10)||0};
   });
   let composing=false,visible=[],records=0,lastTerm;
-  const valid=()=>fltField===field&&box.isConnected;
   let all,hits,total,empty;
+  const valid=()=>fltField===field&&(box||all).isConnected;
   function summary(){
     if(note)return;
     const matched='符合 '+visible.length+' 項',sum='共 '+records+' 筆';
@@ -7622,8 +7626,6 @@ function renderFilterSearch(body,field,query=''){
     bar.innerHTML='<span role="status" data-filter-summary><span data-filter-hits></span> <span data-filter-total></span></span><button type="button" data-filter-matches></button>';
     host.append(bar);
     hits=bar.querySelector('[data-filter-hits]');total=bar.querySelector('[data-filter-total]');all=bar.querySelector('button');
-    empty=document.createElement('p');empty.className='flt-none';empty.setAttribute('role','status');
-    empty.textContent='沒有符合的選項';empty.hidden=true;body.append(empty);
     all.onclick=()=>{
       if(!valid()||composing||!visible.length)return;
       const columns=currentColumns(),next=new Set(columns[field]);
@@ -7635,6 +7637,15 @@ function renderFilterSearch(body,field,query=''){
       columns[field]=next.size?next:null;
       summary();queueCheckRefresh();
     };
+    // Short lists keep every choice, including the blank row, in the same selection scope.
+    if(!box){
+      visible=rows;
+      records=rows.reduce((n,r)=>n+r.n,0);
+      summary();
+      return summary;
+    }
+    empty=document.createElement('p');empty.className='flt-none';empty.setAttribute('role','status');
+    empty.textContent='沒有符合的選項';empty.hidden=true;body.append(empty);
   }
   function update(){
     if(!valid())return;
