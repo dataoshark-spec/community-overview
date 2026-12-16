@@ -1151,7 +1151,6 @@ async function openCommunityTarget(value,showOpenNotice=false){
 
 #fltBody .flt-none{color:var(--ink-soft);text-align:center;font-size:.93rem;margin:14px 0}
 #fltBody .fopt[hidden],#fltSearch[hidden],#fltSearch [hidden]{display:none!important}
-#fltBody .fopt-main .filter-text:not(.filter-address){white-space:normal;overflow-wrap:anywhere}
 #fltBody .fopt-count{margin-left:auto}
 #fltBg .fpanel-foot>button{min-width:0;padding-inline:4px;font-size:.9rem}
 #choiceOrder,#choiceOrder .fo-order-list{touch-action:pan-y pinch-zoom}
@@ -1185,7 +1184,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .fopt{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;transition:transform .16s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;line-height:1.5rem;color:var(--ink);cursor:pointer;}
   .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;line-height:inherit;white-space:nowrap;font-variant-numeric:tabular-nums;}
-  .fopt-main span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fopt-main>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
   .fopt:active{background:var(--surface-1);}
   .fopt input{width:18px;height:18px;accent-color:var(--accent);flex:none;}
@@ -3371,7 +3370,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 #fieldOptionMenu .fo-option {user-select:none;-webkit-user-select:none;touch-action:pan-y;}
 .fo-order-list {max-height:min(52dvh,420px);overflow:auto;overscroll-behavior:contain;}
 .fo-order-row {display:flex;align-items:center;gap:6px;min-height:36px;padding:1px 6px;border-radius:8px;position:relative;box-sizing:border-box;}
-.fo-order-name {min-width:0;overflow-wrap:anywhere;}
+.fo-order-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fo-order-grip {display:grid;place-items:center;align-self:stretch;flex:0 0 26px;padding:0;border:0;background:transparent;color:var(--ink-soft);cursor:grab;touch-action:none;user-select:none;}
 .fo-order-grip:focus-visible {outline:2px solid var(--ink-soft);outline-offset:-2px;border-radius:6px;}
 .fo-order-list.is-dragging {user-select:none;}
@@ -6177,7 +6176,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16H";
+const APP_VERSION = "2026.12.16I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7756,14 +7755,9 @@ function renderFltBody(query=""){
     + (isDue||f==="note" ? "" : row("__EMPTY__","—", false));
   for(const row of body.querySelectorAll('.fopt')){
     row.classList.toggle('zero-count',!counts.get(row.dataset.val));
-    if(textFilterFields.has(f)){
-      const label=row.querySelector('.fopt-main span');
-      label.classList.add('filter-text');
-      if(f==='addr'&&row.dataset.val!=='__EMPTY__'){
-        label.classList.add('filter-address');
-        label.title=label.textContent;
-      }
-    }
+    const label=row.querySelector('.fopt-main>span');
+    if(textFilterFields.has(f))label.classList.add('filter-text');
+    if(row.dataset.val!=='__EMPTY__')label.title=label.textContent;
   }
   const refreshSummary=renderFilterSearch(body,f,query);
   body.querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
@@ -7854,7 +7848,7 @@ const ChoiceOrder=(()=>{
       const grip=document.createElement('button');grip.type='button';grip.className='fo-order-grip';
       grip.setAttribute('aria-label','調整 '+value+' 順序');grip.title='拖曳排序，或用上下方向鍵移動';
       grip.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');
-      const name=document.createElement('span');name.className='fo-order-name';name.textContent=value;
+      const name=document.createElement('span');name.className='fo-order-name';name.textContent=value;name.title=value;
       row.append(grip,name);
       if(counts){
         const n=counts.get(columnValueKey(value))||0,tag=document.createElement('small');tag.className='fopt-count';tag.textContent=n+' 筆';
