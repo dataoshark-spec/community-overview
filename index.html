@@ -2372,8 +2372,8 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 .field-choice-ring::before{content:"";}
 .field-choice-ring::before,#bulkFillPicker .bulk-value input{box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%;}
 .field-choice-ring:is([aria-selected="true"],[aria-pressed="true"])::before,#bulkFillPicker .bulk-value input:checked{border:4px solid var(--accent-deep);}
-#fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
-@media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
+#fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring{transition:none;display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
+#fieldOptionMenu .field-choice-ring:is(.is-choice-mouse:hover,.is-choice-pressed),#modalBg .form-choice-menu .field-choice-ring:is(.is-choice-mouse:hover,.is-choice-pressed){background:var(--surface-2);}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #fltBody .fopt{position:relative;border-radius:9px}
 #fltBody .fopt:is(.is-choice-mouse:hover,.is-choice-pressed){background:var(--accent-tint);--filter-count-ink:var(--ink);--filter-count-weight:700}
@@ -6337,7 +6337,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17D";
+const APP_VERSION = "2026.12.17E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8025,12 +8025,25 @@ function choiceFieldTitle(field){
 // Chrome may defer :active in a scrollable list. Paint only the touched row,
 // leaving selection, scrolling and the existing long-press handler in control.
 (()=>{
-  const target='#fltBody .fopt, .fo-clear, #modalBg .form-choice-menu .choice-empty, #appChoiceList .choice-empty, .ca-list [data-category-option=""]';
+  const target='#fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring, #fltBody .fopt, .fo-clear, #modalBg .form-choice-menu .choice-empty, #appChoiceList .choice-empty, .ca-list [data-category-option=""]';
   const mouseTarget=target+', #fieldOptionMenu :is(.fo-rename,.fo-delete), #modalBg .choice-option-row .choice-rename';
   const passive={capture:true,passive:true};
   // A touch on a laptop can leave :hover matching until the mouse moves.
-  window.addEventListener('pointerover',e=>{
-    e.target.closest?.(mouseTarget)?.classList.toggle('is-choice-mouse',e.pointerType==='mouse');
+  let hovered=null,usingTouch=false;
+  function trackHover(e){
+    // 觸控捲動經過靜止的滑鼠也會觸發 pointerover，等滑鼠真的移動才恢復。
+    if(usingTouch && e.type==='pointerover' && e.pointerType==='mouse')return;
+    usingTouch=e.pointerType!=='mouse';
+    const el=usingTouch ? null : e.target.closest?.(mouseTarget);
+    if(hovered===el)return;
+    hovered?.classList.remove('is-choice-mouse');
+    hovered=el;
+    hovered?.classList.add('is-choice-mouse');
+  }
+  window.addEventListener('pointerover',trackHover,passive);
+  window.addEventListener('pointerdown',trackHover,passive);
+  window.addEventListener('pointermove',e=>{
+    if(usingTouch && e.pointerType==='mouse' && !e.buttons)trackHover(e);
   },passive);
   let pressed=null;
   function release(){
@@ -8053,7 +8066,7 @@ function choiceFieldTitle(field){
     const t=e.touches[0];
     if(!t||Math.hypot(t.clientX-pressed.x,t.clientY-pressed.y)>8)release();
   },passive);
-  for(const type of ['touchend','touchcancel','blur','pagehide'])window.addEventListener(type,release,passive);
+  for(const type of ['pointercancel','touchend','touchcancel','blur','pagehide'])window.addEventListener(type,release,passive);
 })();
 const ChoiceOrder=(()=>{
   const dialog=document.createElement('dialog');
@@ -8137,9 +8150,41 @@ const ChoiceOrder=(()=>{
       if(e.altKey&&e.key==='ArrowDown'&&option(e)&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();start(option(e));}
     },true);
   }
-  window.addEventListener('pointermove',e=>{if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)stopPress();},true);
-  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,stopPress,true);
-  window.addEventListener('blur',stopPress);
+  // 觸控跨列的短滑動仍可能在起點產生 click，也要取消待觸發的長按排序。
+  let touchRow=null;
+  window.addEventListener('pointerdown',e=>{
+    touchRow=null;
+    if(e.pointerType!=='touch'||!e.isPrimary||session)return;
+    const row=e.target.closest?.('#fieldOptionMenu :is(.field-choice-ring,.fo-clear),#modalBg .form-choice-menu [data-card-value]');
+    if(row)touchRow={row,id:e.pointerId,x:e.clientX,y:e.clientY};
+  },true);
+  function checkMove(e){
+    if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)stopPress();
+    const t=touchRow;
+    if(!t||t.id!==e.pointerId||t.moved||session)return;
+    const d=Math.hypot(e.clientX-t.x,e.clientY-t.y);
+    if(!d)return;
+    if(d<=8 && t.row.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+    t.moved=true;
+    t.row.classList.remove('is-choice-pressed');
+    stopPress();
+  }
+  window.addEventListener('pointermove',checkMove,true);
+  window.addEventListener('pointerup',e=>{
+    checkMove(e);
+    if(!touchRow?.moved)touchRow=null;
+    stopPress();
+  },true);
+  window.addEventListener('click',e=>{
+    const t=touchRow;
+    if(!t?.moved||!e.detail||!t.row.contains(e.target)||e.pointerType==='mouse')return;
+    touchRow=null;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  for(const type of ['pointercancel','blur','pagehide'])window.addEventListener(type,()=>{
+    touchRow=null;
+    stopPress();
+  },type==='pointercancel');
   dialog.oncancel=e=>{e.preventDefault();dismiss();};
   // Keep nested interactions away from the outside-click and Escape handlers of the owner.
   window.addEventListener('click',e=>{
