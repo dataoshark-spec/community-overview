@@ -1286,11 +1286,20 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .confirm-title{font-family:"Noto Serif TC",serif;font-size:1.17rem;font-weight:700;color:var(--ink);line-height:1.5;overflow-wrap:anywhere;}
   .confirm-desc{font-size:.9rem;color:var(--ink-soft);line-height:1.65;margin-top:10px;white-space:pre-line;overflow-wrap:anywhere;}
   #confirmTitle [data-delete-kind]{color:var(--ink-soft);white-space:nowrap;}
-  #confirmDesc.single-delete{text-align:center;}
+  /* Only record deletion uses this layout. Other confirmations keep their own size and actions. */
+  #confirmBg.record-delete{padding:18px;}
+  #confirmBg.record-delete .confirm{max-width:min(360px,calc(100vw - 36px));padding:22px;border-radius:18px;overscroll-behavior:contain;}
+  #confirmBg.record-delete .confirm-subject{font-size:.96875rem;line-height:1.5;padding:9px 12px;max-height:min(30vh,12em);overflow:auto;text-align:left;}
+  #confirmBg.record-delete .confirm-subject.is-empty{color:#65747c;}
+  [data-theme="dark"] #confirmBg.record-delete .confirm-subject.is-empty{color:#abbac3;}
+  #confirmBg.record-delete .confirm-desc{margin-top:12px;text-align:center;}
   #confirmDesc .delete-result{display:inline-block;}
-  #confirmDesc.single-delete + .confirm-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;}
-  #confirmDesc.single-delete + .confirm-foot > button{min-width:0;width:100%;padding-inline:6px;}
-  #confirmDesc [data-delete-undo]{color:var(--accent-deep);white-space:nowrap;}
+  #confirmDesc [data-delete-undo]{color:var(--accent-deep);font-weight:600;white-space:nowrap;}
+  #confirmBg.record-delete .confirm-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+    margin-top:16px;padding-top:14px;border-top:1px solid var(--line);align-items:stretch;}
+  #confirmBg.record-delete .confirm-foot > button{width:100%;min-width:0;min-height:49px;font-size:.9375rem;
+    line-height:1.5;padding:8px 6px;border-radius:11px;font-weight:650;}
+  #confirmBg.record-delete #confirmOk{font-weight:700;}
   .confirm-subject{color:var(--ink);font-weight:650;overflow-wrap:anywhere;background:var(--surface-2);
     border-radius:9px;padding:8px 12px;margin-top:12px;}
   .confirm-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:17px;padding-top:13px;border-top:1px solid var(--line);}
@@ -4338,19 +4347,36 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #cardTintDialog .fo-actions button,#modalBg [data-card-color]{touch-action:manipulation;}
 #modalBg .choice-option-row{min-height:44px;}
 @media(pointer:coarse){#modalBg .choice-option-row{min-height:48px;}}
-/* 12px 選擇圈對準列中心，依字級補償中文字的可見中心。 */
+/* 12px 選擇圈、標籤與操作按鈕的對齊 */
 #fieldOptionMenu .fo-values .fo-line{min-height:44px;}
 @media(pointer:coarse){#fieldOptionMenu .fo-values .fo-line{min-height:48px;}}
 #fieldOptionMenu .field-choice-ring > span,
 #modalBg .form-choice-menu .field-choice-ring > .nm,
 #bulkFillPicker .bulk-value > input + span:not(.bulk-swatch){
   line-height:1.375rem;
-  position:relative;bottom:var(--choice-text-lift,1px);
+  position:relative;bottom:1px;
 }
 #bulkFillPicker .bulk-value{font-size:14px;}
 @media(pointer:coarse){
-  #fieldOptionMenu,#modalBg .form-choice-menu,#bulkFillPicker{--choice-text-lift:.5px;}
   #bulkFillPicker .bulk-value{font-size:15px;}
+}
+/* 只微調字形，保留按鈕的邊框與點擊區。 */
+#bulkFillPicker.bulk-community .fo-note{line-height:20px;}
+#fieldOptionMenu .fo-values :is(.fo-rename,.fo-delete) > span,
+#modalBg .choice-option-row .choice-rename > span{pointer-events:none;}
+/* 單倍像素顯示器上，按鈕文字與名稱對齊至同一側的像素線。 */
+@media(pointer:fine) and (resolution:1dppx){
+  #fieldOptionMenu .fo-values :is(.fo-rename,.fo-delete),
+  #modalBg .choice-option-row .choice-rename{padding-block:3px 5px;}
+}
+@media(pointer:coarse){
+  #fieldOptionMenu .field-choice-ring > span,
+  #modalBg .form-choice-menu .field-choice-ring > .nm,
+  #bulkFillPicker .bulk-value > input + span:not(.bulk-swatch){translate:0 .5px;}
+}
+@media(pointer:coarse), (resolution > 1dppx){
+  #fieldOptionMenu .fo-values :is(.fo-rename,.fo-delete) > span,
+  #modalBg .choice-option-row .choice-rename > span{display:inline-block;translate:0 -.5px;}
 }
 #bulkFillPicker[data-field="name"] .bulk-value input+span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-height:420px){
@@ -6306,7 +6332,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16Y";
+const APP_VERSION = "2026.12.16Z";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11516,28 +11542,32 @@ function tabTrapTarget(){
 }
 const confirmBg = document.getElementById("confirmBg");
 let confirmCb = null, confirmCancelCb = null, _confirmDownOnBg = false;
-function askItemDelete(item, onYes){
+function askItemDelete(item, onYes, count = 1){
+  const batch = count > 1;
   const kind = document.createElement("span"), undo = document.createElement("span");
   kind.dataset.deleteKind = "";
-  kind.textContent = "這筆物件";
+  kind.textContent = batch ? `所選 ${count} 筆物件` : "這筆物件";
   undo.dataset.deleteUndo = "";
   undo.textContent = "還原";
-  const subject = tableFields().includes("name") ? (item?.name || "") : "";
+  const showName = !batch && tableFields().includes("name");
+  const name = showName ? String(item?.name ?? "").trim() : "";
+  const subject = showName ? (name || "未填案名") : "";
   const title = document.createDocumentFragment(), detail = document.createDocumentFragment();
   title.append("刪除 ", kind, " ？");
   const result = document.createElement("span");
   result.className = "delete-result";
-  result.textContent = "找回最近刪除的物件。";
+  result.textContent = batch ? "找回這批物件。" : "找回這筆物件。";
   detail.append("刪除後可用 ", undo, " ", result);
-  askConfirm(title, detail, onYes, {subject, action: "刪除物件", singleDelete: true});
+  askConfirm(title, detail, onYes, {subject, action: "刪除物件", recordDelete: true, emptyName: showName && !name});
 }
-function askConfirm(title, detail, onYes, {subject = "", action = "確定", singleDelete = false} = {}){
+function askConfirm(title, detail, onYes, {subject = "", action = "確定", recordDelete = false, emptyName = false} = {}){
   const subjectEl = document.getElementById("confirmSubject");
   subjectEl.textContent = subject;
   subjectEl.hidden = !subject;
   const titleEl = document.getElementById("confirmTitle");
   const descEl = document.getElementById("confirmDesc");
-  descEl.classList.toggle("single-delete", singleDelete);
+  confirmBg.classList.toggle("record-delete", recordDelete);
+  subjectEl.classList.toggle("is-empty", emptyName);
   titleEl.replaceChildren(title);
   descEl.replaceChildren(detail || "");
   descEl.style.display = detail ? "block" : "none";
@@ -11553,7 +11583,8 @@ function closeConfirm(){
   const subjectEl = document.getElementById("confirmSubject");
   subjectEl.hidden = true;
   subjectEl.textContent = "";
-  document.getElementById("confirmDesc").classList.remove("single-delete");
+  confirmBg.classList.remove("record-delete");
+  subjectEl.classList.remove("is-empty");
   unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny();
 }
 document.getElementById("confirmOk").addEventListener("click", () => { const cb = confirmCb; closeConfirm(); if (cb) cb(); });
@@ -12374,7 +12405,7 @@ function openFormChoice(button){
       if(names.has(name)){row.title='長按或按滑鼠右鍵調整順序';row.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
       const wrapper=document.createElement("div"),rename=document.createElement("button");
       wrapper.className="choice-option-row";
-      rename.type="button";rename.className="choice-rename";rename.textContent="重新命名";
+      rename.type="button";rename.className="choice-rename";rename.appendChild(document.createElement("span")).textContent="重新命名";
       const color=document.createElement("button");
       color.type="button";color.className="fo-color";color.setAttribute("aria-haspopup","dialog");
       color.append(document.createElement('span'));color.firstChild.className="fo-dot";
@@ -12385,12 +12416,12 @@ function openFormChoice(button){
       if(names.has(name)){
         rename.dataset.rename=name;rename.setAttribute("aria-label","重新命名「"+name+"」");
         const remove=document.createElement("button");
-        remove.type="button";remove.className="choice-rename";remove.textContent="刪除";
+        remove.type="button";remove.className="choice-rename";remove.appendChild(document.createElement("span")).textContent="刪除";
         remove.dataset.deleteChoice=name;remove.setAttribute("aria-label","刪除「"+name+"」");
         wrapper.append(remove);
       }else{
         const remove=document.createElement("button");
-        remove.type="button";remove.className="choice-rename";remove.textContent="刪除";
+        remove.type="button";remove.className="choice-rename";remove.appendChild(document.createElement("span")).textContent="刪除";
         wrapper.append(remove);
         entry.rename=rename;entry.remove=remove;d.draftRow=entry;
         setDraftChoiceName(entry,name);
@@ -16167,7 +16198,7 @@ selDelete.addEventListener("click", () => {
     toast(`已刪除 ${n} 筆物件`);
   };
   if (n === 1) askItemDelete(items.find(item => selected.has(item.id)), removeSelected);
-  else askConfirm(`刪除所選 ${n} 筆物件？`, "刪除後可按一次「還原」找回這一批物件。", removeSelected, {action: "刪除物件"});
+  else askItemDelete(null, removeSelected, n);
 });
 for (const id of ["modalSave","modalCancel","modalClose"]) {
   document.getElementById(id).addEventListener("click", event => {
@@ -19237,7 +19268,7 @@ function paintPropertyState(state){
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
     if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:'',filter:false,picked:null,composing:false};
     menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
-      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}">重新命名</button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」">刪除</button></div>`).join('')+
+      active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}"><span>重新命名</span></button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」"><span>刪除</span></button></div>`).join('')+
       '<p class="fo-name-empty" role="status" hidden></p></div><div class="fo-add"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>'+
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
