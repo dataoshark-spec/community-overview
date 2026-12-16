@@ -930,6 +930,10 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .form-choice-control{position:relative;min-width:0;}
   #modalBg .form-choice-control > input{appearance:none;padding-right:26px;text-align:start;text-overflow:ellipsis;cursor:pointer;}
   .form-choice-arrow{position:absolute;inset:1px 1px 1px auto;width:24px;pointer-events:none;}
+  @media(max-width:359px){
+    #modalBg .form-row-four .form-choice-control > input{padding-left:4px;padding-right:15px;}
+    #modalBg .form-row-four .form-choice-arrow{width:14px;}
+  }
   .form-choice-arrow::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-25%);border:3px solid transparent;border-top-color:var(--ink-soft);pointer-events:none;}
   [data-options-for][aria-expanded="true"] + .form-choice-arrow::after{transform:translate(-50%,-75%) rotate(180deg);}
   .form-choice-control:has(.form-choice-menu){z-index:21;}
@@ -3584,8 +3588,8 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
 </style>
 <script>
-// 在其他選單的外部點擊處理之前，只攔截剛完成排序的同位置連點。
-const protectOrderDone=(()=>{
+// 排序或表單關閉後，攔截同位置連點，避免操作到下層。
+const protectRepeatPress=(()=>{
   let last=null,blocked=null;
   function reset(){last=blocked=null;}
   function intercept(e){
@@ -6231,7 +6235,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16O";
+const APP_VERSION = "2026.12.16P";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7937,10 +7941,10 @@ const ChoiceOrder=(()=>{
       const error=session.commit(values);
       if(error){alert.textContent=error;return;}
     }
-    protectOrderDone(touchDone||event);
+    protectRepeatPress(touchDone||event);
     dismiss();
   }
-  function open(field,values,commit,focus,counts){
+  function open(field,values,commit,focus,counts=columnOptionCounts(field)){
     if(session||!values.length)return;
     session={field,values,commit};
     window.addEventListener('touchmove',orderTouch,{capture:true,passive:false});
@@ -8754,7 +8758,21 @@ tableWrap.addEventListener("pointerdown", e => {
   const h = e.target.closest(".col-resize"); if (!h) return;
   e.preventDefault(); e.stopPropagation();
   const field = h.dataset.field, now = Date.now();
-  if (field === _lastRzField && (now - _lastRzTime) < 500){ _lastRzTime = 0; _lastRzField = null; autoFitColumn(field); return; }  // 350ms 內同欄再按=雙擊自適應
+  if (field === _lastRzField && (now - _lastRzTime) < 500){
+    _lastRzTime = 0; _lastRzField = null;
+    // When the column shrinks, the release can hit a different header.
+    if (e.pointerType === "touch"){
+      const once = new AbortController(), opts = {capture:true, signal:once.signal};
+      const clear = () => once.abort();
+      window.addEventListener("pointerdown", clear, opts);
+      window.addEventListener("pointercancel", clear, opts);
+      window.addEventListener("click", ev => {
+        clear();
+        if(ev.detail && ev.pointerId===e.pointerId){ev.preventDefault();ev.stopImmediatePropagation();}
+      }, opts);
+    }
+    autoFitColumn(field); return;
+  }
   _lastRzField = field; _lastRzTime = now;
   const th = h.closest("th"), idx = tableFields().indexOf(field);
   _rz = { field, pointerId:e.pointerId, frame:0, pending:null, startX: e.clientX, startW: th.offsetWidth, hMin: colHeaderMin(idx), h, moved: false };
@@ -8788,7 +8806,7 @@ function _rzEnd(e){
   _rz.h.classList.remove("dragging");
   document.body.classList.remove("col-resizing");
   _rz=null;
-  if(moved){saveColW();onLocalChange("settings");}
+  if(moved){_lastRzField=null;_lastRzTime=0;saveColW();onLocalChange("settings");}
 }
 window.addEventListener("pointerup", _rzEnd);
 window.addEventListener("pointercancel", _rzEnd);
@@ -9132,14 +9150,29 @@ function tScrollFieldIntoView(el){
   const bw = tableWrap.querySelector(".tbody-wrap");
   if (!bw || !el || !el.getBoundingClientRect) return;
   const er = el.getBoundingClientRect(), br = bw.getBoundingClientRect();
-  const visibleTop = br.top + (bw.querySelector("thead")?.offsetHeight || 0);
+  let visibleTop = br.top + bw.clientTop + (bw.querySelector("thead")?.offsetHeight || 0);
+  for (const bar of bw.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned")){
+    const r = bar.getBoundingClientRect();
+    if (r.top <= visibleTop + 2) visibleTop = Math.max(visibleTop, r.bottom);
+  }
+  const visibleBottom = br.top + bw.clientTop + bw.clientHeight;
   if (er.top < visibleTop + 4) bw.scrollTop -= (visibleTop - er.top) + 8;
-  else if (er.bottom > br.bottom - 4) bw.scrollTop += (er.bottom - br.bottom) + 8;
+  else if (er.bottom > visibleBottom - 4) bw.scrollTop += (er.bottom - visibleBottom) + 8;
 }
 function tFocusFieldEl(el){
   if (!el) return false;
   if (el.classList.contains("tcell") && el.dataset.field){
     tCellSelect(el);
+    // Keyboard navigation keeps the focused data cell visible in a wide table.
+    const body = el.closest(".tbody-wrap");
+    if (body && body.scrollWidth > body.clientWidth) {
+      const box = (el.closest("td") || el).getBoundingClientRect();
+      const start = body.getBoundingClientRect().left + body.clientLeft;
+      const left = start + (parseFloat(getComputedStyle(body).paddingLeft) || 0);
+      const right = start + body.clientWidth;
+      if (box.left < left || box.width > right - left) body.scrollLeft += box.left - left;
+      else if (box.right > right) body.scrollLeft += box.right - right;
+    }
     return true;
   }
   if ((el.classList.contains("tchip") || el.classList.contains("tneed")) && !el.hasAttribute("tabindex")) el.tabIndex = 0;
@@ -9936,9 +9969,9 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   openList("", {fromCoverTable:viewMode==="table"});
 });
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
-// The view switch only needs a fallback for short taps during a fling.
+// Only rescue a stationary, single-finger tap when the list is coasting.
 const listIsCoasting = (() => {
-  const controls = [document.getElementById("viewBtn")]; // Visibility buttons handle their own touch release.
+  const controls = ["viewBtn", "modeBtn", "expFocusBtn"].map(id => document.getElementById(id)); // Visibility buttons handle their own touch release.
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
@@ -10049,12 +10082,9 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     hold.hint=setTimeout(()=>button.classList.add("hold-hint"),hintMs);
     hold.settings=setTimeout(showChoices,settingsMs);
     // Chrome can deliver the final scroll of a stopped fling just after touchdown.
-    let trailingScroll=touch && listIsCoasting();
+    const trailingScroll=touch && listIsCoasting();
     document.addEventListener("scroll",e=>{
-      if(trailingScroll && e.timeStamp-time<50 && (e.target===document || e.target.classList?.contains("tbody-wrap"))){
-        trailingScroll=false;
-        return;
-      }
+      if(trailingScroll && e.timeStamp-time<100 && (e.target===document || e.target.classList?.contains("tbody-wrap")))return;
       cancelHold();
     },{signal,capture:true,passive:true});
     document.addEventListener("visibilitychange",cancelHold,{signal});
@@ -10510,7 +10540,9 @@ function releaseReturnTable(){
 }
 function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight]){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
-  return JSON.stringify([list,emptyText,cats,PropertyCore.local().currentSettings,filters,currentCat,unassignedOnly,
+  // Focus only toggles a class on the table wrapper. Changing it does not invalidate any rows.
+  const {expfocus, _updatedAt, ...renderSettings} = PropertyCore.local().currentSettings || {};
+  return JSON.stringify([list,emptyText,cats,renderSettings,filters,currentCat,unassignedOnly,
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,websiteLookup,...viewport,
     selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
@@ -12499,7 +12531,10 @@ function closeDetail(){
   applyPendingMergeIfAny();
   if (window.refreshLed) window.refreshLed();   // 關詳情後刷新燈(避免殘留 pending 顯示)
 }
-document.getElementById("detailClose").addEventListener("click", closeDetail);
+document.getElementById("detailClose").addEventListener("click", event => {
+  closeDetail();
+  if (!detailBg.classList.contains("open")) protectRepeatPress(event);
+});
 function detailAddressCanScroll(target){
   const address = target.closest(".dtl-address");
   return !!address && address.scrollWidth > address.clientWidth;
@@ -13408,8 +13443,15 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(focus)handles.get(sg).focus({preventScroll:true});
   pane.scrollTop=scrollTop;pane.scrollLeft=scrollLeft;
   if(drop?.compact){
-   const p=bounds(pane),pos=clamp(drop.y-drop.grabY,p.top+1,Math.max(p.top+1,p.bottom-92));
-   pane.scrollTop+=rect(sections.get(sg)).top-pos;
+   const p=bounds(pane),section=sections.get(sg),top=rect(section).top;
+   // The narrow table can wrap the header onto a second line. Leave space for the text too.
+   const editor=!cardMenu && section.querySelector(".nseg-ed");
+   const room=editor?Math.max(92,rect(editor).top-top+52):92;
+   const pos=clamp(drop.y-drop.grabY,p.top+1,Math.max(p.top+1,p.bottom-room));
+   // Avoid a clipped strip of controls from the preceding section above a wrapped header.
+   const inset=editor && room>92 ? parseFloat(section.closest("tr.needexp")?.style.getPropertyValue("--need-head-top")) || 0 : 0;
+   const pin=inset?Math.max(p.top,rect(pane).top+pane.clientTop+inset):p.top;
+   pane.scrollTop+=top-(inset && pos-pin<40?pin+1:pos);
   }
  }
  // 主畫面和小窗共用指標生命週期，取消、失焦或第二指均不提交排序。
@@ -15887,9 +15929,13 @@ selDelete.addEventListener("click", () => {
   if (n === 1) askItemDelete(items.find(item => selected.has(item.id)), removeSelected);
   else askConfirm(`刪除所選 ${n} 筆物件？`, "刪除後可按一次「還原」找回這一批物件。", removeSelected, {action: "刪除物件"});
 });
-document.getElementById("modalSave").addEventListener("click", saveForm);
-document.getElementById("modalCancel").addEventListener("click", closeForm);
-document.getElementById("modalClose").addEventListener("click", closeForm);
+for (const id of ["modalSave","modalCancel","modalClose"]) {
+  document.getElementById(id).addEventListener("click", event => {
+    if (id === "modalSave") saveForm();
+    else closeForm();
+    if (!modalBg.classList.contains("open")) protectRepeatPress(event);
+  });
+}
 document.getElementById("modalDelete").addEventListener("click", () => { if (editingId) deleteItem(editingId); });
 let _mbDownOnBg = false;
 modalBg.addEventListener("pointerdown", e => { _mbDownOnBg = (e.target === modalBg); });
@@ -17881,6 +17927,8 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     else if (dirty || window._pendingMerge || remoteChangePending || window.isTableBusy({includeCategoryManager:false,includeRecentScroll:false}) || (syncConnected && !lastVersion)) cls = "pending";
     else if (syncConnected) cls = "ok";
     else cls = "warn";
+    if (cls === "offline") return setStatus("目前離線，連上網路後會自動同步", cls);
+    if (cls === "pending" && dirty) return setStatus("仍有變更等待同步", cls);
     setLed(cls);
   }
   window.refreshLed = refreshLed;
@@ -21554,7 +21602,7 @@ function paintPropertyState(state){
  window.addEventListener('paste',event=>{
   if(current?.kind!=='cell'||current.el!==event.target)return;
   event.preventDefault();event.stopImmediatePropagation();tCellInsertPlainText(current.el,tCellExtractPasteText(event));
-  clearTimeout(current.el._saveT);const state=current;state.el._saveT=setTimeout(()=>{if(current===state)scalar.commit(state);},200);
+  // Keep pasted text in the temporary editor until finish(), just like typed text. Escape cancels both.
  },true);
  new MutationObserver(()=>{
   if(current?.kind==='option'&&!CommunityFields.getActive()){current=null;indicator();}
@@ -22597,10 +22645,15 @@ const communityInkHelp=(()=>{
       }
     }
   }
+  function blockLiftedPan(e){
+    if(cancelDrag && e.touches.length===1 && e.cancelable && e.target.closest?.("tr.row-drag-ready.fo-moving"))e.preventDefault();
+  }
   function toolbar(){
     const available=mode();
     if(activeMode&&activeMode!==available){cancelDrag?.();activeMode=null;clearDragRows();}
     button.hidden=!available;button.setAttribute('aria-pressed',String(!!activeMode));
+    if(activeMode)tableWrap.addEventListener("touchmove",blockLiftedPan,{passive:false});
+    else tableWrap.removeEventListener("touchmove",blockLiftedPan);
   }
   function markRows(){
     toolbar();if(!activeMode)return;
