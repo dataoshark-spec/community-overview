@@ -1189,7 +1189,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;line-height:inherit;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .fopt-main>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
-  .fopt:active{background:var(--surface-1);}
+  #fltBody .fopt-main{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .fopt input{width:18px;height:18px;accent-color:var(--accent);flex:none;}
   .fbud{display:flex;align-items:center;gap:8px;padding:8px 2px;}
   .fbud input{flex:1;min-width:0;font-family:inherit;font-size:1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;}
@@ -2360,7 +2360,23 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 :is(#fltBg,#choiceOrder) .option-scroll-layer{overflow:visible}
 :is(#fltBg,#choiceOrder) .option-scroll-layer .bulk-scroll-hint::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--card)}
 #fltBody .fopt-main input[type="checkbox"]{
-  appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent-deep);
+  box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;padding:0;cursor:pointer;
+  accent-color:var(--accent-deep);transition:none;animation:none;
+}
+@media(forced-colors:none){
+  #fltBody .fopt-main input[type="checkbox"]{
+    appearance:none;display:grid;place-items:center;border:1px solid var(--ink-soft);border-radius:2px;background:transparent;
+  }
+  #fltBody .fopt-main input[type="checkbox"]:checked{
+    background:var(--accent-deep);border-color:var(--accent-deep);
+  }
+  #fltBody .fopt-main input[type="checkbox"]:checked::after{
+    content:"";width:12px;height:10px;background:var(--card);
+    clip-path:polygon(0 48%,13% 32%,39% 60%,87% 0,100% 15%,40% 93%);
+  }
+}
+@media(min-resolution:1.5dppx){
+  #fltBody .fopt-main>:is(span,small){translate:0 -.3px}
 }
 #fltBody .fopt-main input[type="checkbox"]:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
 
@@ -6215,7 +6231,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16L";
+const APP_VERSION = "2026.12.16M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7537,6 +7553,30 @@ function showFilterMatch(row,term,at,literal){
   mark.textContent=raw.slice(start,end);
   label.replaceChildren(raw.slice(0,start),mark,raw.slice(end));
 }
+// Let the checkbox paint before rebuilding the table. A burst uses the latest filter state.
+let pendingCheckFrame=null, pendingCheckTask=null;
+function cancelCheckRefresh(){
+  if(pendingCheckFrame!==null)cancelAnimationFrame(pendingCheckFrame);
+  if(pendingCheckTask!==null)clearTimeout(pendingCheckTask);
+  pendingCheckFrame=pendingCheckTask=null;
+}
+function flushCheckRefresh(){
+  if(pendingCheckFrame===null&&pendingCheckTask===null)return;
+  cancelCheckRefresh();
+  applyFilter();
+  persistColumnFilterEdit();
+}
+function queueCheckRefresh(){
+  saveColFilterState();
+  cancelCheckRefresh();
+  pendingCheckFrame=requestAnimationFrame(()=>{
+    pendingCheckFrame=null;
+    pendingCheckTask=setTimeout(flushCheckRefresh,0);
+  });
+  if(document.hidden)flushCheckRefresh();
+}
+window.addEventListener("pagehide",flushCheckRefresh,true);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushCheckRefresh();},true);
 function renderFilterSearch(body,field,query=''){
   const host=document.getElementById('fltSearch');
   host.hidden=true;host.replaceChildren();
@@ -7567,10 +7607,13 @@ function renderFilterSearch(body,field,query=''){
   let all,hits,total,empty;
   function summary(){
     if(note)return;
-    hits.textContent='符合 '+visible.length+' 項';
-    total.textContent='共 '+records+' 筆';
-    all.disabled=composing||!visible.length;
-    all.textContent=visible.length&&visible.every(r=>r.cb.checked)?'取消全選':'全選符合';
+    const matched='符合 '+visible.length+' 項',sum='共 '+records+' 筆';
+    if(hits.textContent!==matched)hits.textContent=matched;
+    if(total.textContent!==sum)total.textContent=sum;
+    const disabled=composing||!visible.length;
+    if(all.disabled!==disabled)all.disabled=disabled;
+    const action=visible.length&&visible.every(r=>r.cb.checked)?'取消全選':'全選符合';
+    if(all.textContent!==action)all.textContent=action;
   }
   if(!note){
     const bar=document.createElement('div');
@@ -7589,7 +7632,7 @@ function renderFilterSearch(body,field,query=''){
         if(add)next.add(r.value);else next.delete(r.value);
       }
       columns[field]=next.size?next:null;
-      summary();saveColFilterState();applyFilter();persistColumnFilterEdit();
+      summary();queueCheckRefresh();
     };
   }
   function update(){
@@ -7599,7 +7642,7 @@ function renderFilterSearch(body,field,query=''){
       const filters=listFilters();
       if(!composing&&filters.tableNoteQuery!==box.value){
         filters.tableNoteQuery=box.value;
-        saveColFilterState();applyFilter();persistColumnFilterEdit();
+        queueCheckRefresh();
       }
       if(lastTerm===box.value)return;
       lastTerm=box.value;
@@ -7643,6 +7686,7 @@ function renderFilterSearch(body,field,query=''){
 
 function openColFlt(f,trigger,fromPointer=false){
   if(viewMode==="table"&&!tableFields().includes(f))return;
+  flushCheckRefresh();
   closeOtherOverlays("flt");
   fltField = f;
   fltFromPointer = fromPointer;
@@ -7657,6 +7701,7 @@ function openColFlt(f,trigger,fromPointer=false){
   document.getElementById("fltX").focus({preventScroll:true});
 }
 function closeColFlt(){
+  flushCheckRefresh();
   const field = fltField;
   document.getElementById("fltDone").disabled=false;
   fltBg.classList.remove("open"); fltField=null; unlockOverlay(); applyPendingMergeIfAny();
@@ -7804,15 +7849,14 @@ function renderFltBody(query=""){
     if (cb.checked) stt.add(cb.value); else stt.delete(cb.value);
     if(!isDue)colFilter[f] = stt.size ? stt : null;
     refreshSummary?.();
-    saveColFilterState();
-    applyFilter();
-    persistColumnFilterEdit();
+    queueCheckRefresh();
   }));
 }
 document.getElementById("fltX").addEventListener("click", closeColFlt);
 document.getElementById("fltDone").addEventListener("click", closeColFlt);
 document.getElementById("fltClear").addEventListener("click", () => {
 
+  cancelCheckRefresh();
   if(fltField==="note")listFilters().tableNoteQuery="";
   if(viewMode==="table"&&listFilters().tableNumericOrder?.field===fltField)listFilters().tableNumericOrder=null;
   if(fltField==="floor" && viewMode==="table"){listFilters().tableFloorRanges=FloorRangePreview.empty();currentColumns().floor=null;document.getElementById("fltDone").disabled=false;}
