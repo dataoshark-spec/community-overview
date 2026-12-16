@@ -872,9 +872,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .selbox{position:absolute;top:13px;right:13px;z-index:4;width:22px;height:22px;border-radius:50%;
     border:2px solid var(--ink-soft);background:var(--card);
     display:none;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.14);
-    transition:background .12s ease,border-color .12s ease;}
+    transition:none;}
   .cards.selecting .selbox{display:inline-flex;}
-  .selbox::after{content:"✓";font-size:.82rem;font-weight:900;color:var(--card);line-height:1;opacity:0;transition:opacity .12s ease;}
+  .selbox::after{content:"✓";font-size:.82rem;font-weight:900;color:var(--card);line-height:1;opacity:0;}
   .selbox.on{background:var(--accent-deep);border-color:var(--accent-deep);}
   .selbox.on::after{opacity:1;}
   .cards.selecting .cp-card .body > :first-child{margin-inline-end:32px;min-height:24px;}
@@ -1505,7 +1505,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
     touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}   /* relative:長按描邊(lp-ring)要以按鈕自身定位;flex:圖示真置中;touch-action:手機長按不被捲動手勢攔走 */
   .tdel button svg{display:block;}
   tr[data-status-row-tint] .tdel{--trash-rest:var(--trash-ink);--trash-press:var(--trash-button-ink);}
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) tr[data-status-row-tint].table-row-hover:not(.exp-open,.needexp,.duplicate-new,.history-highlight,.row-drag-ready) .tdel{--trash-rest:var(--trash-hover-ink);--trash-press:var(--trash-hover-button-ink);}
+  .table-wrap:not(.tsel-on):not(.zone-ready) tr[data-status-row-tint].table-row-hover:not(.exp-open,.needexp,.duplicate-new,.history-highlight,.row-drag-ready) .tdel{--trash-rest:var(--trash-hover-ink);--trash-press:var(--trash-hover-button-ink);}
   .table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel svg.tdi{color:var(--trash-rest);}
   .table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel button:is(:active,.lp-run) svg.tdi{color:var(--trash-press);}
   @media(hover:hover){.table-wrap:not(.tsel-on) tr[data-status-row-tint] .tdel button:hover svg.tdi{color:var(--trash-press);}}
@@ -2496,28 +2496,28 @@ button.cl-district-bar{cursor:pointer;}
   }
 
   /* table-row-hover:start — visual-only pointer feedback; keep row geometry and alerts. */
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover{
+  .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover{
     --row-hover-tint:color-mix(in srgb,var(--accent-deep) 10%,transparent);--row-hover-line:color-mix(in srgb,var(--accent-deep) 36%,transparent);
   }
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover.due-warn{
+  .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-warn{
     --row-hover-tint:rgba(193,137,16,.10);--row-hover-line:rgba(169,112,4,.38);
   }
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover.due-over{
+  .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-over{
     --row-hover-tint:rgba(204,65,37,.08);--row-hover-line:rgba(192,65,37,.36);
   }
-  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover{
+  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover{
     --row-hover-tint:color-mix(in srgb,var(--accent-deep) 13%,transparent);--row-hover-line:color-mix(in srgb,var(--accent-deep) 40%,transparent);
   }
-  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover.due-warn{
+  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-warn{
     --row-hover-tint:rgba(242,183,64,.12);--row-hover-line:rgba(242,183,64,.45);
   }
-  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover.due-over{
+  [data-theme="dark"] .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover.due-over{
     --row-hover-tint:rgba(251,122,94,.12);--row-hover-line:rgba(251,122,94,.45);
   }
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.needexp):not(.duplicate-new):not(.history-highlight):not(.row-drag-ready)>td{
+  .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover:not(.exp-open):not(.needexp):not(.duplicate-new):not(.history-highlight):not(.row-drag-ready)>td{
     box-shadow:inset 0 1px var(--row-hover-line),inset 0 -1px var(--row-hover-line),inset 0 0 0 999px var(--row-hover-tint);
   }
-  .table-wrap:not(.tsel-on):not(.zone-ready,.bulk-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.needexp):not(.duplicate-new):not(.history-highlight):not(.row-drag-ready) .tcell:not(:focus):not(.saved):hover{
+  .table-wrap:not(.tsel-on):not(.zone-ready) .ptable tbody tr.table-row-hover:not(.exp-open):not(.needexp):not(.duplicate-new):not(.history-highlight):not(.row-drag-ready) .tcell:not(:focus):not(.saved):hover{
     background:transparent;
   }
   /* table-row-hover:end */
@@ -3974,6 +3974,8 @@ const protectRepeatPress=(()=>{
  #bulkCount .bulk-actions-label::after{content:'';width:0;height:0;border:3px solid transparent;border-bottom:0;border-top-color:currentColor;}
  #bulkCount[aria-expanded=true] .bulk-actions-label::after{transform:rotate(180deg);}
 }
+/* Keep a selection repaint local to the row without changing pinned rows. */
+#tableWrap .tbody-wrap tr[data-id]:not(.exp-open,.needexp){position:relative}
 #tableWrap .tbody-wrap td.bulk-cell{background:color-mix(in srgb,var(--accent) 22%,var(--card))!important;box-shadow:inset 0 0 0 1px var(--accent-deep)!important}
 #tableWrap td.bulk-cell>*{background:transparent!important;outline:none!important}
 /* Keep the original column ink for image export. Only the selected text is painted in the theme ink. */
@@ -3982,7 +3984,10 @@ const protectRepeatPress=(()=>{
     -webkit-text-fill-color: var(--ink);
   }
 }
-#tableWrap.bulk-on,#tableWrap.bulk-on .tbody-wrap td{user-select:none}
+@media(pointer:coarse){
+ #tableWrap.bulk-touch-selecting{user-select:none;-webkit-user-select:none}
+ #tableWrap.bulk-touch-selecting .tbody-wrap{touch-action:manipulation}
+}
 #tableWrap:focus{outline:none}
 #tableWrap:focus-visible:not(.bulk-on){border-color:var(--ink-soft)}
 @media(forced-colors:active){#tableWrap:focus-visible:not(.bulk-on){border-color:Highlight}}
@@ -6235,7 +6240,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16P";
+const APP_VERSION = "2026.12.16Q";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7095,6 +7100,7 @@ const tableWrap = document.getElementById("tableWrap");
        tableWrap.matches(".tsel-on,.zone-ready,.bulk-on") || document.body.classList.contains("col-resizing")){clear();return;}
     if(row!==hoveredRow){clear();hoveredRow=row;row.classList.add("table-row-hover");}
   },{passive:true});
+  tableWrap.addEventListener("bulkstart",clear);
   tableWrap.addEventListener("pointerleave",clear,{passive:true});
   document.addEventListener("pointerdown",clear,{passive:true,capture:true});
   document.addEventListener("pointercancel",clear,{passive:true,capture:true});
@@ -12878,8 +12884,8 @@ function exitSelectMode(){
   fabEl.style.display = "";
   selbar.classList.remove("show");
 }
-function toggleSelect(id){
-  const card = cardsEl.querySelector(`[data-id="${id}"]`);
+function toggleSelect(id,card){
+  if (!card || !cardsEl.contains(card) || card.dataset.id!==id) card = cardsEl.querySelector(`[data-id="${id}"]`);
   if (selected.has(id)){
     selected.delete(id);
     if (card){ card.classList.remove("selected"); const b = card.querySelector(".selbox"); if (b) b.classList.remove("on"); }
@@ -12890,6 +12896,7 @@ function toggleSelect(id){
   updateSelbar();
 }
 function endPress(){
+  if (selectMode && !pressTimer && !pressCard) return;
   clearTimeout(pressTimer); pressTimer = null;
   if (pressCard){ pressCard.classList.remove("lp-run"); pressCard = null; }
   // 保險:多指觸控(雙指縮放)時 pressCard 會被後按的那指覆蓋,前一張卡的描邊沒人負責清 → 會卡住變成一圈綠框
@@ -12905,6 +12912,7 @@ cardsEl.addEventListener("pointerdown", e => {
   if (!selectMode && isLink(e.target)) return;
   if (e.isPrimary === false){ endPress(); return; }   // 第二根手指(雙指縮放):取消長按,不另起新的
   endPress();                                          // 先清乾淨上一輪(含別張卡沒清到的描邊)
+  if (selectMode){ longPressed = false; return; }
   pressId = card.dataset.id; pressX = e.clientX; pressY = e.clientY; longPressed = false; pressCard = card;
   clearTimeout(pressTimer);
   const holdMs = editMode ? 1200 : 480;   // 編輯模式長按較久(1.2秒)才進刪除多選,避免誤觸
@@ -12920,7 +12928,7 @@ cardsEl.addEventListener("pointerdown", e => {
     if (selectMode) return;
     longPressed = true;
     if (navigator.vibrate){ try { navigator.vibrate(editMode ? 20 : 15); } catch (err){} }
-    if (editMode){ enterSelectMode(); toggleSelect(pressId); _cselDragStart(card); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
+    if (editMode){ enterSelectMode(); toggleSelect(pressId,card); _cselDragStart(card); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
     else { toggleDensity(pressId); }                             // 正常模式:長按切換 正常 ↔ 緊湊(以這張卡片為錨點,切換後停在原位)
   }, holdMs);
 });
@@ -12944,7 +12952,7 @@ function _cselDragStart(seedCard){
   cselDrag = { cards: arr, anchor: i, cur: i, added: new Set(), x: 0, y: 0, raf: null };
   document.body.classList.add("dragsel");   // 拖曳中:覆蓋層穿透(見 CSS 註解)
 }
-function _cselSet(id, on){ if (on !== selected.has(id)) toggleSelect(id); }
+function _cselSet(id, on, card){ if (on !== selected.has(id)) toggleSelect(id,card); }
 function _cselDragPaint(){
   const d = cselDrag; if (!d) return;
   d.raf = null;
@@ -12967,8 +12975,8 @@ function _cselDragPaint(){
   const lo = Math.min(d.anchor, d.cur), hi = Math.max(d.anchor, d.cur);
   for (let i = 0; i < d.cards.length; i++){
     const id = d.cards[i].dataset.id, inR = (i >= lo && i <= hi);
-    if (inR){ if (!selected.has(id)){ _cselSet(id, true); d.added.add(id); } }
-    else if (d.added.has(id)){ _cselSet(id, false); d.added.delete(id); }
+    if (inR){ if (!selected.has(id)){ _cselSet(id, true, d.cards[i]); d.added.add(id); } }
+    else if (d.added.has(id)){ _cselSet(id, false, d.cards[i]); d.added.delete(id); }
   }
   if (nearEdge) d.raf = requestAnimationFrame(_cselDragPaint);   // 靠邊時持續捲動+重算範圍
 }
@@ -15854,8 +15862,11 @@ if (window.matchMedia && window.matchMedia("(hover: hover)").matches){
   window.addEventListener("scroll", hideNeedHover, true);
   window.addEventListener("resize", hideNeedHover);
 }
-tableWrap.addEventListener("pointerup", _tdelLpCancel);
-tableWrap.addEventListener("pointercancel", _tdelLpCancel);
+function cancelActiveDeletePress(){
+  if (_tdelLp.btn || _tdelLp.t) _tdelLpCancel();
+}
+tableWrap.addEventListener("pointerup", cancelActiveDeletePress);
+tableWrap.addEventListener("pointercancel", cancelActiveDeletePress);
 // ---- 表格批次刪除主體結束 ----
 cardsEl.addEventListener("click", e => {
   if (e.detail && performance.now() < suppressCardClickUntil){ suppressCardClickUntil = 0; return; }
@@ -15865,7 +15876,7 @@ cardsEl.addEventListener("click", e => {
   const id = card.dataset.id;
   if (selectMode){
     if (e.target.closest("a")) e.preventDefault();
-    toggleSelect(id);
+    toggleSelect(id,card);
     return;
   }
   const more=e.target.closest(".more-links");
@@ -23199,6 +23210,7 @@ badge.id='bulkCount';badge.type='button';badge.hidden=true;
 badge.setAttribute('aria-haspopup','menu');badge.setAttribute('aria-controls','bulkMenu');
 badge.setAttribute('aria-expanded','false');badge.title='選取操作';
 const selectedCount=document.createElement('span'),actionsLabel=document.createElement('span');
+const countText=document.createTextNode('');selectedCount.append(countText);
 actionsLabel.className='bulk-actions-label';actionsLabel.textContent='操作';badge.append(selectedCount,actionsLabel);
 const counter=document.getElementById('listCountSpace');counter.append(badge);
 const touch=document.createElement('button');
@@ -23219,16 +23231,17 @@ const keys=()=>tableFields(),rows=()=>Array.from(table.querySelectorAll('.tbody-
 const token=(id,f)=>JSON.stringify([id,f]);
 let selection=new Set(),painted=new Set(),anchor=null,lastSingle=null,gesture=null,swallowClick=false,touchSelecting=false;
 let frame=0,point=null,fillBase=null,fillEpoch=0,fillFeatures=null,fillKeys=null,copiedRange=false;
-const available=()=>viewMode==='table'&&listView.classList.contains('active')&&!tselMode&&document.querySelector('#communityRowDrag')?.getAttribute('aria-pressed')!=='true'&&!window.DesktopQuickEdit?.current;
+const available=()=>viewMode==='table'&&listView.classList.contains('active')&&!tselMode&&document.getElementById('communityRowDrag')?.getAttribute('aria-pressed')!=='true'&&!window.DesktopQuickEdit?.current;
 const on=()=>available()&&(touchSelecting||selection.size>0);
 const report=message=>{if(message)toast(message)};
 function cellAt(node){
  const td=node?.closest?.('td'),r=td?.parentElement;
- if(!r?.dataset.id||!r.closest('.tbody-wrap')||!table.contains(r)||td.cellIndex>=keys().length)return null;
- return token(r.dataset.id,keys()[td.cellIndex]);
+ if(!r?.dataset.id||!r.closest('.tbody-wrap')||!table.contains(r))return null;
+ const field=keys()[td.cellIndex];
+ return field==null?null:token(r.dataset.id,field);
 }
 function hideMenu(focus=false){menu.hidden=true;badge.setAttribute('aria-expanded','false');fillBase=null;fillFeatures=null;fillKeys=null;if(focus)table.focus({preventScroll:true});}
-function clear(){copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
+function clear(){tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
 // The quick-edit handler calls this only for a real mouse context click.
 window.CommunityBulkSelection={
  releaseForNote(target){
@@ -23239,41 +23252,69 @@ window.CommunityBulkSelection={
   return true;
  }
 };
-function paint(){
- frame=0;
+function paint(currentRows,fields=keys()){
+ if(frame){cancelAnimationFrame(frame);frame=0;}
  if(!available()){copiedRange=false;selection.clear();anchor=null;gesture=null;lastSingle=null;touchSelecting=false;hideMenu();}
  const next=new Set();
  if(selection.size){
-  const fields=keys(),live=new Map(rows().map(r=>[r.dataset.id,r]));
+  const live=new Map((currentRows||rows()).map(r=>[r.dataset.id,r]));
   for(const k of selection){const [id,f]=JSON.parse(k),td=live.get(id)?.cells[fields.indexOf(f)];if(td)next.add(td);else selection.delete(k);}
  }
  for(const td of painted)if(!next.has(td))td.classList.remove('bulk-cell');
  for(const td of next)if(!painted.has(td))td.classList.add('bulk-cell');
- painted=next;if(!selection.size&&!menu.hidden)hideMenu();
- table.classList.toggle('bulk-on',Boolean(on()));table.classList.toggle('bulk-touch-selecting',touchSelecting);badge.hidden=!selection.size;
- exitButton.hidden=!on();
- counter.classList.toggle('bulk-counting',!!selection.size);
- if(selection.size)selectedCount.textContent='已選 '+selection.size+' 格';
- touch.hidden=!available();touch.textContent=touchSelecting?'結束多選':'多選';
- touch.setAttribute('aria-pressed',String(touchSelecting));
+ painted=next;
+ paintControls();
 }
-function redraw(){if(!frame)frame=requestAnimationFrame(paint)}
+function paintControls(){
+ const ready=available(),active=ready&&(touchSelecting||selection.size>0);
+ if(!selection.size&&!menu.hidden)hideMenu();
+ if(active&&!table.classList.contains('bulk-on'))table.dispatchEvent(new Event('bulkstart'));
+ table.classList.toggle('bulk-on',active);
+ table.classList.toggle('bulk-touch-selecting',touchSelecting);
+ counter.classList.toggle('bulk-counting',!!selection.size);
+ if(badge.hidden===!!selection.size)badge.hidden=!selection.size;
+ if(exitButton.hidden===active)exitButton.hidden=!active;
+ if(touch.hidden===ready)touch.hidden=!ready;
+ const count='已選 '+selection.size+' 格',label=touchSelecting?'結束多選':'多選';
+ if(selection.size&&countText.data!==count)countText.data=count;
+ if(touch.textContent!==label)touch.textContent=label;
+ if(touch.getAttribute('aria-pressed')!==String(touchSelecting))touch.setAttribute('aria-pressed',String(touchSelecting));
+}
+function toggleCell(k,td){
+ const previous=selection.size;
+ const selected=!selection.delete(k);
+ if(selected)selection.add(k);
+ // Reconcile the whole selection if the table was rebuilt between presses.
+ if(frame||!table.contains(td)){paint();return;}
+ td.classList.toggle('bulk-cell',selected);
+ if(selected)painted.add(td);else painted.delete(td);
+ if(previous&&selection.size)countText.data='已選 '+selection.size+' 格';
+ else paintControls();
+}
+function redraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
 new MutationObserver(redraw).observe(table,{childList:true,subtree:true});
 new MutationObserver(redraw).observe(listView,{attributes:true,attributeFilter:['class']});
 new MutationObserver(redraw).observe(document.getElementById('communityRowDrag'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
+table.addEventListener('selectstart',e=>{if(on()&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault()});
 function choose(first,last,base,toggle){
- const ids=rows().map(r=>r.dataset.id),fs=keys(),[a,b]=JSON.parse(first),[c,d]=JSON.parse(last);
+ const current=rows(),ids=current.map(r=>r.dataset.id),fs=keys(),[a,b]=JSON.parse(first),[c,d]=JSON.parse(last);
  const y=ids.indexOf(a),z=ids.indexOf(c),x=fs.indexOf(b),w=fs.indexOf(d);if(Math.min(y,z,x,w)<0)return;
  selection=new Set(base);
  for(const id of ids.slice(Math.min(y,z),Math.max(y,z)+1))for(const f of fs.slice(Math.min(x,w),Math.max(x,w)+1))selection.add(token(id,f));
  if(toggle&&base.has(last))selection.delete(last);
- paint();
+ paint(current,fs);
 }
 // Track the press as well as the click: finishing a range drag over the margin must keep the range.
 const backgroundSurfaces='html,body,#app,#list,.list-header,.topbar,.tabs-row,.tabs,.search,.controls,.sort-controls,.sort-primary,.table-setup-tools,.ctrl-right,#listCountSpace,#tableWrap,.tbody-wrap';
-let backgroundPress=null;
+let backgroundPress=null,tapCell=null,handledTouch=false;
+// A committed tap needs no synthetic mouse/focus sequence. Keep native clicks
+// for scroll stops and leave touchstart/touchmove available to the browser.
+table.addEventListener('touchend',e=>{
+ if(handledTouch&&touchSelecting&&!e.touches.length&&e.cancelable)e.preventDefault();
+ handledTouch=false;
+},{capture:true,passive:false});
 function selectionBackground(e){
  const el=e.target;
  if(!(el instanceof HTMLElement)||!el.matches(backgroundSurfaces))return false;
@@ -23282,30 +23323,46 @@ function selectionBackground(e){
  return x>=0&&x<el.clientWidth&&y>=0&&y<el.clientHeight;
 }
 window.addEventListener('pointerdown',e=>{
+ handledTouch=false;tapCell=null;
  backgroundPress=e.isPrimary&&e.button===0&&on()&&selectionBackground(e)?e.target:null;
  if(menu.contains(e.target)||badge.contains(e.target))return;
  if(!menu.hidden)hideMenu();
  swallowClick=false;gesture=null;
- const k=cellAt(e.target);
- if(!available()||!k||e.button!==0||!e.isPrimary||e.target.closest('input,textarea,[contenteditable=true]'))return;
- if(e.pointerType==='touch'){if(touchSelecting)e.stopImmediatePropagation();return;}
+ if(!available()||e.button!==0||!e.isPrimary)return;
+ // Chrome can snap taps on a partially visible row to the nearby sticky group link.
+ const target=touchSelecting&&e.pointerType==='touch'&&table.contains(e.target)
+  ?document.elementFromPoint(e.clientX,e.clientY):e.target;
+ const k=cellAt(target);
+ if(!k||target.closest('input,textarea,[contenteditable=true]'))return;
+ if(e.pointerType==='touch'){
+  if(touchSelecting){
+   tapCell={id:e.pointerId,x:e.clientX,y:e.clientY,key:k,td:target.closest('td'),recentScroll:performance.now()-lastTableScroll<180};
+   e.stopImmediatePropagation();
+  }
+  return;
+ }
  const add=e.ctrlKey||e.metaKey;
  if(!add&&!e.shiftKey){
   if(selection.size&&copiedRange){
-   halt(e);table.focus({preventScroll:true});anchor=k;lastSingle=k;
+   halt(e);if(document.activeElement!==table)table.focus({preventScroll:true});anchor=k;lastSingle=k;
    gesture={first:k,start:k,base:new Set(),id:e.pointerId,last:k};
    choose(k,k,gesture.base,false);return;
   }
   if(selection.size)clear();lastSingle=k;
   gesture={pending:true,first:k,id:e.pointerId,x:e.clientX,y:e.clientY};return;
  }
- halt(e);table.focus({preventScroll:true});
+ halt(e);if(document.activeElement!==table)table.focus({preventScroll:true});
  const base=add?new Set(selection):new Set();
  if(add&&!selection.size&&lastSingle)base.add(lastSingle);
  anchor=e.shiftKey?(anchor||lastSingle||k):k;
- gesture={first:k,start:anchor,base,id:e.pointerId,last:k};choose(anchor,k,base,add&&!e.shiftKey);
+ gesture={first:k,start:anchor,base,id:e.pointerId,last:k};
+ if(add&&!e.shiftKey&&base.size===selection.size)toggleCell(k,e.target.closest('td'));
+ else choose(anchor,k,base,add&&!e.shiftKey);
 },true);
 window.addEventListener('pointermove',e=>{
+ if(tapCell?.id===e.pointerId&&Math.hypot(e.clientX-tapCell.x,e.clientY-tapCell.y)>8){
+  tapCell=null;swallowClick=true;
+ }
  if(!gesture||e.pointerId!==gesture.id||!e.buttons)return;
  const k=cellAt(document.elementFromPoint(e.clientX,e.clientY));if(!k||k===gesture.last)return;
  if(gesture.pending){
@@ -23316,18 +23373,39 @@ window.addEventListener('pointermove',e=>{
  }
  gesture.last=k;choose(gesture.start,k,gesture.base,false);
 },true);
-window.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}},true);
-window.addEventListener('pointercancel',()=>{backgroundPress=null;gesture=null;swallowClick=false},true);
-window.addEventListener('blur',()=>{backgroundPress=null;gesture=null;swallowClick=false;if(!bulkPicker.open||!nameDraft)hideMenu()});
+window.addEventListener('pointerup',e=>{
+ if(tapCell?.id===e.pointerId){
+  const tap=tapCell;
+  tapCell=null;swallowClick=true;
+  if(touchSelecting&&available()&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8&&cellAt(tap.td)===tap.key){
+   // During a fling Chrome can send pointerup without click just to stop scrolling.
+   if(tap.recentScroll||performance.now()-lastTableScroll<180){tapCell=tap;tap.awaitClick=true;return;}
+   handledTouch=true;
+   if(document.activeElement!==table)table.focus({preventScroll:true});
+   anchor=tap.key;toggleCell(tap.key,tap.td);
+  }
+ }
+ if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}
+},true);
+window.addEventListener('pointercancel',()=>{handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false},true);
+window.addEventListener('blur',()=>{handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false;if(!bulkPicker.open||!nameDraft)hideMenu()});
 window.addEventListener('dragstart',e=>{if(gesture&&cellAt(e.target))e.preventDefault()},true);
 window.addEventListener('click',e=>{
  const dismiss=backgroundPress===e.target&&e.button===0&&on()&&selectionBackground(e);
  backgroundPress=null;
  if(dismiss){clear();return;}
- if(swallowClick&&table.contains(e.target)){swallowClick=false;halt(e);return;}
+ if(swallowClick&&e.detail&&table.contains(e.target)){
+  const tap=tapCell;
+  tapCell=null;swallowClick=false;halt(e);
+  if(tap?.awaitClick&&touchSelecting&&available()&&cellAt(tap.td)===tap.key){
+   if(document.activeElement!==table)table.focus({preventScroll:true});
+   anchor=tap.key;toggleCell(tap.key,tap.td);
+  }
+  return;
+ }
  const k=cellAt(e.target);if(!k||!available()||!touchSelecting)return;
- halt(e);if(selection.has(k))selection.delete(k);else selection.add(k);
- anchor=k;table.focus({preventScroll:true});paint();
+ halt(e);anchor=k;toggleCell(k,e.target.closest('td'));
+ if(document.activeElement!==table)table.focus({preventScroll:true});
 },true);
 function selectRows(){
  const {ids}=selectedMatrix();selection=new Set(ids.flatMap(id=>keys().map(f=>token(id,f))));hideMenu(true);paint();
