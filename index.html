@@ -2454,7 +2454,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 [data-picker-new-value]{color:var(--accent-deep);}
 #fieldOptionMenu .fo-full-name-row [data-option-query]:focus{border-color:var(--accent-deep);outline:2px solid color-mix(in srgb,var(--accent-deep) 18%,transparent);}
 :is(#fieldOptionMenu,#bulkFillPicker,#form-choice-options) .fo-use-query{display:block;max-width:100%;margin:3px auto;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
-#fieldOptionMenu:has([data-option-query]) [data-clear][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--line);}
+
 [data-theme=dark] #fieldOptionMenu .fo-option mark{color:inherit;background:#856517;}
 #fieldOptionMenu .fo-name-empty{font-size:13px;color:var(--ink-soft);padding:8px;}
 #fieldOptionMenu .fo-option mark{background:#fff0b8;color:#302600;}
@@ -6332,7 +6332,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16Z";
+const APP_VERSION = "2026.12.17A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24765,9 +24765,25 @@ button[data-dialog-close] {
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])::before{content:"";flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:1px solid var(--ink-soft);background:var(--card);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list i{box-sizing:border-box;flex:none;margin-left:auto;width:10px;height:10px;border-radius:50%;border:1px solid var(--border-2);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[aria-pressed="true"]{color:var(--accent-deep);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--accent-deep);font-weight:700;}
-:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""][aria-pressed="true"]{background:var(--accent-tint);border-radius:9px;box-shadow:inset 0 0 0 2px var(--accent-deep);}
+:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""][aria-pressed="true"]{background:var(--accent-tint);border-radius:9px;box-shadow:inset 0 0 0 1px var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])[aria-pressed="true"]::before{border:4px solid var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
+/* Keyboard focus belongs to the dash. The row edge still denotes selection. */
+@media (forced-colors:none){
+  /* Keep the next option's existing focus outline entirely inside its own row. */
+  :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list
+    button[data-category-option=""][aria-pressed=true] + button:focus-visible{
+    box-shadow:none;outline-offset:-3px;
+  }
+  :is(#fieldOptionMenu .fo-clear[aria-pressed=true]:focus-visible,
+      #modalBg .form-choice-menu .choice-empty.sel:focus-visible,
+      #bulkFillPicker .bulk-clear:has(:checked:focus-visible),
+      :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""][aria-pressed=true]:focus-visible){
+    position:relative;outline:none;
+    &::after{content:"";position:absolute;inset:0;margin:auto;width:36px;height:22px;
+      border:2px dashed var(--accent-deep);border-radius:5px;pointer-events:none;}
+  }
+}
 @media(hover:hover){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:where(:not([data-category-option=""])):hover{background:var(--surface-2);}:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot button:enabled:hover{filter:brightness(.95);}}
 @media(max-width:360px){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-head,:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-body,:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot{--ca-x:13px;}}
 @media(max-height:460px){
