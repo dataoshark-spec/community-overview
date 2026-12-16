@@ -1119,7 +1119,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltBody:has(>.fopt){gap:0}
 #fltBody .fopt{flex:none;min-height:44px;padding:0}
 #fltBody .fopt-main{min-height:44px;padding:6px 8px;box-sizing:border-box}
-:is(#fltBody .fopt-main,#choiceOrder .fo-order-row){align-items:center;line-height:1.5}
+:is(#fltBody .fopt-main,#choiceOrder .fo-order-row){align-items:center;line-height:1.5rem}
 #choiceOrder{color:var(--ink);background:var(--card);padding:0;width:min(390px,calc(100vw - 24px));max-width:none;max-height:88vh;max-height:88dvh;overflow:hidden;border:none;border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.24);margin:auto}
 #choiceOrder[open]{display:flex;flex-direction:column}
 #choiceOrder::backdrop{background:rgba(22,34,42,.36)}
@@ -2350,7 +2350,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fltBody .fopt{position:relative}
 #choiceOrder .fo-order-row + .fo-order-row::before,
 #fltBody .fopt:not([hidden]) ~ .fopt:not([hidden])::before{
-  content:"";position:absolute;top:0;inset-inline:8px;height:1px;background:var(--line);pointer-events:none;
+  content:"";position:absolute;top:0;inset-inline:8px;height:1px;transform:translateY(-50%);background:var(--line);pointer-events:none;
 }
 #fltBody .fopt-main{gap:9px}
 #fltBody .fopt[data-val="__EMPTY__"] .fopt-main>span{position:absolute;left:50%;transform:translateX(-50%)}
@@ -6212,7 +6212,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16J";
+const APP_VERSION = "2026.12.16K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
