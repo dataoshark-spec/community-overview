@@ -959,7 +959,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   #modalBg .form-choice-menu .choice-search{flex:none;padding:4px 3px 9px;border-bottom:1px solid var(--line);margin-bottom:3px;}
   #modalBg .form-choice-menu [data-card-query]{padding:8px 40px 8px 9px;}
   #modalBg .form-choice-menu [data-card-query]:focus{border-color:var(--accent-deep);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-deep) 18%,transparent);}
-  #modalBg .form-choice-menu .choice-empty{background:var(--surface-2);margin-bottom:3px;min-height:40px;}
+  #modalBg .form-choice-menu .choice-empty{background:var(--card);transition:none;margin-bottom:3px;min-height:40px;}
   #modalBg .form-choice-menu .choice-feedback{color:var(--ink-soft);font-weight:400;overflow-wrap:anywhere;line-height:1.4;}
   #modalBg .form-choice-menu [data-card-hint].is-new{color:var(--ink);font-size:14px;}
   :is([data-card-hint],[data-draft-tip]) [data-choice-action]{color:var(--accent-deep);white-space:nowrap;}
@@ -2366,7 +2366,12 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 #fieldOptionMenu .field-choice-ring,#modalBg .form-choice-menu .field-choice-ring{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;}
 @media(hover:hover){#fieldOptionMenu .field-choice-ring:hover,#modalBg .form-choice-menu .field-choice-ring:hover{background:var(--surface-2);}}
 #fieldOptionMenu .field-choice-ring:focus-visible,#modalBg .form-choice-menu .field-choice-ring:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
-#fltBody .fopt{position:relative}
+#fltBody .fopt{position:relative;border-radius:9px}
+#fltBody .fopt:is(.is-choice-mouse:hover,.is-choice-pressed){background:var(--accent-tint);--filter-count-ink:var(--ink);--filter-count-weight:700}
+#fltBody .fopt .fopt-count{color:var(--filter-count-ink,var(--ink-soft));font-weight:var(--filter-count-weight,inherit);text-align:end}
+/* Reserve the bold count's width so the end of a long label stays put. */
+#fltBody .fopt-count::before{content:attr(data-measure) / "";display:block;height:0;visibility:hidden;font-weight:700}
+#fltBody .fopt.zero-count .fopt-count{color:var(--filter-count-ink,var(--text-faint))}
 #choiceOrder .fo-order-row + .fo-order-row::before,
 #fltBody .fopt:not([hidden]) ~ .fopt:not([hidden])::before{
   content:"";position:absolute;top:0;inset-inline:8px;height:1px;transform:translateY(-50%);background:var(--line);pointer-events:none;
@@ -2410,7 +2415,10 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   #fieldOptionMenu .fo-clear[aria-pressed=true],#modalBg .form-choice-menu .choice-empty.sel{
     box-shadow:inset 0 0 0 1px var(--accent-deep);color:var(--accent-deep);
   }
-  .fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--surface-2);color:var(--ink-soft);margin-bottom:4px;}
+  /* Leave the dash on the panel background until the pointer enters the row. */
+  .fo-clear:is(.is-choice-mouse:hover,.is-choice-pressed),
+  #modalBg .form-choice-menu .choice-empty:is(.is-choice-mouse:hover,.is-choice-pressed){background:var(--surface-2);}
+  .fo-clear{display:flex;align-items:center;justify-content:center;width:100%;text-align:center;padding:10px;background:var(--card);color:var(--ink-soft);margin-bottom:4px;}
 .fo-rename{font:inherit;font-size:12px;white-space:nowrap;padding:5px 6px;border:1px solid var(--line);background:var(--card);color:var(--accent-deep);border-radius:7px;cursor:pointer;}
 .fo-color{width:30px;min-height:34px;border:0;background:transparent;padding:4px;cursor:pointer;display:grid;place-items:center;flex:none;}
 .fo-dot{width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);outline:1px solid var(--dot);display:block;}
@@ -3607,9 +3615,11 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 #appChoiceList .community-results mark{background:#fff0b8;color:#302600;}
 #appChoiceList .no-community{margin:8px;font-size:13px;}
 #appChoiceList .choice-empty{text-align:center;}
+#appChoiceList .choice-empty[aria-selected=true]{background:var(--card);color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent-deep);}
+#appChoiceList [role=option].choice-empty:is(.is-choice-mouse:hover,.is-choice-pressed){background:var(--surface-2);}
 #appChoiceList [aria-selected=true]{background:var(--surface-2);color:var(--ink);}
 #appChoiceList .active{box-shadow:inset 0 0 0 1px var(--border-2);}
-@media(hover:hover){#appChoiceList [role=option]:hover{background:var(--surface-2);color:var(--ink);}}
+@media(hover:hover){#appChoiceList [role=option]:where(:not(.choice-empty)):hover{background:var(--surface-2);color:var(--ink);}}
 @media(pointer:coarse){#appChoiceList [role=option]{min-height:42px;padding-block:12px;}}
 .ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
 </style>
@@ -4053,7 +4063,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
 #bulkFillPicker .bulk-clear{position:relative;min-height:42px;}
 #bulkFillPicker .bulk-clear input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;}
-#bulkFillPicker .bulk-clear:has(:checked){background:var(--surface-3);color:var(--ink);font-weight:700;}
+#bulkFillPicker .bulk-clear:has(:checked){box-shadow:inset 0 0 0 1px var(--accent-deep);color:var(--accent-deep);font-weight:700;}
 #bulkFillPicker .bulk-clear:has(:focus-visible){outline:2px solid var(--accent-deep);outline-offset:-2px;}
 #bulkFillPicker .bulk-swatch{width:14px;height:14px;border-radius:50%;background:var(--dot,transparent);pointer-events:none;}
 .fo-dot.none,#bulkFillPicker .bulk-swatch.uncolored{
@@ -4081,7 +4091,6 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker.bulk-community .bulk-value{min-height:46px;padding:4px 10px;column-gap:9px;border-radius:8px;line-height:1.45;}
 #bulkFillPicker.bulk-community .bulk-value:has(:checked){background:var(--surface-2);}
 #bulkFillPicker.bulk-community .bulk-value:has(:focus-visible){outline:1px solid var(--accent-deep);outline-offset:-1px;}
-#bulkFillPicker.bulk-community .bulk-clear:has(:checked){box-shadow:inset 0 0 0 1px var(--accent-deep);}
 #bulkFillPicker .bulk-value small{display:block;font-size:12px;color:var(--ink-soft);}
 #bulkFillPicker .bulk-value mark{color:#302600;background:#fff0b8;}
 [data-theme=dark] #bulkFillPicker .bulk-value mark{color:inherit;background:#856517;}
@@ -6266,7 +6275,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16T";
+const APP_VERSION = "2026.12.16U";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7883,7 +7892,7 @@ function renderFltBody(query=""){
   const vals = isDue ? Object.keys(DUE_FILTER_LABELS) : fixed?Object.keys(fixed):orderedFilterVals(f);
   const counts = columnOptionCounts(f);
   const st = isDue ? dueFilter : colFilter[f];
-  const row=(v,label,drag)=>`<div class="fopt${drag?' fopt-draggable':''}" data-val="${esc(v)}"><label class="fopt-main"><input type="checkbox" value="${esc(v)}"${st?.has(v)?" checked":""}${drag?' title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown"':''}${v==='__EMPTY__'?' aria-label="空白"':''}><span>${esc(label)}</span><small class="fopt-count">${counts.get(v)||0} 筆</small></label></div>`;
+  const row=(v,label,drag)=>`<div class="fopt${drag?' fopt-draggable':''}" data-val="${esc(v)}"><label class="fopt-main"><input type="checkbox" value="${esc(v)}"${st?.has(v)?" checked":""}${drag?' title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown"':''}${v==='__EMPTY__'?' aria-label="空白"':''}><span>${esc(label)}</span><small class="fopt-count" data-measure="${counts.get(v)||0} 筆">${counts.get(v)||0} 筆</small></label></div>`;
 
   const known = new Set(vals.map(columnValueKey));
   const missing = st ? [...st].filter(v => v !== "__EMPTY__" && !known.has(v)) : [];
@@ -7951,6 +7960,38 @@ function choiceHeading(el,main,detail){
 function choiceFieldTitle(field){
   return tableHeaderLabel(field)||FLT_NAME[field]||field;
 }
+// Chrome may defer :active in a scrollable list. Paint only the touched row,
+// leaving selection, scrolling and the existing long-press handler in control.
+(()=>{
+  const target='#fltBody .fopt, .fo-clear, #modalBg .form-choice-menu .choice-empty, #appChoiceList .choice-empty, .ca-list [data-category-option=""]';
+  const passive={capture:true,passive:true};
+  // A touch on a laptop can leave :hover matching until the mouse moves.
+  window.addEventListener('pointerover',e=>{
+    e.target.closest?.(target)?.classList.toggle('is-choice-mouse',e.pointerType==='mouse');
+  },passive);
+  let pressed=null;
+  function release(){
+    if(!pressed)return;
+    pressed.element.classList.remove('is-choice-pressed');
+    pressed=null;
+  }
+  window.addEventListener('touchstart',e=>{
+    release();
+    if(e.touches.length!==1)return;
+    const element=e.target.closest?.(target);
+    if(!element)return;
+    const {clientX:x,clientY:y}=e.touches[0];
+    pressed={element,x,y};
+    element.classList.remove('is-choice-mouse');
+    element.classList.add('is-choice-pressed');
+  },passive);
+  window.addEventListener('touchmove',e=>{
+    if(!pressed)return;
+    const t=e.touches[0];
+    if(!t||Math.hypot(t.clientX-pressed.x,t.clientY-pressed.y)>8)release();
+  },passive);
+  for(const type of ['touchend','touchcancel','blur','pagehide'])window.addEventListener(type,release,passive);
+})();
 const ChoiceOrder=(()=>{
   const dialog=document.createElement('dialog');
   dialog.id='choiceOrder';dialog.setAttribute('aria-labelledby','choiceOrderTitle');
@@ -24497,7 +24538,8 @@ button[data-dialog-close] {
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list-shell{position:relative;margin:6px 0 0;}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list{display:block;box-sizing:border-box;max-height:232px;max-height:clamp(88px,calc(100dvh - 340px),232px);overflow:auto;overscroll-behavior-y:none;border:1px solid var(--line);border-radius:11px;background:var(--card);padding:0;margin:0;scrollbar-width:thin;}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:44px;padding:7px 12px;line-height:1.3;color:var(--ink);background:var(--card);border-radius:0;border:0;font-family:inherit;font-size:15px;text-align:left;}
-:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list [data-category-option=""]{justify-content:center;color:var(--ink-soft);background:var(--surface-2);}
+:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list [data-category-option=""]{justify-content:center;color:var(--ink-soft);}
+:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""]:is(.is-choice-mouse:hover,.is-choice-pressed):not([aria-pressed="true"]){background:var(--surface-2);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list [data-category-option=""]::before{display:none;}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] [data-category-value]{min-width:0;overflow-wrap:anywhere;}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])::before{content:"";flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:1px solid var(--ink-soft);background:var(--card);}
@@ -24506,7 +24548,7 @@ button[data-dialog-close] {
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button[data-category-option=""][aria-pressed="true"]{background:var(--accent-tint);border-radius:9px;box-shadow:inset 0 0 0 2px var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:not([data-category-option=""])[aria-pressed="true"]::before{border:4px solid var(--accent-deep);}
 :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px;}
-@media(hover:hover){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:hover{background:var(--surface-2);}:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot button:enabled:hover{filter:brightness(.95);}}
+@media(hover:hover){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-list button:where(:not([data-category-option=""])):hover{background:var(--surface-2);}:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot button:enabled:hover{filter:brightness(.95);}}
 @media(max-width:360px){:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-head,:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-body,:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot{--ca-x:13px;}}
 @media(max-height:460px){
  :is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-head,:is(#choiceRenameDialog,#fieldOptionMenu,.manager-dialog)[data-category-case] .ca-foot{padding-block:6px;}
