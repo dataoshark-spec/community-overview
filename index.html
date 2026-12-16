@@ -4258,7 +4258,6 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #miniColorDialog .mini-close {width:32px;height:32px;border:0;color:var(--ink-soft);background:var(--surface-2);font:inherit;font-size:20px;border-radius:10px;cursor:pointer;}
 #miniColorDialog .mini-palette {padding:12px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #miniColorDialog .clcp-inline-head {justify-content:flex-end;}
-#miniColorDialog .clcp-inline-head button:first-of-type:not(:last-child) {margin-right:auto;}
 #miniColorDialog .clcp-sv {height:116px;border-radius:13px;overflow:hidden;}
 #miniColorDialog .clcp-presets button {border-radius:9px;}
 #miniColorDialog footer {border-top:1px solid var(--line);}
@@ -4397,9 +4396,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   let active=null;
   function close(applied=false){
     if(!active)return;
-    const {dialog,widget,trigger,abort,inkMode,previousMode}=active;
+    const {dialog,widget,trigger,inkMode,previousMode}=active;
     if(inkMode && applied!==true)inkMode.value=previousMode;
-    active=null;abort.abort();widget.destroy();
+    active=null;widget.destroy();
     dialog.close();dialog.remove();trigger.setAttribute('aria-expanded','false');
     if(trigger.isConnected)trigger.focus({preventScroll:true});
   }
@@ -4421,11 +4420,10 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     (owner||document.body).append(dialog);
     let color=original;
     const widget=CommunityLinkColorPicker.mount(dialog.querySelector('.mini-palette'),{color:original,resetTo:original,onPreview(value){color=value||original}});
-    const abort=new AbortController();
     const inkMode=trigger.closest('.cl-title-color')?.querySelector('[data-cl-title-field="ink"]');
     const previousMode=inkMode?.value;
     if(inkMode)inkMode.value='custom';
-    active={dialog,widget,trigger,abort,inkMode,previousMode};
+    active={dialog,widget,trigger,inkMode,previousMode};
     const palette=dialog.querySelector('.clcp-inline');
     palette.removeAttribute('aria-labelledby');palette.setAttribute('aria-label','選色');
     const head=palette.querySelector('.clcp-inline-head');
@@ -4433,11 +4431,6 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     const reset=head.querySelector('[data-clcp-reset]');reset.textContent='回到開啟時顏色';
     const hex=palette.querySelector('.clcp-hex');hex.placeholder=original;
     for(const el of palette.querySelectorAll('[aria-label]'))el.setAttribute('aria-label',el.getAttribute('aria-label').replaceAll('底色','顏色'));
-    if(window.EyeDropper){
-      const sample=document.createElement('button');sample.type='button';sample.className='clcp-reset';sample.textContent='螢幕取色';
-      sample.onclick=async()=>{try{const result=await new EyeDropper().open({signal:abort.signal});if(!abort.signal.aborted)widget.setColor(result.sRGBHex.toUpperCase());}catch(error){if(error.name!=='AbortError')palette.querySelector('.clcp-error').textContent='目前無法從螢幕取色，請使用下方色盤。';}};
-      head.prepend(sample);
-    }
     function apply(){
       if(!widget.validate())return;
       if(trigger.isConnected){
@@ -4450,7 +4443,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
     dialog.querySelector('[data-mini-apply]').onclick=apply;
     dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
     for(const type of ['input','change','click','keydown','touchstart'])dialog.addEventListener(type,e=>e.stopPropagation());
-    bindTablePanelSwipe(dialog,()=>dialog.open&&matchMedia('(max-width:819px)').matches,close);
+    bindColorPanelSwipe(dialog,()=>dialog.open,close);
     dialog.showModal();trigger.setAttribute('aria-expanded','true');
     dialog.querySelector('.mini-close').focus({preventScroll:true});
   }
@@ -6332,7 +6325,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17A";
+const APP_VERSION = "2026.12.17B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17496,7 +17489,10 @@ function horizontalBackSwipe(dx,dy,elapsed){
   return Math.abs(dx)>=70 && Math.abs(dx)>1.5*Math.abs(dy) && elapsed<=800;
 }
 // A toolbar panel owns touches started inside it, including its native editing controls.
-function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false,canSwipe=null){
+function bindColorPanelSwipe(panel,isOpen,cancel,colorActive=()=>true){
+  bindTablePanelSwipe(panel,isOpen,cancel,false,null,colorActive);
+}
+function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false,canSwipe=null,colorActive=null){
   let start=null;
   panel.addEventListener('touchstart',event=>{
     start=null;
@@ -17505,7 +17501,7 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false,canSwip
     if(event.touches.length!==1)return;
     if(canSwipe ? !canSwipe(event.target) : event.target.closest('input,textarea,select,[contenteditable="true"],[role="slider"],[data-order-grip],.custom-order-row.group .custom-order-copy b,.fo-order-grip,.manager-grip,.manager-color,[data-shape],.ix-stage'))return;
     const t=event.touches[0];
-    start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp};
+    start={x:t.clientX,y:t.clientY,id:t.identifier,time:event.timeStamp,color:!!colorActive?.()};
   },{passive:true});
   panel.addEventListener('touchmove',event=>{
     if(!start||event.timeStamp<start.time)return;
@@ -17513,8 +17509,8 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false,canSwip
     if(event.touches.length!==1||t.identifier!==start.id){start=null;return;}
     const dx=Math.abs(t.clientX-start.x),dy=Math.abs(t.clientY-start.y);
     if(dy>Math.max(16,dx))start=null;
-    else if(consumeHorizontal&&dx>8&&dx>1.5*dy&&event.cancelable)event.preventDefault();
-  },{passive:!consumeHorizontal});
+    else if((consumeHorizontal||start.color)&&dx>8&&dx>1.5*dy&&event.cancelable)event.preventDefault();
+  },{passive:!consumeHorizontal&&!colorActive});
   panel.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   panel.addEventListener('touchend',event=>{
     const origin=start;start=null;
@@ -17523,7 +17519,10 @@ function bindTablePanelSwipe(panel,isOpen,cancel,consumeHorizontal=false,canSwip
     if(canSwipe&&!canSwipe(event.target))return;
     if(!origin||event.touches.length||event.changedTouches.length!==1||document.getElementById('dataSafetyPanel'))return;
     const t=event.changedTouches[0];
-    if(t.identifier!==origin.id||!horizontalBackSwipe(t.clientX-origin.x,t.clientY-origin.y,event.timeStamp-origin.time))return;
+    if(t.identifier!==origin.id||origin.color!==!!colorActive?.())return;
+    const dx=Math.abs(t.clientX-origin.x),dy=Math.abs(t.clientY-origin.y);
+    // Color panels accept a deliberate short or slow swipe. Sliders and inputs never arm it.
+    if(origin.color ? dx<40||dx<=1.5*dy : !horizontalBackSwipe(dx,dy,event.timeStamp-origin.time))return;
     if(event.cancelable)event.preventDefault();
     cancel();
   },{passive:false});
@@ -18827,8 +18826,8 @@ function paintPropertyState(state){
   const mobileFieldOpen=()=>mobileFields.matches&&!!active;
   const centeredPanel=()=>mobileFields.matches||menu.hasAttribute('data-category-case');
   bindTablePanelSwipe(menu,()=>mobileFieldOpen()&&!draft,dismissFieldLayer);
-  bindTablePanelSwipe(tint,()=>(mobileFieldOpen()||mobileFields.matches&&!!cardTint)&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
-  bindTablePanelSwipe(shade,mobileFieldOpen,dismissFieldLayer);
+  bindColorPanelSwipe(tint,()=>!!(active||cardTint)&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
+  bindColorPanelSwipe(shade,mobileFieldOpen,dismissFieldLayer,()=>!!draft);
   for(const panel of [menu,tint])panel.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],saveOptions());}
   function replaceOption(field,previous,next){const index=catalogs[field].findIndex(x=>x.name===previous);if(index<0)catalogs[field].push(next);else catalogs[field][index]=next;}
@@ -20630,7 +20629,7 @@ function paintPropertyState(state){
     if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}
     else if(event.key==='Enter'&&!event.isComposing&&!event.target.closest('.clcp-inline')&&event.target.matches('input')){event.preventDefault();event.stopImmediatePropagation();commit();}
   },true);
-  bindTablePanelSwipe(backdrop,()=>!!editor,close);
+  bindColorPanelSwipe(backdrop,()=>!!editor,close,()=>!!editor?.colorPicker);
   backdrop.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
   function renameFeatures(features,from,to){
     if(!from||!to||from===to||!features.links)return;
@@ -22944,12 +22943,12 @@ const communityInkHelp=(()=>{
       toast('已儲存欄位文字設定');
     }catch(e){error.textContent=e.message||'尚未儲存，請確認瀏覽器可儲存設定後再試。';}
   }
-  bindTablePanelSwipe(panel,()=>!!current&&!desktop.matches,()=>{
+  bindColorPanelSwipe(panel,()=>!!current&&(!!picker||!desktop.matches),()=>{
     if(!picker){close();return;}
     const part=picking;
     current.draft[part].color=colorAtOpen;
     closePicker();syncHex(part);preview();
-  });
+  },()=>!!picker);
   panel.addEventListener('change',e=>{if(!current||!e.target.matches('.ct-line select'))return;
     const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value);current.draft[part].size=size===parseFloat(current.base[part].size)?undefined:size;preview();});
   panel.addEventListener('click',e=>{
@@ -23363,7 +23362,7 @@ const colorDialog=document.createElement('dialog');
 colorDialog.id='mark-color-dialog';
 colorDialog.setAttribute('aria-labelledby','mark-color-title');
 colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button data-dialog-close class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="default">日常預設</button><button type="button" data-mode="custom">獨立自訂</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
-bindTablePanelSwipe(colorDialog,()=>colorDialog.open&&matchMedia('(max-width:819px)').matches,()=>colorDialog.close('cancel'));
+bindColorPanelSwipe(colorDialog,()=>colorDialog.open,()=>colorDialog.close('cancel'));
 document.body.append(colorDialog);
 const modesUI=[...colorDialog.querySelectorAll('[data-mode]')], host=colorDialog.querySelector('.mark-palette'),apply=colorDialog.querySelector('[data-apply]');
 
