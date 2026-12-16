@@ -2778,9 +2778,6 @@ button.cl-district-bar{cursor:pointer;}
 .caf-note{font-size:12px;color:var(--ink-soft);line-height:1.6;margin:9px 0 14px;}
 .caf-error{color:var(--danger);font-size:13px;line-height:1.5;margin:10px 0 0;}.caf-error:empty{display:none;}
 .caf-actions{display:flex;gap:8px;margin-top:16px;}.caf-actions>button{flex:1;min-width:0;}
-#fieldOptionMenu .fo-option.caf-community-option{flex-wrap:wrap;row-gap:2px;}
-#fieldOptionMenu .caf-community-option>span:first-child{max-width:calc(100% - 19px);}
-#fieldOptionMenu .caf-option-info{flex:0 0 100%;font-size:11px;font-weight:400;color:var(--ink-soft);white-space:normal;text-align:left;line-height:1.4;}
 #fieldOptionMenu .caf-picker-status{font-size:11px;color:var(--ink-soft);margin:0 5px 8px;line-height:1.5;}
 @media(max-width:480px){.caf-dialog{padding:14px;}.caf-field{grid-template-columns:49px minmax(0,1fr);}.caf-dialog .fo-input{font-size:16px;}}
 
@@ -4091,7 +4088,6 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #bulkFillPicker.bulk-community .bulk-value{min-height:46px;padding:4px 10px;column-gap:9px;border-radius:8px;line-height:1.45;}
 #bulkFillPicker.bulk-community .bulk-value:has(:checked){background:var(--surface-2);}
 #bulkFillPicker.bulk-community .bulk-value:has(:focus-visible){outline:1px solid var(--accent-deep);outline-offset:-1px;}
-#bulkFillPicker .bulk-value small{display:block;font-size:12px;color:var(--ink-soft);}
 #bulkFillPicker .bulk-value mark{color:#302600;background:#fff0b8;}
 [data-theme=dark] #bulkFillPicker .bulk-value mark{color:inherit;background:#856517;}
 #bulkFillPicker.bulk-community .fo-add{margin:9px 0 0;padding:9px 0 0;}
@@ -4322,6 +4318,21 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   #modalBg .form-choice-menu .choice-empty,#bulkFillPicker.bulk-community .fo-actions button{min-height:44px;}
   #bulkFillPicker.bulk-community .bulk-name-search input{font-size:16px;height:44px;}
 }
+/* 社區選單的單選圈、名稱和操作按鈕共用列中心。 */
+#fieldOptionMenu[data-field="name"] .fo-line{min-height:44px;}
+@media(pointer:coarse){#fieldOptionMenu[data-field="name"] .fo-line{min-height:48px;}}
+#fieldOptionMenu[data-field="name"] .fo-values .fo-option,
+#bulkFillPicker[data-field="name"] .bulk-value{font-size:16px;line-height:22px;}
+#fieldOptionMenu[data-field="name"] .fo-option::before,
+#bulkFillPicker[data-field="name"] .bulk-value input{width:16px;height:16px;}
+#fieldOptionMenu[data-field="name"] .fo-option[aria-pressed=true]::before,
+#bulkFillPicker[data-field="name"] .bulk-value input:checked{border-width:5px;}
+#fieldOptionMenu[data-field="name"] .fo-line :is(.fo-rename,.fo-delete){display:inline-flex;align-items:center;justify-content:center;line-height:19px;padding-block:4px 5px;}
+/* 讓中文字的可見字面與圓圈對齊。 */
+#fieldOptionMenu[data-field="name"] .fo-option>span,
+#bulkFillPicker[data-field="name"] .bulk-value input+span{padding-block-end:2px;}
+#bulkFillPicker[data-field="name"] .bulk-value{grid-template-columns:16px minmax(0,1fr) 14px;}
+#bulkFillPicker[data-field="name"] .bulk-value input+span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-height:420px){
   #fieldOptionMenu:has(.fo-values) .fo-head{min-height:46px;padding-block:2px;margin-bottom:4px;}
   #fieldOptionMenu:has(.fo-values) .fo-full-name{margin-bottom:4px;padding-bottom:4px;}
@@ -6275,7 +6286,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.16U";
+const APP_VERSION = "2026.12.16V";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20706,9 +20717,10 @@ function paintPropertyState(state){
     if(field==='name'){
       for(const option of menu.querySelectorAll('.fo-option[data-select]')){
         const name=text(option.firstElementChild?.textContent);if(!name)continue;
-        const preset=Object.hasOwn(state.registry,name)?state.registry[name]:{planUnit:'',area:''},conflict=fieldKeys.some(key=>preset[key]===null);
-        const info=document.createElement('small');info.className='caf-option-info';
-        info.textContent=conflict?'資料待確認':fieldKeys.map(key=>preset[key]).filter(Boolean).join(' · ')||'尚未設定社區資料';option.classList.add('caf-community-option');option.appendChild(info);
+        const preset=Object.hasOwn(state.registry,name)?state.registry[name]:null;
+        const pending=preset&&fieldKeys.some(key=>preset[key]===null);
+        if(pending)option.setAttribute('aria-description','資料待確認');
+        option.title=name+(pending?'（資料待確認）':'')+' · '+option.title;
       }
     }else if(fieldKeys.includes(field)){
       const community=communityOf(item.name),line=document.createElement('p');line.className='caf-picker-status';
@@ -24071,6 +24083,7 @@ function openBulkFill(f){
  const choiceLabel=CommunityFields.getLabel(f)||(f==='links'?'網址':'');
  const label=choiceLabel||T_COLS[T_FIELDS.indexOf(f)];
  const isName=f==='name',searchable=!!choiceLabel&&f!=='links',heading=bulkPicker.querySelector('#bulkFillTitle');
+ bulkPicker.dataset.field=f;
  bulkPicker.classList.toggle('bulk-community',searchable);
  nameSearch.hidden=!searchable;nameHint.hidden=true;nameHint.textContent='';
  nameDraft=null;
@@ -24079,7 +24092,7 @@ function openBulkFill(f){
    heading.replaceChildren(label+' ',detail);
    nameSearch.prepend(custom);custom.setAttribute('aria-describedby','bulkFillScope');
    const registry=isName?CommunityShared.model.createState(fillBase,fillEpoch,fillFeatures.locations||null).registry:null;
-   nameDraft={registry,isName,field:f,label,count:fillKeys.length,visible:['planUnit','area'].filter(k=>tableFields().includes(k)),rows:[],value:null,composing:false};
+   nameDraft={registry,isName,field:f,label,count:fillKeys.length,rows:[],value:null,composing:false};
  }else{
    heading.textContent=label+'（批次填入）';
    choiceFooter.prepend(custom);custom.removeAttribute('aria-describedby');
@@ -24106,13 +24119,15 @@ function openBulkFill(f){
    if(searchable){
      const label=document.createElement('span');label.textContent=opt.name||'—';
      const text=document.createElement('span');text.append(label);line.append(text);
-     if(isName&&opt.name&&nameDraft.visible.length){
-       const preset=Object.hasOwn(nameDraft.registry,opt.name)?nameDraft.registry[opt.name]:{};
-       const info=document.createElement('small'),parts=nameDraft.visible.map(k=>preset[k]);
-       info.textContent=parts.includes(null)?'資料待確認':parts.filter(Boolean).join(' · ')||'尚未設定社區資料';
-       text.append(info);
+     if(opt.name){
+       line.title='長按或按滑鼠右鍵調整順序';radio.setAttribute('aria-keyshortcuts','Alt+ArrowDown');
+       if(isName){
+         const preset=Object.hasOwn(nameDraft.registry,opt.name)?nameDraft.registry[opt.name]:null;
+         const pending=preset&&(preset.planUnit===null||preset.area===null);
+         if(pending)radio.setAttribute('aria-description','資料待確認');
+         line.title=opt.name+(pending?'（資料待確認）':'')+' · '+line.title;
+       }
      }
-     if(opt.name){line.title='長按或按滑鼠右鍵調整順序';radio.setAttribute('aria-keyshortcuts','Alt+ArrowDown');}
      nameDraft.rows.push({line,radio,label,name:opt.name,folded:foldName(opt.name)});
    }else line.append(document.createTextNode(opt.name||'—'));
    if(opt.name){
