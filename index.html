@@ -4103,6 +4103,18 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #fieldOptionMenu .fo-values{min-height:44px;overflow-y:auto;overscroll-behavior:contain}
 #bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
+#bulkFillScope .bulk-mode{color:var(--accent-deep);font-weight:700;}
+#bulkFillPicker .fo-input[data-many]::placeholder{color:var(--ink-soft);opacity:1;}
+/* Partial membership is informative only, never a radio selection or a submitted value. */
+#bulkFillPicker .bulk-value[data-partial] input,
+#bulkFillPicker .bulk-clear[data-partial]::before{
+  position:relative;box-sizing:border-box;width:12px;height:12px;border:1px solid var(--accent-deep);border-radius:50%;
+  background:radial-gradient(circle closest-side,transparent 1.9px,var(--accent-deep) 2.1px 2.9px,transparent 3.1px);
+}
+#bulkFillPicker .bulk-clear[data-partial]::before{
+  content:"";position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);pointer-events:none;
+}
+#bulkFillPicker .bulk-value:has(input:checked) > input + span{color:var(--accent-deep);font-weight:700;}
 #bulkFillPicker .bulk-clear{position:relative;min-height:42px;}
 #bulkFillPicker .bulk-clear input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;}
 #bulkFillPicker .bulk-clear:has(:checked){box-shadow:inset 0 0 0 1px var(--accent-deep);color:var(--accent-deep);font-weight:700;}
@@ -6502,7 +6514,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17J";
+const APP_VERSION = "2026.12.17K";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24920,12 +24932,92 @@ window.visualViewport?.addEventListener('scroll',placeBulkPicker);
 const nameSearch=bulkPicker.querySelector('.bulk-name-search'),clearSearch=nameSearch.querySelector('button');
 const nameHint=bulkPicker.querySelector('.bulk-name-hint'),choiceFooter=choiceError.parentElement;
 const foldName=CommunityFields.foldOption;
-let nameDraft=null;
+let nameDraft=null,bulkInitial=null;
+const bulkScope=bulkPicker.querySelector('[data-scope]');
+bulkScope.setAttribute('aria-live','polite');
+bulkScope.setAttribute('aria-atomic','true');
+function updateBulkScope(clear){
+ const d=bulkInitial;
+ if(d.clearing===clear)return;
+ d.clearing=clear;
+ if(clear){
+   bulkScope.textContent=d.field==='name'?'儲存後會清空 '+d.filled+' 筆社區名稱，戶別保留'
+     :'儲存後會清空所選的'+d.label+d.hint;
+ }else{
+   const mode=document.createElement('span');mode.className='bulk-mode';mode.textContent='多選模式';
+   bulkScope.replaceChildren(mode,' 已選 '+fillKeys.length+' 格'+d.hint);
+ }
+}
+// Keep the opening state separate from the query and the explicit replacement.
+// A partial indicator never makes an item checked, including the blank option.
+function showInitialMarks(show){
+ const d=bulkInitial;
+ if(d.showing===show)return;
+ d.showing=show;
+ for(const {line,radio,description} of d.partial){
+   line.toggleAttribute('data-partial',show);
+   const text=show?[description,'部分所選物件的原值'].filter(Boolean).join('，'):description;
+   if(text)radio.setAttribute('aria-description',text);else radio.removeAttribute('aria-description');
+ }
+}
+function syncBulkChoice(value){
+ const d=bulkInitial;
+ const original=value===null;
+ const selected=original?(nameDraft&&custom.value.trim()&&custom.value!==d.preview?null:d.common):value;
+ showInitialMarks(original);
+ for(const {radio} of d.options)radio.checked=radio.value===selected;
+ applyChoice.disabled=original||value===d.common||!!nameDraft?.composing;
+ updateBulkScope(value===''&&!applyChoice.disabled&&!!nameDraft);
+}
+function displayBulkValue(value){
+ // The editable action is always the community part. A single existing unit
+ // remains visible for context but is never sent to the community-only writer.
+ return value&&bulkInitial.suffix?value+bulkInitial.suffix:value;
+}
+function showBulkOrigin(){
+ const d=bulkInitial;
+ const preview=!d.many&&d.field==='note'&&d.notePreview;
+ custom.value=d.many||preview?'':d.preview;
+ custom.placeholder=d.many?'多筆物件':preview||d.prompt;
+ custom.toggleAttribute('data-many',d.many);
+ if(nameDraft)nameDraft.value=null;
+ syncBulkChoice(null);
+ clearSearch.hidden=!custom.value;
+}
+function readBulkInitial(field,searchable,byId){
+ const many=fillKeys.length>1,current=new Set();
+ let preview='',suffix='',notePreview='',filled=0;
+ for(const k of fillKeys){
+   const item=byId.get(JSON.parse(k)[0]);
+   if(!item)return null;
+   const value=field==='name'?namedCommunity(item):field==='mainPlus'?String(PropertyCore.areaValue(item,field)):plain(item,field);
+   current.add(searchable?value.trim():value);
+   if(value.trim())filled++;
+   if(!many){
+     preview=value;
+     if(field==='name'){
+       preview=String(item.name||'').trim();
+       suffix=preview.match(/[／/].*$/)?.[0]||'';
+     }else if(field==='note'){
+       // Rich, multi-line text must not round-trip through a one-line input.
+       const raw=needSeg(item,needOrder(item)[0]);
+       if(raw!==value||/[\r\n\u00a7\u200b]|~~/.test(value)){
+         notePreview=value.replace(/[\u00a7\u200b]|~~/g,'').replace(/\r?\n/g,' ').trim();
+         preview='';
+       }
+     }
+   }
+ }
+ return {field,many,current,common:current.size===1?current.values().next().value:null,
+         preview,suffix,notePreview,filled,options:[],partial:[],showing:false};
+}
 function setNameStatus(message=''){
  nameHint.replaceChildren(message);nameHint.hidden=!message;
  clearSearch.hidden=!custom.value;
  choiceError.textContent='';
- applyChoice.disabled=nameDraft.composing||nameDraft.value===null;
+ syncBulkChoice(nameDraft.value);
+ if(nameDraft.value==='')custom.placeholder='—';
+ else custom.placeholder=bulkInitial.many?'多筆物件':bulkInitial.prompt;
 }
 function searchBulkOptions(){
  const d=nameDraft,rows=d.rows.filter(r=>r.radio.value);
@@ -24933,7 +25025,6 @@ function searchBulkOptions(){
  const {value,hint,partial,isNew}=CommunityFields.matchOptions(d.field,rows,custom.value,true,null,d.composing);
  d.value=value;
  blank.line.hidden=!!custom.value.trim();
- for(const {radio} of d.rows)radio.checked=radio.value===value;
  setNameStatus(isNew?CommunityFields.newValueMessage(value):hint);
  if(partial){
    const b=document.createElement('button');b.className='fo-use-query';b.type='button';
@@ -24955,17 +25046,17 @@ function pickBulkOption(raw){
  if(d.field==='parkingCount')value=PropertyCore.parkingCount(value);
  custom.value=d.value=value;
  const fresh=value&&!d.rows.some(r=>r.radio.value===value);
- for(const {radio} of d.rows)radio.checked=radio.value===value;
- setNameStatus(!value?'儲存後會清空所選的'+d.label+'。':fresh?CommunityFields.newValueMessage(value):'');
+ setNameStatus(fresh?CommunityFields.newValueMessage(value):'');
 }
 
 function searchBulkNames(){
  if(!nameDraft.isName){searchBulkOptions();return;}
- const query=custom.value.trim(),key=foldName(query),bad=/[／/]/.test(query);
+ const raw=custom.value.trim(),suffix=bulkInitial.suffix;
+ const query=suffix&&raw.endsWith(suffix)?raw.slice(0,-suffix.length).trim():raw;
+ const key=foldName(query),bad=/[／/]/.test(query);
  let count=0,exact=null,similar=[];
  for(const {line,radio,label,folded} of nameDraft.rows){
    const name=radio.value;
-   radio.checked=false;
    if(!name){line.hidden=!!query;continue;}
    const start=folded.indexOf(key);
    line.hidden=bad||start<0;if(line.hidden)continue;
@@ -24977,7 +25068,6 @@ function searchBulkNames(){
  }
  // 搜尋片段不會直接新增；完全相符時沿用清單中的原名。
  if(!exact&&similar.length===1)exact=similar[0];
- if(exact)exact.checked=true;
  nameDraft.value=exact?exact.value:!bad&&query&&!count?query:null;
  let hint='';
  if(!nameDraft.composing){
@@ -25026,20 +25116,20 @@ function openBulkFill(f){
  applyChoice.textContent=searchable?'儲存':'套用';
  const shared=['planUnit','area'].includes(f);
  const hint=shared?'，同社區的物件會同步更新':f==='name'?'，保留每筆原有戶別':'';
- bulkPicker.querySelector('[data-scope]').textContent=searchable?'多選模式 已選 '+fillKeys.length+' 格'+hint:'多選模式 已選'+fillKeys.length+'格'+hint;
+
  const isLink=f==='links';
  const values=isLink?[{name:'無連結'}]:CommunityFields.getOptions(f);
  if(nameDraft)nameDraft.known=new Set(values.map(o=>o.name));
  const byId=new Map(fillBase.map(it=>[it.id,it]));
- const current=new Set(fillKeys.map(k=>{
-   const item=byId.get(JSON.parse(k)[0]);
-   return f==='name'?namedCommunity(item):plain(item,f);
- }));
+ bulkInitial=readBulkInitial(f,searchable,byId);
+ if(!bulkInitial){nameDraft=null;report('欄位或物件已變更，請重新選取');return;}
+ bulkInitial.label=label;bulkInitial.hint=hint;
+ const {current}=bulkInitial;
  choices.replaceChildren();listFrame.hidden=!choiceLabel;
  for(const opt of choiceLabel?[{name:''},...values]:[]){
    const line=document.createElement('label');line.className=opt.name?'bulk-value':'fo-clear bulk-clear';
    const radio=document.createElement('input');radio.type='radio';radio.name='bulk-choice';
-   radio.value=opt.name;radio.checked=current.size===1&&current.has(opt.name);
+   radio.value=opt.name;
    if(!opt.name)radio.setAttribute('aria-label',isName?'清空社區名稱，保留戶別':'留白');
    line.append(radio);
    if(searchable){
@@ -25066,38 +25156,61 @@ function openBulkFill(f){
      else dot.classList.add('uncolored');
      line.append(dot);
    }
+   bulkInitial.options.push({line,radio});
+   if(current.size>1&&current.has(opt.name))bulkInitial.partial.push({line,radio,description:radio.getAttribute('aria-description')});
    choices.append(line);
  }
  custom.value='';custom.inputMode=f==='parkingCount'?'numeric':'text';
  custom.placeholder=searchable?'輸入或搜尋'+label:isLink?'輸入網址／檔案路徑／資料夾路徑':'填入內容';
+ bulkInitial.prompt=custom.placeholder;
  custom.setAttribute('aria-label',custom.placeholder);
  if(choiceLabel)custom.maxLength=f==='parkingCount'?5000:isLink?524288:80;
  else custom.removeAttribute('maxlength');
- choiceError.textContent='';applyChoice.disabled=!!choiceLabel&&!choices.querySelector(':checked');
- if(searchable)searchBulkNames();
- bulkPicker.showModal();placeBulkPicker();choices.scrollTop=0;refreshChoiceHints();
+ choiceError.textContent='';
+ showBulkOrigin();
+ bulkPicker.showModal();placeBulkPicker();choices.scrollTop=0;
+ const marker=choices.querySelector('.bulk-value:has(input:checked),.bulk-value[data-partial]');
+ if(marker){
+   const box=marker.getBoundingClientRect(),list=choices.getBoundingClientRect();
+   if(box.bottom>list.bottom-20)choices.scrollTop=box.top-list.top-(list.height-box.height)/2;
+ }
+ refreshChoiceHints();
  if(searchable){
    bulkPicker.style.setProperty('--name-top',(-bulkPicker.offsetHeight/2)+'px');
-   if(matchMedia('(pointer:fine)').matches)custom.focus({preventScroll:true});
  }
- if(!choiceLabel)custom.focus({preventScroll:true});
+ if(!choiceLabel||searchable&&matchMedia('(pointer:fine)').matches){
+   custom.focus({preventScroll:true});
+   if(custom.value)custom.select();
+ }
 }
 choices.onchange=e=>{
  if(nameDraft){
    if(!nameDraft.isName){pickBulkOption(e.target.value);return;}
-   custom.value=nameDraft.value=e.target.value;
-   setNameStatus(custom.value?'':'儲存後會清空 '+nameDraft.count+' 筆社區名稱，戶別保留。');
+   nameDraft.value=e.target.value;custom.value=displayBulkValue(nameDraft.value);
+   setNameStatus();
    return;
  }
- custom.value='';choiceError.textContent='';applyChoice.disabled=false;
+ custom.value='';choiceError.textContent='';custom.placeholder=e.target.value||'—';
+ syncBulkChoice(e.target.value);
 };
 custom.oninput=()=>{
  if(nameDraft){searchBulkNames();return;}
- const selected=choices.querySelector(':checked');if(selected)selected.checked=false;
- choiceError.textContent='';applyChoice.disabled=!listFrame.hidden&&!custom.value.trim();
+ choiceError.textContent='';
+ custom.placeholder=bulkInitial.many?'多筆物件':bulkInitial.prompt;
+ // An empty URL query is not a request to clear. Use the explicit blank radio.
+ const v=custom.value.trim();
+ if(bulkInitial.field==='links')syncBulkChoice(v||null);
+ else applyChoice.disabled=v===bulkInitial.common||(!v&&(bulkInitial.many||!!bulkInitial.notePreview));
 };
 bulkPicker.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>bulkPicker.close());
-bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open){nameDraft=null;if(menu.hidden)hideMenu(true);}});
+// Both directions dismiss just this draft. Keep radio inputs swipeable, including the blank row.
+let bulkComposing=false;
+custom.addEventListener('compositionstart',()=>{bulkComposing=true;});
+custom.addEventListener('compositionend',()=>{bulkComposing=false;});
+bulkPicker.addEventListener('close',()=>{bulkComposing=false;});
+bindTablePanelSwipe(bulkPicker,()=>bulkPicker.open&&!ChoiceOrder.active,()=>bulkPicker.close(),true,
+  target=>target!==custom&&!bulkComposing&&!nameDraft?.composing);
+bulkPicker.addEventListener('close',()=>{if(!bulkPicker.open){nameDraft=null;bulkInitial=null;if(menu.hidden)hideMenu(true);}});
 bulkPicker.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&(nameDraft?.composing||e.isComposing||e.keyCode===229)){e.stopPropagation();e.preventDefault();}
 });
