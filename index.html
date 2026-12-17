@@ -645,13 +645,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .tabs-row{display:flex;align-items:center;gap:8px;padding:12px 18px 0;}
   .tabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px;margin:-4px -2px;}   /* 給焦點外光一點空間,避免被裁 */
   .tabs::-webkit-scrollbar{display:none;}
-  .filter-tab-nav{display:flex;flex:none;gap:2px;}
-  .filter-tab-nav[hidden]{display:none;}
-  .filter-tab-nav button{width:28px;height:32px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-soft);font:inherit;cursor:pointer;}
-  .filter-tab-nav button:disabled{opacity:.4;cursor:default;}
-  .filter-tab-nav svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none;}
-  #tabs{user-select:none;}
-  #tabs.is-dragging,#tabs.is-dragging .tab{cursor:grabbing;}
+  #tabs,#allListTab{user-select:none;}
+  .tabs-row.is-dragging,.tabs-row.is-dragging .tab{cursor:grabbing;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
     color:var(--ink-soft);padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation;
     transition:background .15s ease,border-color .15s ease,color .15s ease;}
@@ -4046,7 +4041,31 @@ const protectRepeatPress=(()=>{
 #bulkCount,#bulkTouch{font:inherit;font-size:.8rem;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 9px;white-space:nowrap;cursor:pointer}
 #bulkCount .bulk-actions-label,#bulkCount[hidden],#bulkTouch,#listCountSpace.bulk-counting #listCount{display:none}
 @media(pointer:coarse){
- .table-tools #bulkTouch:not([hidden]){display:inline-block}
+ #app.table-mode .search #bulkTouch:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-height:38px;min-width:54px;padding:0 7px;border-radius:10px;
+  font-size:.88rem;font-weight:600;line-height:1.25;
+ }
+ #app.table-mode .search:has(#bulkTouch:not([hidden])){gap:6px}
+ #app.table-mode .search:has(#bulkTouch:not([hidden])) #search:placeholder-shown{padding-right:8px}
+ /* Keep the search actions stationary while a pasted URL is recognised. */
+ @media(max-width:600px){
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .search-help-btn{flex-basis:32px;width:32px}
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .add-obj{padding-inline:16px}
+ }
+ @media(max-width:412px){
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .url-search-mode{font-size:0}
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .url-search-mode:after{content:"網址";font-size:.69rem}
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .url-search-active #search{padding-left:44px}
+ }
+ @media(max-width:380px){
+  #listCountSpace #bulkCount .bulk-actions-label{font-size:0;gap:0}
+  #listCountSpace #bulkCount:not([hidden]){gap:4px;padding-inline:6px;font-size:.79rem}
+ }
+ @media(max-width:360px){
+  #app.table-mode .search:has(#bulkTouch:not([hidden])){gap:4px}
+  #app.table-mode .search:has(#bulkTouch:not([hidden])) .add-obj{padding-inline:8px}
+ }
  #bulkCount:not([hidden]){display:inline-flex;align-items:center;gap:6px;min-height:38px;background:var(--ink);color:var(--card);border-color:var(--ink);}
  #bulkCount .bulk-actions-label{display:inline-flex;align-items:center;gap:4px;font-weight:700;}
  #bulkCount .bulk-actions-label::after{content:'';width:0;height:0;border:3px solid transparent;border-bottom:0;border-top-color:currentColor;}
@@ -4642,10 +4661,6 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
       <div class="tabs-row">
         <div class="tabs" id="tabs">
           <button type="button" id="allListTab" class="tab active" data-cat="" aria-pressed="true">全部</button>
-        </div>
-        <div class="filter-tab-nav" id="filterTabNav" hidden>
-          <button type="button" aria-label="向左捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
-          <button type="button" aria-label="向右捲動篩選列" aria-controls="tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
         </div>
         <button class="cat-manage" id="catManage" aria-label="社區／重劃區管理" title="社區／重劃區管理" aria-haspopup="dialog" aria-controls="catBg"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 2v14M2 9h14"/></svg></button>
       </div>
@@ -6516,7 +6531,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17N";
+const APP_VERSION = "2026.12.17O";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11307,54 +11322,61 @@ document.getElementById("cats").addEventListener("click", e => {
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); });
 document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList("",{district:""}); searchEl.focus(); });
-// Desktop navigation for overflowing filter tabs. Touch and horizontal wheel gestures stay native.
+// Scroll only this strip. The current filter and the statistics pager stay independent.
 function bindFilterTabScrolling(strip){
-  const nav=document.getElementById('filterTabNav'),prev=nav.firstElementChild,next=nav.lastElementChild;
-  const desktop=desktopFilterPointer;
-  const maxOffset=()=>strip.scrollWidth-strip.clientWidth;
-  function updateEnds(){
-    if(nav.hidden)return;
-    prev.disabled=strip.scrollLeft<=1;
-    next.disabled=strip.scrollLeft>=maxOffset()-1;
-  }
-  function updateLayout(){
-    const reserved=nav.hidden?0:nav.offsetWidth+parseFloat(getComputedStyle(strip.parentElement).columnGap);
-    nav.hidden=viewMode==="card" || !desktop.matches || !strip.clientWidth || maxOffset()<=reserved+1;
-    updateEnds();
-  }
-  for(const [button,direction] of [[prev,-1],[next,1]]){
-    button.addEventListener('click',()=>{strip.scrollLeft+=direction*Math.max(1,strip.clientWidth-24);updateEnds();});
-  }
-  new ResizeObserver(updateLayout).observe(strip);
-  new MutationObserver(updateLayout).observe(strip,{childList:true});
-  document.fonts.ready.then(updateLayout);
-  desktop.addEventListener('change',()=>{renderDistrictTabs();updateLayout();});
-  strip.addEventListener('scroll',updateEnds,{passive:true});
+  const row=strip.parentElement;
+  desktopFilterPointer.addEventListener('change',()=>renderDistrictTabs());
   strip.addEventListener('wheel',event=>{
-    if(!desktop.matches||event.ctrlKey||event.shiftKey||event.deltaX||!event.deltaY)return;
+    if(!desktopFilterPointer.matches||event.ctrlKey||event.shiftKey||event.deltaX||!event.deltaY)return;
     const scale=event.deltaMode===1?16:event.deltaMode===2?strip.clientWidth:1;
     const before=strip.scrollLeft;
     strip.scrollLeft+=event.deltaY*scale;
     if(strip.scrollLeft!==before)event.preventDefault();
   },{passive:false});
-  let drag=null,blockClick=false;
-  strip.addEventListener('pointerdown',event=>{
+
+  let cancel,blockClick=false;
+  row.addEventListener('pointerdown',event=>{
+    cancel?.();
     blockClick=false;
-    if(event.pointerType!=='mouse'||event.button!==0||maxOffset()<=1)return;
-    drag={id:event.pointerId,x:event.clientX,left:strip.scrollLeft};
-  });
-  strip.addEventListener('pointermove',event=>{
-    if(!drag||drag.id!==event.pointerId)return;
-    if(!(event.buttons&1)){drag=null;return;}
-    const dx=event.clientX-drag.x;
-    if(!blockClick && Math.abs(dx)<5)return;
-    if(!blockClick){blockClick=true;strip.setPointerCapture(event.pointerId);strip.classList.add('is-dragging');}
-    strip.scrollLeft=drag.left-dx;
-  });
-  function end(){drag=null;strip.classList.remove('is-dragging');}
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])strip.addEventListener(type,end);
-  strip.addEventListener('click',event=>{
-    if(blockClick&&event.detail){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}
+    if(event.pointerType!=='mouse'||event.button!==0||!event.isPrimary||
+       event.target.closest('#catManage')||strip.scrollWidth<=strip.clientWidth+1)return;
+    if(event.target===row){
+      const box=strip.getBoundingClientRect();
+      const first=row.querySelector('#allListTab')?.getBoundingClientRect();
+      if(event.clientY<box.top||event.clientY>box.bottom||
+         event.clientX<Math.min(first?.left??box.left,box.left)||event.clientX>box.right)return;
+    }
+    const id=event.pointerId,x=event.clientX,start=strip.scrollLeft;
+    const listeners=new AbortController(),opts={capture:true,signal:listeners.signal};
+    function end(){
+      listeners.abort();
+      if(row.hasPointerCapture(id))row.releasePointerCapture(id);
+      row.classList.remove('is-dragging');
+      cancel=null;
+    }
+    cancel=end;
+    // Listen outside the strip as well: the first fast movement may already be past its edge.
+    window.addEventListener('pointermove',e=>{
+      if(e.pointerId!==id)return;
+      if(!(e.buttons&1)){end();return;}
+      const dx=e.clientX-x;
+      if(!blockClick){
+        if(Math.abs(dx)<5)return;
+        blockClick=true;
+        row.setPointerCapture(id);
+        row.classList.add('is-dragging');
+      }
+      strip.scrollLeft=start-dx;
+    },opts);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      window.addEventListener(type,e=>{if(e.pointerId===id)end();},opts);
+    }
+    window.addEventListener('blur',end,{signal:listeners.signal});
+    window.addEventListener('pagehide',end,opts);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)end();},opts);
+  },true);
+  row.addEventListener('click',e=>{
+    if(blockClick&&e.detail){blockClick=false;e.preventDefault();e.stopImmediatePropagation();}
   },true);
 }
 bindFilterTabScrolling(filterTabStrip);
@@ -24381,8 +24403,8 @@ const countText=document.createTextNode('');selectedCount.append(countText);
 actionsLabel.className='bulk-actions-label';actionsLabel.textContent='操作';badge.append(selectedCount,actionsLabel);
 const counter=document.getElementById('listCountSpace');counter.append(badge);
 const touch=document.createElement('button');
-touch.id='bulkTouch';touch.type='button';touch.textContent='多選';
-document.querySelector('.table-setup-tools').append(touch);
+touch.id='bulkTouch';touch.type='button';touch.textContent='多選';touch.setAttribute('aria-controls','tableWrap');
+document.getElementById('fab').before(touch);
 const exitButton=document.createElement('button');
 exitButton.id='bulkDesktopExit';exitButton.type='button';exitButton.hidden=true;
 exitButton.textContent='多選關閉';exitButton.title='點擊退出多選';
@@ -24446,9 +24468,8 @@ function paintControls(){
  if(badge.hidden===!!selection.size)badge.hidden=!selection.size;
  if(exitButton.hidden===active)exitButton.hidden=!active;
  if(touch.hidden===ready)touch.hidden=!ready;
- const count='已選 '+selection.size+' 格',label=touchSelecting?'結束多選':'多選';
+ const count='已選 '+selection.size+' 格';
  if(selection.size&&countText.data!==count)countText.data=count;
- if(touch.textContent!==label)touch.textContent=label;
  if(touch.getAttribute('aria-pressed')!==String(touchSelecting))touch.setAttribute('aria-pressed',String(touchSelecting));
 }
 function toggleCell(k,td){
