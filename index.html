@@ -4103,9 +4103,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #fieldOptionMenu .fo-values{min-height:44px;overflow-y:auto;overscroll-behavior:contain}
 #bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
-#bulkFillScope .bulk-mode,#bulkFillScope .bulk-clear-verb{color:var(--accent-deep);}
-#bulkFillScope .bulk-mode{font-weight:700;}
-#bulkFillScope .bulk-clear-verb{white-space:nowrap;}
+#bulkFillScope .bulk-mode{color:var(--accent-deep);font-weight:700;}
+#bulkFillScope .bulk-clear-verb{color:#D32F2F;white-space:nowrap;}
+[data-theme="dark"] #bulkFillScope .bulk-clear-verb{color:#FF8080;}
 #bulkFillPicker .fo-input[data-many]::placeholder{color:var(--ink-soft);opacity:1;}
 /* Partial membership is informative only, never a radio selection or a submitted value. */
 #bulkFillPicker .bulk-value[data-partial] input,
@@ -6516,7 +6516,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17L";
+const APP_VERSION = "2026.12.17M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
