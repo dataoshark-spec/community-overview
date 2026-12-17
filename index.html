@@ -4103,7 +4103,9 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #fieldOptionMenu .fo-values{min-height:44px;overflow-y:auto;overscroll-behavior:contain}
 #bulkFillPicker .bulk-value{display:grid;grid-template-columns:12px minmax(0,1fr) 14px;align-items:center;column-gap:7px;min-height:42px;padding:0 9px;cursor:pointer;overflow-wrap:anywhere;}
 #bulkFillPicker .bulk-value input{appearance:none;margin:0;background:transparent;cursor:pointer;}
-#bulkFillScope .bulk-mode{color:var(--accent-deep);font-weight:700;}
+#bulkFillScope .bulk-mode,#bulkFillScope .bulk-clear-verb{color:var(--accent-deep);}
+#bulkFillScope .bulk-mode{font-weight:700;}
+#bulkFillScope .bulk-clear-verb{white-space:nowrap;}
 #bulkFillPicker .fo-input[data-many]::placeholder{color:var(--ink-soft);opacity:1;}
 /* Partial membership is informative only, never a radio selection or a submitted value. */
 #bulkFillPicker .bulk-value[data-partial] input,
@@ -6514,7 +6516,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17K";
+const APP_VERSION = "2026.12.17L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24941,8 +24943,10 @@ function updateBulkScope(clear){
  if(d.clearing===clear)return;
  d.clearing=clear;
  if(clear){
-   bulkScope.textContent=d.field==='name'?'儲存後會清空 '+d.filled+' 筆社區名稱，戶別保留'
-     :'儲存後會清空所選的'+d.label+d.hint;
+   const verb=document.createElement('span');
+   verb.className='bulk-clear-verb';verb.textContent='會清空';
+   const target=d.field==='name'?d.filled+' 筆社區名稱，戶別保留':'所選的'+d.label+d.hint;
+   bulkScope.replaceChildren('儲存後 ',verb,' '+target);
  }else{
    const mode=document.createElement('span');mode.className='bulk-mode';mode.textContent='多選模式';
    bulkScope.replaceChildren(mode,' 已選 '+fillKeys.length+' 格'+d.hint);
