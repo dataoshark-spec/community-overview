@@ -1025,6 +1025,21 @@ async function openCommunityTarget(value,showOpenNotice=false){
   /* link-none:end */
   .link-f input{width:100%;box-sizing:border-box;transition:font-size .15s ease;}
   .link-group.collapsed .link-f input{text-overflow:ellipsis;font-size:.85em;}   /* 收合時窄框:文字縮小、過長網址尾端省略;展開恢復原大小 */
+  #modalBg .form-choice-control[data-prompt]:not([data-choice-preview]):has(> input[value=""])::before{
+    content:attr(data-prompt);position:absolute;left:11px;right:24px;top:50%;transform:translateY(-50%);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft);pointer-events:none;
+    font-size:.95rem;font-weight:400;
+  }
+  #modalBg .form-row-four .form-choice-control[data-prompt]:not([data-choice-preview]):has(> input[value=""])::before{
+    left:clamp(4px,1.5vw,10px);right:17px;font-size:clamp(12px,3.3vw,14px);
+  }
+  @media(max-width:379px){
+    #modalBg .form-choice-control[data-prompt]:not([data-choice-preview]):has(> input[value=""])::before{content:"選擇";}
+  }
+  #modalBg .card-name-control{position:relative;min-width:0;}
+  #modalBg #f_name{width:100%;min-width:0;padding-right:34px;text-overflow:ellipsis;}
+  #modalBg #cardNameOptions{pointer-events:auto;cursor:pointer;background:transparent;border:0;padding:0;width:32px;border-radius:8px;}
+  #cardNameOptions[aria-expanded=true]::after{transform:translate(-50%,-75%) rotate(180deg);}
   #modalBg .name-floor-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr);}
   #modalBg .form-note-field{display:flex;flex-direction:column;gap:5px;}
   .row2.tel-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);}            /* 承辦:電話 = 1:2 */
@@ -1770,6 +1785,14 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .dtl-tel svg{width:15px;height:15px;flex:none;}
   .form-website{display:grid;gap:5px;min-width:0}
   .form-website-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .form-website-head label{flex:none}
+  .form-website-head #f_websiteName{flex:1 1 0;min-width:0;padding:7px 9px;font-size:.9rem}
+  .form-website-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .form-website-actions button.lp-btn{padding:5px 2px;min-height:36px}
+  @media (pointer:coarse){
+    .form-website-actions button.lp-btn{min-height:44px}
+    .form-website-head #f_websiteName{font-size:1rem;min-height:44px}
+  }
   .modal-body .form-website-none{flex-direction:row;align-items:center;font-weight:400}
   .modal-body .form-website-none input{width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent-deep)}
   .dtl-cell[data-community-field="links"] > .dtl-v{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -4267,6 +4290,7 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 #miniColorDialog footer [data-mini-apply] {background:var(--ink);color:var(--card);border-color:var(--ink);}
 @media(pointer:coarse){#miniColorDialog footer button {min-height:42px;}}
 .fo-mobile-backdrop{display:none;position:fixed;inset:0;z-index:12499;touch-action:none;background:#152f355c;}
+.fo-mobile-backdrop:has(+ #fieldOptionMenu.show[data-card-name]),
 .fo-mobile-backdrop:has(+ #fieldOptionMenu.show[data-category-case]){display:block;}
 #fieldOptionMenu.show[data-category-case]{transform:translate(-50%,-50%);}
 @media(max-width:819px){
@@ -4766,12 +4790,18 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
           </div>
         </div>
         <div class="row2 name-floor-row">
-          <label>案名<input id="f_name" autocomplete="off"></label>
+          <div class="form-choice-field">
+            <label for="f_name">案名</label>
+            <div class="card-name-control">
+              <input id="f_name" autocomplete="off" aria-haspopup="dialog" aria-controls="fieldOptionMenu" aria-expanded="false" aria-keyshortcuts="Alt+ArrowDown">
+              <button type="button" id="cardNameOptions" class="form-choice-arrow" aria-label="選擇或管理社區名稱" aria-haspopup="dialog" aria-controls="fieldOptionMenu" aria-expanded="false"></button>
+            </div>
+          </div>
           <label>樓層<input id="f_floor"></label>
         </div>
         <label>門牌<input id="f_addr"></label>
         <div class="row3">
-          <label>售價<input id="f_price" type="number" inputmode="decimal" min="0" step="any"></label>
+          <label>售價<input id="f_price" type="text" inputmode="decimal"></label>
           <label>底價<input id="f_floorPrice" inputmode="decimal"></label>
           <label>成本<input id="f_cost" inputmode="decimal"></label>
         </div>
@@ -4781,14 +4811,31 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
           <label>主建<input id="f_mainArea" inputmode="decimal"></label>
           <label>附屬<input id="f_ancillaryArea" inputmode="decimal"></label>
         </div>
+        <div class="row3">
+          <div class="form-choice-field">
+            <label id="label_parkingType" for="f_parkingType">車類</label>
+            <div class="form-choice-control"><input id="f_parkingType" type="button" data-options-for="parkingType" aria-labelledby="label_parkingType f_parkingType" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
+          </div>
+          <div class="form-choice-field">
+            <label id="label_parkingCount" for="f_parkingCount">車數</label>
+            <div class="form-choice-control"><input id="f_parkingCount" type="button" data-options-for="parkingCount" aria-labelledby="label_parkingCount f_parkingCount" aria-haspopup="dialog" aria-expanded="false" aria-controls="form-choice-options"><span class="form-choice-arrow" aria-hidden="true"></span></div>
+          </div>
+          <label>車坪<input id="f_parkingArea" inputmode="decimal"></label>
+        </div>
         <div class="row2 tel-row">
           <label>承辦<input id="f_agent"></label>
           <label>電話<input id="f_tel" inputmode="tel"></label>
         </div>
         <label>公司<input id="f_store"></label>
         <div class="form-website">
-          <div class="form-website-head"><label for="f_website">網址</label><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
+          <div class="form-website-head"><label for="f_website">網址</label><input id="f_websiteName" aria-label="此物件的連結名稱" placeholder="連結名稱" maxlength="20" autocomplete="off"><label class="form-website-none"><input type="checkbox" id="f_websiteNone">無連結</label></div>
           <input id="f_website" type="text" inputmode="url" maxlength="5000" autocapitalize="none" spellcheck="false" placeholder="輸入網址／檔案路徑／資料夾路徑">
+          <div class="form-website-actions">
+            <button type="button" class="lp-btn" id="fwClear" aria-label="清空連結">清空</button>
+            <button type="button" class="lp-btn" id="fwPaste" aria-label="貼上連結">貼上</button>
+            <button type="button" class="lp-btn" id="fwCopy" aria-label="複製連結">複製</button>
+            <button type="button" class="lp-btn" id="fwOpen" aria-label="開啟連結">開啟</button>
+          </div>
         </div>
         <div class="form-note-field" role="group" aria-label="物件備註">
         <div class="f-need3">
@@ -6337,7 +6384,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17E";
+const APP_VERSION = "2026.12.17F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6523,7 +6570,7 @@ function buildFileName(d){
   return filename;
 }
 const COMMUNITY_UNITS = {
-  price:"萬", totalArea:"坪", mainPlus:"坪", mainArea:"坪", ancillaryArea:"坪", floorPrice:"萬", cost:"萬"
+  price:"萬", totalArea:"坪", mainPlus:"坪", mainArea:"坪", ancillaryArea:"坪", parkingCount:"個", parkingArea:"坪", floorPrice:"萬", cost:"萬"
 };
 function communityFieldLabel(field){
   return T_COLS[T_FIELDS.indexOf(field)];
@@ -11731,21 +11778,61 @@ document.addEventListener("keydown", e => {
 
 // ---- Add / Edit / Delete ----
 const modalBg = document.getElementById("modalBg");
-const FORM_INPUT_KEYS = T_FIELDS.filter(field => !["note","links","parkingType","parkingCount","parkingArea"].includes(field));
+const FORM_INPUT_KEYS = T_FIELDS.filter(field => !["note","links"].includes(field));
 const F = Object.fromEntries([...FORM_INPUT_KEYS,"note","note2","note3","t1","t2","t3"].map(k=>[k,document.getElementById("f_"+k)]));
 const propertyUrlKey = linkUrlField(COMMUNITY_PROPERTY_LINK_SLOT);
 const propertyNoneKey = "linkNone" + COMMUNITY_PROPERTY_LINK_SLOT;
 const websiteInput = document.getElementById("f_website");
 const websiteNone = document.getElementById("f_websiteNone");
-websiteNone.addEventListener("change", () => { websiteInput.disabled = websiteNone.checked; });
+const propertyNameKey="linkName"+COMMUNITY_PROPERTY_LINK_SLOT;
+const propertyBaseNameKey="linkBaseName"+COMMUNITY_PROPERTY_LINK_SLOT;
+const websiteName=document.getElementById("f_websiteName");
+const websiteClear=document.getElementById("fwClear"), websitePaste=document.getElementById("fwPaste");
+const websiteCopy=document.getElementById("fwCopy"), websiteOpen=document.getElementById("fwOpen");
+let websiteSource={}, websiteGeneration=0;
+function refreshFormWebsite(){
+  websiteGeneration++;
+  const raw=websiteInput.value.trim(), none=websiteNone.checked, empty=none||!raw;
+  websiteInput.disabled=websitePaste.disabled=none;
+  websiteClear.disabled=websiteCopy.disabled=websiteOpen.disabled=websiteName.disabled=empty;
+  const path=localLinkPath(raw);
+  const kind=path?(websitePathLabels.get(path.toLowerCase())||(!/[\\/]$/.test(raw.replace(/"$/,''))&&/\.[^\\.\s]+$/.test(path)?"檔案":"資料夾")):
+    raw&&isRecognizedWebAddress(raw,lookupWebUrl(safeUrl(raw)))?"網址":"";
+  websiteName.placeholder=kind&&!none?"連結名稱（"+kind+"）":"連結名稱";
+}
+websiteNone.addEventListener("change",refreshFormWebsite);
+websiteInput.addEventListener("input",refreshFormWebsite);
+function setFormWebsite(value){
+  websiteInput.value=value;
+  websiteInput.dispatchEvent(new Event("input",{bubbles:true}));
+  websiteInput.focus();
+}
+websiteClear.addEventListener("click",()=>{websiteName.value="";setFormWebsite("");});
+websitePaste.addEventListener("click",async()=>{
+  const generation=++websiteGeneration;
+  const current=()=>generation===websiteGeneration&&modalBg.classList.contains("open")&&!websiteNone.checked;
+  try{
+    const text=(await navigator.clipboard.readText()).trim();
+    if(!current())return;
+    if(text&&text.length<=websiteInput.maxLength){setFormWebsite(text);return;}
+  }catch{}
+  if(current()){websiteInput.focus();toast("請在網址欄位手動貼上");}
+});
+websiteCopy.addEventListener("click",()=>copyWebsiteText(websiteInput.value.trim(),websiteInput));
+websiteOpen.addEventListener("click",()=>openCommunityTarget(websiteInput.value.trim(),true));
 function formWebsiteValues(){
-  return {[propertyUrlKey]:websiteInput.value.trim(), [propertyNoneKey]:websiteNone.checked};
+  const slot=COMMUNITY_PROPERTY_LINK_SLOT,url=websiteInput.value.trim();
+  const label=linkName(websiteSource,slot);
+  const names=linkNameEditValues(websiteSource,slot,websiteName.value.trim()||linkDefaultName(slot),label,url);
+  return {[propertyUrlKey]:url, [propertyNoneKey]:websiteNone.checked,...names};
 }
 let formCategoryKey = "";
 function fillFormInputs(record){
   websiteInput.value = record?.[propertyUrlKey] ?? "";
   websiteNone.checked = linkIsNone(record, COMMUNITY_PROPERTY_LINK_SLOT);
-  websiteInput.disabled = websiteNone.checked;
+  websiteSource=record||{};
+  websiteName.value=linkIsRenamed(record,COMMUNITY_PROPERTY_LINK_SLOT)?record[propertyNameKey]:"";
+  refreshFormWebsite();
   for(const key of FORM_INPUT_KEYS) F[key].value = record?.[key] ?? "";
   choiceButtons.forEach(resetFormChoiceView);
   for(const key of PropertyCore.areaTrio)F[key].setCustomValidity("");
@@ -11777,6 +11864,7 @@ function formInputValue(key){
   try{
     if(input.validity?.customError)throw new Error(input.validationMessage);
     if(input.validity?.badInput)throw new Error("請輸入有效數字");
+    if(key==="parkingCount")return PropertyCore.parkingCount(raw);
     return key==="price" ? PropertyCore.price(raw) : PropertyCore.tableDecimal(raw,key==="mainPlus"&&F.mainPlus.readOnly?10002:5000);
   }catch(error){
     const label=T_COLS[T_FIELDS.indexOf(key)];
@@ -11906,7 +11994,7 @@ let activeChoice = null, choiceDraft = null;
 // A value created in this form has no catalog row until the whole record is saved.
 const formChoiceTints=new Map();
 function restoreChoiceTints(saved){
-  for(const field of ['planUnit','area','layout','status']){
+  for(const field of ['planUnit','area','layout','status','parkingType','parkingCount']){
     const t=saved?.[field];
     if(!t?.name||t.name!==F[field].value||!/^#[a-f0-9]{6}$/i.test(t.hex)||!Number.isInteger(t.alpha)||t.alpha<0||t.alpha>100)continue;
     const entry={name:t.name,hex:t.hex,alpha:t.alpha};
@@ -12077,13 +12165,13 @@ function categoryAction(root,{field,label,name,deleting=false,draft=false,staged
   tip.id=prefix+'Note';error.id=prefix+'Error';
   root.setAttribute('aria-describedby',[caption.id,current.id,tip.id].join(' '));
   if(input)input.setAttribute('aria-describedby',error.id);
+  if(input&&field==='parkingCount'){input.inputMode='numeric';input.maxLength=5000;}
   confirm.textContent=deleting?'確認刪除':'確認改名';
   confirm.disabled=many||!deleting;
   if(table){
     if(deleting)confirm.dataset.confirmOptionDelete='';
     else{
       input.dataset.renameInput='';confirm.dataset.saveName='';
-      if(field==='parkingCount'){input.inputMode='numeric';input.maxLength=5000;}
     }
   }
   if(staged)confirm.dataset.submit='';
@@ -12228,6 +12316,12 @@ function deleteCardChoice(button,name){
   };
   closeFormChoice();document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
 }
+function cardChoiceName(field,input,feedback){
+  const raw=input.value.trim();
+  if(field!=='parkingCount')return raw;
+  try{return PropertyCore.parkingCount(raw);}
+  catch(e){feedback.textContent=e.message;return null;}
+}
 function manageChoice(button,oldName){
   const field=button.dataset.optionsFor;
   const base=managerSnapshot();
@@ -12239,14 +12333,15 @@ function manageChoice(button,oldName){
   const {input,confirm,cancel,close,error:feedback}=categoryAction(dialog,{field,label,name:oldName,usage:{itemCount:affected.length}});
   const composing=bindCategoryName(input,confirm,validate);
   function validate(){
-    const name=input.value.trim();
+    const name=cardChoiceName(field,input,feedback);
+    if(name===null){confirm.disabled=true;return;}
     const duplicate=known.some(entry=>entry.name!==oldName && choiceNameKey(entry.name)===choiceNameKey(name));
     feedback.textContent=name&&duplicate?"這個名稱已存在。":"";
     confirm.disabled=!name||choiceNameKey(name)===choiceNameKey(oldName)||duplicate;
   }
   confirm.onclick=()=>{
     if(!dialog.open||composing())return;validate();if(confirm.disabled)return;
-    const name=input.value.trim();
+    const name=cardChoiceName(field,input,feedback);
     const changes=affected.map(item=>({...item,[field]:name,updatedAt:Date.now()}));
     const ok=CommunityData.transaction(features=>{
       const catalog=managerCatalog(features)[field];
@@ -12310,7 +12405,9 @@ function manageDraftChoice(d,trigger){
   let composing=false;
   function validate(){
     if(!input)return;
-    const name=input.value.trim(),key=choiceNameKey(name);
+    const name=cardChoiceName(d.field,input,feedback);
+    if(name===null){confirm.disabled=true;return;}
+    const key=choiceNameKey(name);
     const duplicate=d.rows.some(r=>r!==entry&&choiceNameKey(r.name)===key);
     feedback.textContent=!composing&&duplicate?"這個名稱已存在。":"";
     confirm.disabled=composing||!name||key===choiceNameKey(entry.name)||duplicate;
@@ -12334,7 +12431,7 @@ function manageDraftChoice(d,trigger){
       feedback.textContent="選項已更新，請關閉後重新開啟。";
       confirm.disabled=true;return;
     }
-    const renamed=deleting?"":input.value.trim();
+    const renamed=deleting?"":cardChoiceName(d.field,input,feedback);
     const next=d.value!=null&&d.value!==entry.name?d.value:renamed;
     finish();
     if(deleting){
@@ -12371,7 +12468,7 @@ function renderFormChoice(raw, filter){
   const d=choiceDraft;
   if(!d)return;
   if(d.input.value!==raw)d.input.value=raw;
-  const {value,isNew,partial}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
+  const {value,isNew,partial,hint}=CommunityFields.matchOptions(d.field,d.rows,raw,filter,filter?null:raw,d.composing);
   // An empty search shows the current selection. Only an explicit dash can clear it.
   d.value=value;
   showFormChoicePreview(activeChoice,filter?null:value);
@@ -12388,7 +12485,8 @@ function renderFormChoice(raw, filter){
   d.message.textContent="";
   d.message.classList.remove("is-new");
   d.use.hidden=true;
-  if(partial){
+  if(hint)d.message.textContent=hint;
+  else if(partial){
     // Equivalent names imported with different spellings require an explicit pick.
     const key=CommunityFields.foldOption(raw.trim());
     if(d.rows.some(r=>r.folded===key))d.message.textContent="請選擇清單中的一項。";
@@ -12443,6 +12541,7 @@ function openFormChoice(button){
     message:choiceMenu.querySelector("[role=status]"),use:choiceMenu.querySelector(".fo-use-query")
   };
   d.input.placeholder=prompt;
+  if(field==='parkingCount'){d.input.inputMode='numeric';d.input.maxLength=5000;}
   d.input.setAttribute("aria-label",prompt);
   const names=new Set(known);
   for(const name of new Set(["",...names,original])){
@@ -12505,6 +12604,7 @@ ChoiceOrder.bind(choiceMenu,'[data-card-value][aria-keyshortcuts]',(row,block)=>
   ChoiceOrder.open(d.field,names,commit,row.dataset.cardValue,block);
 });
 for(const button of choiceButtons){
+  button.parentElement.dataset.prompt='選擇'+button.labels[0].textContent.trim();
   button.addEventListener("click",()=>activeChoice===button?closeFormChoice():openFormChoice(button));
   button.addEventListener("keydown",e=>{
     if(e.repeat&&["Enter"," "].includes(e.key)){e.preventDefault();return;}
@@ -12546,7 +12646,11 @@ choiceMenu.addEventListener("click",e=>{
   if(target.hasAttribute("data-rename")){manageChoice(activeChoice,target.dataset.rename);return;}
   if(target===d.clear){renderFormChoice("",true);d.input.focus({preventScroll:true});return;}
   if(target===d.save){saveFormChoice();return;}
-  if(target===d.use){renderFormChoice(d.input.value.trim(),false);d.save.focus({preventScroll:true});return;}
+  if(target===d.use){
+    const name=cardChoiceName(d.field,d.input,d.message);
+    if(name===null)return;
+    renderFormChoice(name,false);d.save.focus({preventScroll:true});return;
+  }
   if(!target.hasAttribute("data-card-value"))return;
   const name=target.dataset.cardValue;
   if(!d.original){d.value=name;saveFormChoice();return;}
@@ -12668,9 +12772,11 @@ function openForm(id){
   // 只在開啟卡片表單時重設，子選單返回及編輯中的定位不受影響。
   if(viewMode==="card")formBody.scrollTop=0;
   watchFormName(!!d && viewMode==="card");
-  if (!id) setTimeout(() => {
-    if (!editingId && modalBg.classList.contains("open") && !modalBg.contains(document.activeElement)) F.planUnit.focus();
-  }, 50);
+  // Keep focus in the user gesture so touch keyboards can open on creation.
+  if(!id && modalBg.classList.contains("open")){
+    F.name.focus({preventScroll:true});
+    F.name.setSelectionRange(F.name.value.length,F.name.value.length);
+  }
 }
 function applyPendingMergeIfAny(){
   if(propertyViewBusy())return;
@@ -12682,6 +12788,7 @@ function applyPendingMergeIfAny(){
   }
 }
 function closeForm(){
+  if(F.name.getAttribute("aria-expanded")==="true")window.CommunityFields?.close();
   watchFormName(false);
   closeFormChoice();
   closeNeedOrderUI();
@@ -12799,13 +12906,15 @@ function renderDetailBody(d, areaExpanded=false){
   const measurements = section(rulerIcon, "坪數", grid([
     ["totalArea","mainPlus"], ["mainArea","ancillaryArea"]
   ]));
+  const parkingIcon=headingIcon('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>');
+  const parking = section(parkingIcon, "車位", grid([["parkingType","parkingCount","parkingArea"]], "dtl-basic"));
   const agent = section(IC_USER, visible.has("agent") ? "承辦" : "聯絡資料", grid([["agent","tel"],["store"]]));
   const links = section(linkIcon, "網址", grid([["links"]]));
   // 備註三段(沿用展開內容框,唯讀)
   const seg=(sg,ic)=>'<div class="dtl-sec" data-need-font-seg="'+sg+'"><div class="dtl-need-head"><div class="dtl-h">'+ic+esc(needTitle(d,sg))+'</div><span class="nseg-btns">'+needFontButtons(sg)+'</span></div><div class="needexp-ed needexp-view">'+(needSeg(d,sg).trim()?needToViewHTML(needSeg(d,sg)):detailEmptyLine)+'</div></div>';
   const icons={1:IC_DOC,2:IC_EYE,3:IC_CHECK};
   const segHTML = visible.has("note") ? `<div class="dtl-sec" data-community-field="note"><div class="dtl-notes">${needOrder(d).map(sg => seg(sg, icons[sg])).join("")}</div></div>` : "";
-  body.innerHTML = basic + location + measurements + agent + links + segHTML;
+  body.innerHTML = basic + location + measurements + parking + agent + links + segHTML;
   alignDetailInk();
   if (segHTML){
     const id = d.id;
@@ -13018,7 +13127,7 @@ function loadFormDraft(){
    if(latest.items.some(item=>item.id===r.pendingNewId)){sessionStorage.removeItem(draftKey());return null;}
    if(latest.deleted[r.pendingNewId]){sessionStorage.setItem(draftKey()+":retained",raw);sessionStorage.removeItem(draftKey());return null;}
   }
-  const retired=Object.keys(values).some(k=>k!==propertyUrlKey && k!==propertyNoneKey &&
+  const retired=Object.keys(values).some(k=>k!==propertyUrlKey && k!==propertyNoneKey && k!==propertyNameKey && k!==propertyBaseNameKey &&
     ((k==="cat" && r.communitySelection!==true) || k==="due" || k.startsWith("url") || k.startsWith("link")) &&
     JSON.stringify(values[k])!==JSON.stringify(base[k]));
   if(retired)sessionStorage.setItem(draftKey()+":legacy-fields",raw);
@@ -19039,7 +19148,7 @@ function paintPropertyState(state){
   function pickerMode(cell,field,item,position){
     cell.dataset.optionField='1';
     if(cell.hasAttribute('data-option-blank')&&item[field])cell.removeAttribute('data-option-blank');
-    if(active&&active.id===item.id&&active.field===field&&active.cell!==cell){
+    if(active&&!active.cardOwner&&active.id===item.id&&active.field===field&&active.cell!==cell){
       active.cell=cell;
       if(active.preview!=null)showCellChoice(cell,active.preview);
     }
@@ -19084,7 +19193,7 @@ function paintPropertyState(state){
       row.querySelectorAll('.tcell[data-field]').forEach(cell=>{
         const field=cell.dataset.field,cache=fieldStyles.get(field);
         if(!cache||(retained&&!visibility.addedFields.has(field)))return;
-        const preview=active?.preview!=null&&active.id===item.id&&active.field===field;
+        const preview=active?.preview!=null&&!active.cardOwner&&active.id===item.id&&active.field===field;
         const name=preview?valueOf({[field]:active.preview},field):valueOf(item,field),td=cell.parentElement;
         if(!cache.has(name)){
           const style=tintFor(field,name);
@@ -19104,7 +19213,7 @@ function paintPropertyState(state){
   const originalTabAllowed=tabModeToggleAllowed,originalTabTarget=tabTrapTarget;
   tabModeToggleAllowed=function(){return !active&&originalTabAllowed();};
   tabTrapTarget=function(){return active?(draft?tint:menu):originalTabTarget();};
-  function cellForActive(){return active&&Array.from(tableWrap.querySelectorAll(`.tcell[data-field="${active.field}"]`)).find(c=>c.closest('tr').dataset.id===active.id);}
+  function cellForActive(){if(active?.cardOwner)return F.name;return active&&Array.from(tableWrap.querySelectorAll(`.tcell[data-field="${active.field}"]`)).find(c=>c.closest('tr').dataset.id===active.id);}
   function place(){
     const cell=cellForActive();if(!cell&&!cardTint){close();return;}
     const view=window.visualViewport,top=view?.offsetTop??0,left=view?.offsetLeft??0;
@@ -19144,6 +19253,7 @@ function paintPropertyState(state){
   }
   // Explicit blanks live only as long as this table cell. Do not persist a placeholder.
   function showCellChoice(cell,value){
+    if(active?.cardOwner)return;
     if(!cell?.isConnected||cell.closest('tr')?.dataset.id!==active.id)return;
     if(value==null&&!cell.hasAttribute('data-option-preview'))return;
     const field=active.field,content=value??cell.textContent;
@@ -19170,7 +19280,7 @@ function paintPropertyState(state){
     const current=active;
     if(!current)return;
     close();
-    if(!blank)return;
+    if(!blank||current.cardOwner)return;
     // Shared fields can redraw a table when saved. Mark the resulting empty cell only.
     const mark=()=>{
       const cell=current.cell.isConnected?current.cell:tableWrap.querySelector('tr[data-id="'+CSS.escape(current.id)+'"] .tcell[data-field="'+current.field+'"]');
@@ -19179,7 +19289,7 @@ function paintPropertyState(state){
     mark();
     if(current.wasFilled)requestAnimationFrame(mark);
   }
-  function close(){if(cardTint)return;if(active)showCellChoice(active.cell,null);communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function close(){if(cardTint)return;if(active?.cardOwner)cardNameExpanded(false);if(active)showCellChoice(active.cell,null);communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
   function cancelTint(){if(!draft)return;if(cardTint){finishCardTint();return;}communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
@@ -19310,7 +19420,7 @@ function paintPropertyState(state){
       label.replaceChildren(name.slice(0,index),mark,name.slice(index+term.length));
     }
     menu.querySelector('[data-clear-name]').hidden=!input.value;
-    menu.querySelector('[data-save-full-name]').disabled=!!active.clearedSearch;
+    menu.querySelector('[data-save-full-name]').disabled=!!active.clearedSearch||!!(active.cardOwner&&active.cardOwner.name===input.value);
     const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName&&(active.namePicked||active.blankPicked)));
     const empty=menu.querySelector('.fo-name-empty');
     empty.hidden=!term||matches>0;
@@ -19326,7 +19436,7 @@ function paintPropertyState(state){
     input.value=active.fullNameDraft;filterNameOptions();
     const list=menu.querySelector('.fo-values');
     if(button)list.scrollTop+=button.getBoundingClientRect().top-at;else list.scrollTop=0;
-    const before=active.baseItems.find(item=>item.id===active.id);
+    const before=active.cardOwner||active.baseItems.find(item=>item.id===active.id);
     const previous=String(before?.name||'');
     const changed=active.fullNameDraft!==previous;
     previewChoice(changed?active.fullNameDraft:null);
@@ -19356,7 +19466,7 @@ function paintPropertyState(state){
     }else menu.querySelector('[data-close-options]')?.focus({preventScroll:true});
   }
   function showMenu(reposition=true){
-    if(!active)return;cancelTint();active.mode='menu';const item=items.find(x=>x.id===active.id);if(!item){close();return;}
+    if(!active)return;cancelTint();active.mode='menu';const item=active.cardOwner||items.find(x=>x.id===active.id);if(!item){close();return;}
     delete menu.dataset.categoryCase;menu.removeAttribute('aria-labelledby');menu.removeAttribute('aria-describedby');
     const back=active.returnList;
     active.returnList=active.renameComposing=active.validateRename=active.deleteBase=null;
@@ -19370,7 +19480,7 @@ function paintPropertyState(state){
     active.options=options(active.field);const current=active.keepNameOpen?valueOf({name:active.fullNameDraft},'name'):valueOf(item,active.field);
     menu.dataset.field=active.field;
     const label=active.field==='planUnit'?'重劃':labels[active.field];
-    const caseName=tableFields().includes('name')?(String(item.name||'').trim()||'未填案名'):'';
+    const caseName=(active.cardOwner||tableFields().includes('name'))?(String(item.name||'').trim()||'未填案名'):'';
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
     if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:'',filter:false,picked:null,composing:false};
     menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
@@ -19379,6 +19489,7 @@ function paintPropertyState(state){
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
     if(active.field==='name'){
+      if(active.cardOwner)menu.querySelector('[data-save-full-name]').textContent='選擇';
       active.nameRows=null;filterNameOptions();
       if(active.namePicked)previewChoice(active.fullNameDraft===String(item.name||'')?null:active.fullNameDraft);
     }else{active.optionDraft.original=current;active.optionDraft.rows=null;filterOptions();}
@@ -19402,6 +19513,31 @@ function paintPropertyState(state){
   }
   ChoiceOrder.bind(menu,'[data-select]',enterOptionOrder);
 
+  const nameTrigger=document.getElementById('cardNameOptions');
+  function cardNameExpanded(open){
+    menu.toggleAttribute('data-card-name',open);
+    for(const el of [nameTrigger,F.name])el.setAttribute('aria-expanded',String(open));
+  }
+  function openCardName(event){
+    if(!modalBg.classList.contains('open')||active||cardTint)return;
+    closeFormChoice();
+    refreshCatalogs();
+    // The card can be unsaved or have pending changes. It is never a table row.
+    const cardOwner={name:F.name.value,planUnit:F.planUnit.value,area:F.area.value};
+    active={cardOwner,cell:F.name,id:editingId,field:'name',mode:'menu',
+      returnKeyboardFocus:event.detail===0,wasFilled:!!cardOwner.name,
+      keepNameOpen:!valueOf(cardOwner,'name'),fullNameDraft:cardOwner.name,
+      resetAt:formBaseResetAt,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};
+    cardNameExpanded(true);showMenu();
+    focusOptionMenu();
+  }
+  nameTrigger.addEventListener('click',openCardName);
+  F.name.addEventListener('click',openCardName);
+  F.name.addEventListener('keydown',event=>{
+    if(event.altKey&&event.key==='ArrowDown'&&!event.isComposing){
+      event.preventDefault();openCardName(event);
+    }
+  });
   function open(cell,returnKeyboardFocus=false){
     const item=tFindItem(cell);if(!item)return;
     // A tap that opens a menu cannot be the first half of a cell-edit double tap.
@@ -19409,6 +19545,9 @@ function paintPropertyState(state){
     if(active)close();closeCatMenu();closeLinkPop();
     const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
     refreshCatalogs();active={cell,blankPicked:cell.hasAttribute('data-option-blank'),wasFilled:!!item[cell.dataset.field],returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
+    focusOptionMenu();
+  }
+  function focusOptionMenu(){
     const input=menu.querySelector('[data-full-name],[data-option-query]');
     if(input&&matchMedia('(pointer:fine)').matches){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}
     else {menu.tabIndex=-1;menu.focus({preventScroll:true});}
@@ -19432,6 +19571,15 @@ function paintPropertyState(state){
     if(!active||active.field!=='name'||active.nameComposing||active.clearedSearch||!catalogFresh())return;
     const raw=menu.querySelector('[data-full-name]').value.trim();
     const value=normalizeName(active.keepNameOpen?raw.replace(/[／/]\s*$/,''):raw);
+    if(active.cardOwner){
+      if(!modalBg.classList.contains('open')||editingId!==active.id||active.cardOwner.name!==F.name.value||active.resetAt!==(window._resetAt||0)){
+        error('表單已變更，請關閉後重新選擇。');return;
+      }
+      close();
+      F.name.value=value;
+      for(const type of ['input','change'])F.name.dispatchEvent(new Event(type,{bubbles:true}));
+      return;
+    }
     window.CommunityShared.edit({id:active.id,field:'fullName',value},{...saveOptions(),pickerEdit:true,managerSave:true,onSaved(){closeChoice(!value);}});
   }
   function showRename(index){
@@ -19464,6 +19612,33 @@ function paintPropertyState(state){
       if(field==='name')window.CommunityLinks.renameFeatures(features,old,name);
       optionDeleteModel.updateGroupOrder(features.orders?.orders,field,old,name);
   }
+  // Explicitly confirmed catalog actions also change saved records. Rebase
+  // only those fields, leaving the rest of the card (including its unit) intact.
+  function reconcileCardName(from,to,changes){
+    if(!active?.cardOwner)return;
+    const before=active.baseItems.find(row=>row.id===editingId);
+    const after=changes.find(row=>row.id===editingId);
+    if(before&&after){
+      for(const field of ['name','cat','planUnit','area']){
+        if(before[field]===after[field]||formBaseRec[field]!==before[field])continue;
+        formBaseRec[field]=after[field];
+        if(field==='cat'){
+          if(formCategoryKey===before.cat)formCategoryKey=after.cat;
+        }else if(F[field].value===before[field]){
+          F[field].value=after[field]||'';
+          if(field!=='name')resetFormChoiceView(F[field]);
+        }
+      }
+    }
+    if(valueOf({name:F.name.value},'name')===from){
+      F.name.value=to+suffixOf(F.name.value);
+      // A pending/new card is absent from the saved rows in the merge plan.
+      if(active.mode==='delete'&&to)F.name.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(formCategoryKey&&!cats.some(c=>c.key===formCategoryKey))formCategoryKey=managedCommunityKey(to);
+    Object.assign(active.cardOwner,{name:F.name.value,planUnit:F.planUnit.value,area:F.area.value});
+    CommunityShared.resetFormCommunityName();refreshFormCaption();saveFormDraft();
+  }
   function rename(){
     if(active?.mode!=='rename'||active.renameComposing?.())return;
     const field=active.field,old=active.renaming,name=active.validateRename();
@@ -19481,14 +19656,15 @@ function paintPropertyState(state){
     reconcileFilterValue(field,old,name);
     if(active.returnList)active.returnList.renamed=name;
     if(field==='name'){
+      reconcileCardName(old,name,changes);
       const raw=valueOf({name:active.fullNameDraft},'name');
       const exact=raw===old||(choiceNameKey(raw)===choiceNameKey(old)&&!active.options.some(o=>o.name===raw));
       if(exact){
-        active.nameSuffix=active.nameSuffix||suffixOf(active.fullNameDraft)||suffixOf(items.find(row=>row.id===active.id)?.name);
+        active.nameSuffix=active.nameSuffix||suffixOf(active.fullNameDraft)||suffixOf((active.cardOwner||items.find(row=>row.id===active.id))?.name);
         active.fullNameDraft=name+active.nameSuffix;
         if(active.nameQuery)active.nameQuery=name;
       }else if(active.nameQuery&&!active.options.some(o=>o.name===raw)){
-        active.fullNameDraft=String(items.find(row=>row.id===active.id)?.name||'');
+        active.fullNameDraft=String((active.cardOwner||items.find(row=>row.id===active.id))?.name||'');
         active.nameQuery='';active.nameSuffix=suffixOf(active.fullNameDraft);
       }
     }else{
@@ -19643,6 +19819,7 @@ function paintPropertyState(state){
       },proposal.changes,{...saveOptions(),baseItems:base.items,baseFeatures:base.features,managerCats:managedKey?cats.filter(c=>c.key!==managedKey):null});
       if(!ok){error(CommunityData.lastError||'尚未刪除成功，請重試。');return;}
       reconcileFilterValue(field,from,to);
+      reconcileCardName(from,to,proposal.changes);
       close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
@@ -19962,7 +20139,7 @@ function paintPropertyState(state){
   window.visualViewport?.addEventListener('scroll',placeOpen);
   // Only the ordinary desktop picker follows the cell. Confirmations stay in the viewport.
   tableWrap.addEventListener('scroll',()=>{
-    if(!active||centeredPanel())return;
+    if(!active||active.cardOwner||centeredPanel())return;
     // Restoring the same offset on a rebuilt table fires scroll without moving the anchor.
     if(active.nameAnchor){
       const rect=cellForActive()?.getBoundingClientRect();
@@ -21060,7 +21237,7 @@ function paintPropertyState(state){
       context.formItem=next.id;
       context.catalogBase=JSON.stringify(CommunityData.read('catalogs',null));
     }
-    for(const field of ['layout','status']){
+    for(const field of ['layout','status','parkingType','parkingCount']){
       const value=text(next[field]);
       if(!value||value===text(old?.[field]))continue;
       if(!CommunityFields.getOptions(field).some(o=>o.name===value)){
