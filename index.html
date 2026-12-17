@@ -6154,6 +6154,26 @@ function createStore(storage){
  }
  // A simple text or note order edit has one field clock and one undo entry. Take the shorter
  // path only when the complete durable baseline and every other input still match.
+ // Only a pure append against the same durable snapshot can skip the full merge.
+ function commitAddition(next,submitted,base,latest,opts){
+  const id=opts.edit.addedId, count=latest?.items.length;
+  if(!base||!latest||latest.settings._updatedAt!==latest.settingsTs||
+     next.items.length!==count+1||next.items[count].id!==id||
+     submitted.length!==count+1||submitted[count].id!==id||Object.hasOwn(latest.deleted,id)||
+     JSON.stringify(base)!==JSON.stringify(latest))return null;
+  for(const key of ['resetAt','catsTs','settingsTs','cats','settings','deleted']){
+   if(JSON.stringify(next[key])!==JSON.stringify(latest[key]))return null;
+  }
+  if(JSON.stringify(next.items.slice(0,count))!==JSON.stringify(latest.items))return null;
+  const [row]=track([next.items[count]],[],Date.now(),[submitted[count]]);
+  const saved={...latest,revision:latest.revision+1,items:[...latest.items,row]};
+  const event=historyChange({...base,items:[]},{...next,items:[row]},latest,saved,opts.group,history.order);
+  if(!event)return null;
+  // The journal and undo entry must succeed before a cell may receive focus.
+  writeJournal(saved,event,null,true);
+  opts.edit.appended=true;
+  return clone(saved);
+ }
  function commitSingleField(next,submitted,base,latest,opts){
   const {id,field}=opts.edit;
   if(!['addr','note','note2','note3','t1','t2','t3','noteOrder'].includes(field) ||
@@ -6182,6 +6202,19 @@ function createStore(storage){
   if(field==="noteOrder")opts.edit.orderOnly=true;
   return clone(saved);
  }
+ function singleSubmission(next,latest,opts){
+  const id=opts.newCard||opts.newName;
+  if(!id||!opts.updateLatest||!latest||opts.recover||opts.move||opts.track===false||
+     next.resetAt!==latest.resetAt||Object.hasOwn(latest.deleted,id)||
+     JSON.stringify(next.deleted)!==JSON.stringify(latest.deleted)||
+     JSON.stringify(next.cats)!==JSON.stringify(latest.cats))return null;
+  const {communityFeatures:a,...oldPrefs}=latest.settings,{communityFeatures:b,...newPrefs}=next.settings;
+  if(JSON.stringify(oldPrefs)!==JSON.stringify(newPrefs))return null;
+  const idx=opts.newCard?latest.items.length:latest.items.findIndex(it=>it.id===id);
+  if(idx<0||next.items.length!==latest.items.length+(opts.newCard?1:0)||next.items[idx]?.id!==id)return null;
+  if(next.items.some((row,i)=>i!==idx&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
+  return {idx,prior:{...latest,items:opts.newCard?[]:[latest.items[idx]]}};
+ }
  function commit(next,opts){
   opts=opts||{};
   if(blocked&&!opts.recover)fail("資料需要先還原，已停止覆寫");
@@ -6191,7 +6224,7 @@ function createStore(storage){
   try{snap=capture(!!opts.recover)}catch(e){blocked=true;throw e}
   const latest=snap.state||current,base=(opts.updateLatest||opts.move)?latest:current;
   if(opts.edit&&opts.history&&opts.track&&!opts.move&&!opts.recover&&!opts.updateLatest){
-   const saved=commitSingleField(next,submitted,base,latest,opts);
+   const saved=(opts.edit.addedId?commitAddition:commitSingleField)(next,submitted,base,latest,opts);
    if(saved)return saved;
   }
   const replay=opts.move?historyMove(latest,history,opts):null;
@@ -6202,7 +6235,8 @@ function createStore(storage){
    if(next===null){current=latest;return clone(current);}
    submitted=next.items;next=validateState(next);
   }
-  const original=clone(next);
+  const single=singleSubmission(next,latest,opts);
+  const original=clone(single?{...next,items:[next.items[single.idx]]}:next);
   if(opts.track!==false&&latest&&next.resetAt<latest.resetAt&&(!base||intent(next)!==intent(base))){
    const e=new Error("另一個視窗已完整還原資料，這份草稿仍保留，請重新開啟物件後確認修改");e.code="PROPERTY_RESET";throw e;
   }
@@ -6213,7 +6247,8 @@ function createStore(storage){
    }}
   }
   if(opts.track!==false){
-   next.items=track(next.items,base?base.items:[],replay?.time??Date.now(),submitted);
+   next.items=single?track(original.items,single.prior.items,Date.now(),[submitted[single.idx]]):
+      track(next.items,base?base.items:[],replay?.time??Date.now(),submitted);
    if(!base||stable(next.cats)!==stable(base.cats))next.catsTs=Math.max(Date.now(),(base?base.catsTs:0)+1,(latest?latest.catsTs:0)+1);
    if(!base||stable(prefValue(next.settings))!==stable(prefValue(base.settings))){
     next.settingsTs=Math.max(Date.now(),(base?base.settingsTs:0)+1,(latest?latest.settingsTs:0)+1);
@@ -6223,6 +6258,12 @@ function createStore(storage){
   if(opts.recover){
    const before=latest||base||{items:[],resetAt:0};
    next=restore(before,original,Math.max(Date.now(),original.resetAt||0));
+   }else if(single){
+    next=join(join(single.prior,single.prior),next);
+    if(next.items.length!==1||next.items[0].id!==original.items[0].id)fail("新增資料已異動，請重新確認。");
+    const rows=latest.items.slice();
+    rows[single.idx]=next.items[0];
+    next.items=rows;
   }else next=join(join(base,latest),next);
   next=validateState(next);
   const comparable=snap.primaryState;
@@ -6232,8 +6273,8 @@ function createStore(storage){
    return clone(current);
   }
   next.revision=Math.max(base?base.revision:0,latest?latest.revision:0,next.revision||0)+1;
-  const event=replay?.event||(opts.history&&historyChange(base,original,latest,next,opts.group,history.order));
-  writeJournal(next,event,opts.recover?snap.bad:null);
+  const event=replay?.event||(opts.history&&historyChange(single?single.prior:base,original,latest,next,opts.group,history.order));
+  writeJournal(next,event,opts.recover?snap.bad:null,!!(opts.newCard||opts.newName));
   return clone(current);
  }
  // A mark has no effect on grouping, filters or order. Track just its field
@@ -6384,7 +6425,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17F";
+const APP_VERSION = "2026.12.17G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6769,7 +6810,7 @@ function persistLocal(opts){
     visiblePreferences=PropertyCore.clone(shown);window._saveBlocked=false;
     // The expanded table and its summary already render this isolated change.
     // Recheck durable data as usual. A concurrent change still requires a full refresh.
-    if(opts.edit?.orderOnly&&viewMode==="table"&&propertySignature(previous)===lastAppliedPropertySignature)
+    if((opts.edit?.orderOnly||opts.edit?.appended)&&viewMode==="table"&&propertySignature(previous)===lastAppliedPropertySignature)
       lastAppliedPropertySignature=propertySignature(state);
     window.queuePropertyRefresh?.();
     if(opts.onCommunitySaved)queueMicrotask(opts.onCommunitySaved);
@@ -8835,6 +8876,22 @@ function updateVisibleRows(list,prior){
   const table=prior.body.querySelector(".ptable"),fields=tableFields();
   if(!fields.length||table.classList.contains("ro")===editMode)return false;
   const columns=fields.map(field=>({field,heading:esc(tableHeaderLabel(field))}));
+  if(prior.newName&&prior.pickerRows&&fields.join()===prior.fields.join()&&list.length===prior.rows.length){
+    // Only the new row may move. Keep the original order of every other row.
+    const i=list.findIndex(it=>it.id===prior.newName);
+    const others=prior.rows.filter(row=>row.dataset.id!==prior.newName);
+    if(i>=0&&others.length===list.length-1&&list.filter((_,n)=>n!==i).every((it,n)=>
+      it.id===others[n].dataset.id&&prior.body.contains(others[n])&&prior.pickerRows.get(it.id)===JSON.stringify(it))){
+      const old=prior.rows.find(row=>row.dataset.id===prior.newName);
+      const markup=trowHTML(list[i],columns);
+      old.remove();
+      if(others[i])others[i].insertAdjacentHTML('beforebegin',markup);
+      else table.tBodies[0].insertAdjacentHTML('beforeend',markup);
+      prior.retainedRows=new Set(others);prior.addedFields=new Set();prior.adding=true;
+      observeTableRows();queueTableDueFit();
+      return true;
+    }
+  }
   if(prior.pickerRows){
     if(fields.join()!==prior.fields.join()||list.length!==prior.rows.length||
        list.some((item,i)=>prior.rows[i].dataset.id!==item.id||!prior.body.contains(prior.rows[i])))return false;
@@ -9235,7 +9292,8 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
   }
   if (field === "name" && cell.textContent.trim() !== val && !tCellIsEditing(cell)) cell.textContent = val;   // 編輯中不重寫 DOM,避免 normalizeName 大寫化時游標跳回開頭
   if(it[field]!==val && ["name","planUnit","area"].includes(field) && window.CommunityShared){
-    return window.CommunityShared.edit({id:it.id,field:field==="name"?"fullName":field,value:val});
+    const newName=cell._addedRow&&field==="name"?it.id:null;
+    return window.CommunityShared.edit({id:it.id,field:field==="name"?"fullName":field,value:val},newName?{newName,pickerEdit:true}:{});
   }
   if (it[field] !== val){
     const areaInput=PropertyCore.areaTrio.includes(field);
@@ -9253,6 +9311,7 @@ function caretEnd(el){ try{ const r=document.createRange(); r.selectNodeContents
 function caretStart(el){ try{ const r=document.createRange(); r.selectNodeContents(el); r.collapse(true); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
 function sizeTableEditor(cell){
   if (!tCellIsEditing(cell)) return;
+  if(!cell.textContent){cell.removeAttribute('data-expanded-editor');return;}
   const td = cell.parentElement;
   const viewport = td.closest('.tbody-wrap');
   if (!viewport) return;
@@ -9439,10 +9498,7 @@ function tScrollFieldIntoView(el){
   if (er.top < visibleTop + 4) bw.scrollTop -= (visibleTop - er.top) + 8;
   else if (er.bottom > visibleBottom - 4) bw.scrollTop += (er.bottom - visibleBottom) + 8;
 }
-function tFocusFieldEl(el){
-  if (!el) return false;
-  if (el.classList.contains("tcell") && el.dataset.field){
-    tCellSelect(el);
+function tRevealColumn(el){
     // Keyboard navigation keeps the focused data cell visible in a wide table.
     const body = el.closest(".tbody-wrap");
     if (body && body.scrollWidth > body.clientWidth) {
@@ -9453,6 +9509,12 @@ function tFocusFieldEl(el){
       if (box.left < left || box.width > right - left) body.scrollLeft += box.left - left;
       else if (box.right > right) body.scrollLeft += box.right - right;
     }
+}
+function tFocusFieldEl(el){
+  if (!el) return false;
+  if (el.classList.contains("tcell") && el.dataset.field){
+    tCellSelect(el);
+    tRevealColumn(el);
     return true;
   }
   if ((el.classList.contains("tchip") || el.classList.contains("tneed")) && !el.hasAttribute("tabindex")) el.tabIndex = 0;
@@ -9902,7 +9964,22 @@ catmenu.addEventListener("click", e=>{
   const opt = e.target.closest(".catmenu-opt"); if (!opt || !catTrigger) return;
   applyCatChoice(opt.dataset.key);
 });
+// Reuse only rows whose complete content and column state still match the screen.
+function additionSnapshot(list,id,body,viewport){
+  if(!body||body!==lastTableBody||!lastModeTableKey||list.length<2||body.querySelector(".needexp"))return null;
+  const previous=list.filter(it=>it.id!==id);
+  if(previous.length!==list.length-1||tableContentKey(previous,"",viewport)!==lastModeTableKey)return null;
+  const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
+  if(rows.length!==previous.length||rows.some((row,i)=>row.dataset.id!==previous[i].id))return null;
+  if(body.querySelector(".ptable.ro")){
+    if(!editMode||!updateTableEditing(body,previous))return null;
+    for(const cell of body.querySelectorAll('[data-option-field]'))cell.setAttribute('aria-haspopup','dialog');
+  }
+  return {body,rows,fields:tableFields(),adding:true};
+}
 function addTableRow(){
+  if(window._saveBlocked||!PropertyCore.ready)return;
+  const unchanged=!searchEl.value&&!websiteLookup;
   if (!editMode){ editMode = true; saveEditMode(); }
   if (searchEl.value){ searchEl.value = ""; }   // 清除搜尋:否則新增的空白列會被搜尋過濾掉、看不到也無法輸入
   const community = activeCommunity()||communityTab;
@@ -9917,10 +9994,23 @@ function addTableRow(){
   const it = { id: uid(), name:community, cat, planUnit:activeDistrict, area:"", status:"", totalArea:"", mainPlus:"", mainArea:"", ancillaryArea:"", floorPrice:"", cost:"", layout:"", floor:"", price:"", addr:"", due:"", agent:"", tel:"", store:"", note:"", note2:"", note3:"", t1:"", t2:"", t3:"", url591:null, urlLeju:null, urlI:null, url4:null, ...newLinkNames(), updatedAt: Date.now() };
   const filtersCleared = applyColFilters([it]).length === 0;
   if (filtersCleared) clearAllColFilters();
-  items.push(it); saveItems(); onLocalChange("data");
-  applyFilter();
-  const row = tableWrap.querySelector(`tr[data-id="${it.id}"]`);
-  if (row){ const nc = row.querySelector('.tcell[data-field="name"]') || row.querySelector(".tcell[data-field]"); if (nc) tCellEdit(nc); else row.querySelector(".tneed")?.focus(); row.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+  items.push(it);
+  const edit={addedId:it.id};
+  const saved=persistLocal({edit});
+  if(saved)window.scheduleSync?.();
+  applyFilter(saved&&unchanged&&!filtersCleared&&edit.appended?edit:null);
+  if(!saved)return;
+  const row=tableWrap.querySelector('tr[data-id="'+it.id+'"]');
+  if(row){
+    const cells=Array.from(row.querySelectorAll('.tcell[data-field]'));
+    const writable=cell=>!isTableChoiceOnly(cell)&&cell.getAttribute("aria-readonly")!=="true";
+    const field=cells.find(cell=>cell.dataset.field==="name"&&writable(cell))||cells.find(writable);
+    if(field){if(field.dataset.field==="name")field._addedRow=true;tCellEdit(field);tRevealColumn(field);}
+    else{
+      const target=cells[0]||row.querySelector(".tneed,.tchip");
+      if(target){target.focus({preventScroll:true});tScrollFieldIntoView(target);tRevealColumn(target);}
+    }
+  }
   if (filtersCleared) toast("已清除欄位篩選，請填寫新增物件");
 }
 
@@ -10732,6 +10822,31 @@ function prepareFirstCards(list){
   prepared.task=requestIdleCallback(slice);
 }
 // While editing a card, keep existing rows when the display context and order match.
+function addVisibleCard(list,key,id){
+  if(!id||!key||!lastCardKey||lastCardNode!==cardsEl.firstElementChild||!cardsEl.children.length)return false;
+  if(key===lastCardKey)return true;
+  const index=list.findIndex(it=>it.id===id);
+  if(index<0||list.length!==cardsEl.children.length+1)return false;
+  const before=JSON.parse(lastCardKey),next=JSON.parse(key);
+  next[0].splice(index,1);
+  // Location defaults, picker options and manual ranks do not paint card content.
+  // Compare the actual records in final order and all other display preferences.
+  for(const data of [before,next]){
+    const prefs=data[3].communityFeatures;
+    if(prefs){
+      for(const section of ['locations','catalogs','orders']){
+        delete prefs.values[section];delete prefs.clocks[section];
+      }
+      if(!Object.keys(prefs.values).length&&!Object.keys(prefs.clocks).length)delete data[3].communityFeatures;
+    }
+  }
+  if(JSON.stringify(before)!==JSON.stringify(next)||
+     Array.from(cardsEl.children).some((el,i)=>el.dataset.id!==next[0][i].id))return false;
+  const following=cardsEl.children[index];
+  if(following)following.insertAdjacentHTML('beforebegin',cardHTML(list[index]));
+  else cardsEl.insertAdjacentHTML('beforeend',cardHTML(list[index]));
+  return true;
+}
 function updateEditedCards(list,key){
   if(!editMode || !key || !lastCardKey || !list.length ||
      lastCardNode!==cardsEl.firstElementChild || cardsEl.children.length!==list.length)return false;
@@ -10892,7 +11007,8 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       // Switching views ends editing. An unchanged parked table only needs its read-only controls back.
       const returningFromEdit=resumeTable===switchViewRender&&!editMode&&body?.querySelector(".ptable:not(.ro)");
       const modeOnly=(resumeTable===modeRender||returningFromEdit)&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
-      renderTable(list,emptyText,modeOnly,reusable?resumeTable:null);
+      const prior=reusable&&resumeTable?.addedId?additionSnapshot(list,resumeTable.addedId,body,currentViewport):resumeTable;
+      renderTable(list,emptyText,modeOnly,reusable?prior:null);
     }
     lastModeTableKey=modeKey;
     lastTableBody=tableWrap.querySelector(".tbody-wrap");
@@ -10910,7 +11026,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     // Card content is identical in both modes. syncToggleUI changes the interaction class.
     const key=!selectMode?tableContentKey(list,emptyText,currentViewport):null;
     const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!updateEditedCards(list,key)){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -12757,8 +12873,8 @@ function openForm(id){
   F.t3.value = d ? needTitle(d, 3) : "其它";
   setupFormNeedFonts(d);
   formBaseRec=readDraftRec();formBaseResetAt=window._resetAt||0;formConflict=false;
-  modalBg.classList.add("open");
   lockOverlay();
+  modalBg.classList.add("open");
   formChoiceTints.clear();
   const draft=loadFormDraft();
   if(draft){
@@ -18957,10 +19073,10 @@ function paintPropertyState(state){
    }
    const expected=options.resetAt??(window._resetAt||0);
    let placedRowOnly=false,localOrderOnly=false,managerCurrent=false;
-   const state=core.local().commit(null,{history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
+   const state=core.local().commit(null,{newName:options.newName,newCard:options.newCard,history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
-    managerCurrent=options.managerSave===true&&!pending&&propertySignature(latest)===lastAppliedPropertySignature;
+    managerCurrent=(options.managerSave===true||!!options.newCard)&&!pending&&propertySignature(latest)===lastAppliedPropertySignature;
     // A concurrent edit or an outstanding notification still needs the ordinary full refresh.
     placedRowOnly=options.rowAlreadyPlaced===true && !pending && !changes.length &&
       changedSections.length===1 && changedSections[0]==='orders' &&
@@ -19007,7 +19123,7 @@ function paintPropertyState(state){
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
    if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
-   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',(localOrderOnly||managerCurrent)?options.orderTable:null);
+   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
    return true;
@@ -20463,13 +20579,17 @@ function paintPropertyState(state){
     }
     return bar;
   }
-  function drawGroups(){
+  function drawGroups(inserting=false){
     if(viewMode!=='table'){lastTableKey=null;lastModeTableKey=null;}
-    tableWrap.querySelectorAll('.cl-plan-row,.cl-community-row').forEach(row=>row.remove());
-    // Sibling :has() invalidates every cell when filtering rows. Track the boundaries in this pass.
-    tableWrap.querySelectorAll('.before-group').forEach(row=>row.classList.remove('before-group'));
+    const old=new Set(tableWrap.querySelectorAll('.cl-plan-row,.cl-community-row'));
+    const boundaries=new Set(tableWrap.querySelectorAll('.before-group'));
+    const discard=()=>{
+      for(const group of old)group.remove();
+      for(const row of boundaries)row.classList.remove('before-group');
+    };
+    if(!inserting){discard();old.clear();boundaries.clear();}
     const showCommunity=visible(),showDistrict=groupedTable()&&tableFields().includes('planUnit');
-    namesButton.hidden=true;if(!showCommunity&&!showDistrict)return;
+    namesButton.hidden=true;if(!showCommunity&&!showDistrict){if(inserting)discard();return;}
     const columns=tableColumnCount(),byId=new Map(items.map(item=>[item.id,item]));
     const groups=new Map(),records=[];
     for(const row of tableWrap.querySelectorAll('.tbody-wrap tr[data-id]')){
@@ -20484,18 +20604,32 @@ function paintPropertyState(state){
     }
     let previousDistrict=null,previous=null,priorRow=null;
     for(const {row,district,community,group:counts} of records){
-      if(priorRow&&((showDistrict&&district!==previousDistrict)||(showCommunity&&community!==previous)))priorRow.classList.add('before-group');
+      if(priorRow&&((showDistrict&&district!==previousDistrict)||(showCommunity&&community!==previous)))if(!boundaries.delete(priorRow))priorRow.classList.add('before-group');
       priorRow=row;
       if(showDistrict){
         if(district!==previousDistrict){
           const namedCount=showCommunity?counts.communities.size-Number(counts.communities.has('')):null;
-          row.before(districtBar(district,columns,counts.total,namedCount));
+          let bar=inserting&&row.previousElementSibling;
+          if(bar&&bar.classList.contains('cl-community-row'))bar=bar.previousElementSibling;
+          if(bar&&old.has(bar)&&bar.classList.contains('cl-plan-row')&&bar.dataset.district===district&&
+             +bar.dataset.groupCount===counts.total&&(bar.dataset.communityCount??'')===String(namedCount??'')&&
+             bar.firstElementChild.firstElementChild.matches('button')===!!(editMode&&manualTableEdit)){
+            if(bar.cells[0].colSpan!==columns)bar.cells[0].colSpan=columns;
+            old.delete(bar);
+          }else row.before(districtBar(district,columns,counts.total,namedCount));
           previousDistrict=district;previous=null;
         }
       }
       if(!showCommunity)continue;
       if(community===previous)continue;previous=community;
       const count=counts.communities.get(community);
+      const bar=inserting&&row.previousElementSibling;
+      if(bar&&old.has(bar)&&bar.classList.contains('cl-community-row')&&bar.dataset.district===district&&
+         bar.dataset.community===community&&+bar.dataset.groupCount===count&&
+         (!community||bar.cells[0].firstElementChild.matches('.cl-editable')===!!(editMode&&manualTableEdit))){
+        if(bar.cells[0].colSpan!==columns)bar.cells[0].colSpan=columns;
+        old.delete(bar);continue;
+      }
       const group=document.createElement('tr');group.className='cl-community-row';group.dataset.community=community;group.dataset.district=district;group.dataset.groupCount=count;group.style.setProperty('--cl-row-height',appearance.height+'px');
       const cell=document.createElement('td');cell.colSpan=tableColumnCount();group.appendChild(cell);
       if(!community){
@@ -20507,6 +20641,7 @@ function paintPropertyState(state){
       }
       cell.appendChild(buildBar(community,names,communities.get(community)||Array(slotCount).fill(''),appearance,false,displayOrder,count));row.before(group);
     }
+    if(inserting)discard();
   }
   const alternateGroupControl=new WeakMap();
   const previousRender=renderTable;
@@ -20538,7 +20673,7 @@ function paintPropertyState(state){
         cell.replaceChildren(next);
       }
     }else{
-      drawGroups();
+      drawGroups(!!args[3]?.adding&&!!args[3].retainedRows&&after===before);
       if(after&&previousTop)after.scrollTop=previousTop;
     }
   };
@@ -20978,18 +21113,30 @@ function paintPropertyState(state){
     }
     return shared;
   }
-  function createState(records,resetAt,saved=null){
+  function createState(records,resetAt,saved=null,onlyCommunity=""){
     const result={version:2,resetAt,registry:{},pending:{}};
+    const entries=values=>onlyCommunity
+      ? (Object.hasOwn(values,onlyCommunity)?[[onlyCommunity,values[onlyCommunity]]]:[])
+      : Object.entries(values);
     if(saved?.resetAt===resetAt&&saved.registry&&typeof saved.registry==='object'){
-      for(const [name,value] of Object.entries(saved.registry)){
+      for(const [name,value] of entries(saved.registry)){
         if(!name||!value||typeof value!=='object')continue;
         setOwn(result.registry,name,Object.fromEntries(fieldKeys.map(field=>[field,typeof value[field]==='string'?text(value[field]):null])));
       }
       if(saved.version===2&&saved.pending&&typeof saved.pending==='object'){
-        for(const [name,value] of Object.entries(saved.pending))if(name&&value&&typeof value==='object')setOwn(result.pending,name,Object.fromEntries(fieldKeys.filter(field=>Array.isArray(value[field])).map(field=>[field,value[field].map(text)])));
+        for(const [name,value] of entries(saved.pending))if(name&&value&&typeof value==='object')setOwn(result.pending,name,Object.fromEntries(fieldKeys.filter(field=>Array.isArray(value[field])).map(field=>[field,value[field].map(text)])));
       }
     }
-    for(const community of new Set([...Object.keys(result.registry),...records.map(item=>communityOf(item.name))]))ensureCommunity(result,community,records);
+    // Preserve saved-only defaults and record order without scanning
+    // every property again for every community and location field.
+    const groups=new Map(Object.keys(result.registry).map(name=>[name,[]]));
+    for(const item of records){
+      const name=communityOf(item.name);
+      if(!name||(onlyCommunity&&name!==onlyCommunity))continue;
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(item);
+    }
+    for(const [name,group] of groups)ensureCommunity(result,name,group);
     return result;
   }
   function setShared(state,community,values){
@@ -21101,7 +21248,8 @@ function paintPropertyState(state){
     if(window._saveBlocked){error('請先完成目前的資料儲存。');return false;}
     if(context.locationBase!=null&&context.locationBase!==JSON.stringify(CommunityData.read('locations',null))){error('社區資料已更新，這次輸入仍保留，請重新確認。');return false;}
     if(context.catalogBase!=null&&context.catalogBase!==JSON.stringify(CommunityData.read('catalogs',null))){error('欄位選項已更新，請取消後重新開啟「區域調整」。');return false;}
-    const options={resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase,managerSave:context.pickerEdit===true,orderTable:context.pickerEdit?pickerTableSnapshot():null};
+    const options={newName:context.newName,newCard:context.newCard,resetAt:context.resetAt??next.resetAt,baseItems:context.baseItems||items,catalogBase:context.catalogBase,managerSave:context.pickerEdit===true,orderTable:context.pickerEdit?pickerTableSnapshot():null};
+    if(context.newName&&options.orderTable)options.orderTable.newName=context.newName;
     const ok=CommunityData.transaction(features=>{
       if(context.catalogs)features.catalogs=context.catalogs;
       // Save only confirmed, new form options with the final property. Location
@@ -21122,7 +21270,7 @@ function paintPropertyState(state){
       features.locations=next;
     },changes,options);
     if(!ok){error(CommunityData.lastError||'這次變更尚未儲存，請保留輸入後重試。');return false;}
-    state=next;close();context.onSaved?.();if(!context.pickerEdit||!window.CommunitySortProfiles)applyFilter();toast(message);return true;
+    state=next;close();context.onSaved?.();if(!(context.pickerEdit||context.newCard)||!window.CommunitySortProfiles)applyFilter();toast(message);return true;
   }
   function finishPlan(plan){
     if(recordSignature(items)!==plan.snapshot){error('資料已變動，請取消後重新選擇。');return false;}
@@ -21230,7 +21378,7 @@ function paintPropertyState(state){
       next.updatedAt=Date.now();
     }
     const community=communityOf(next.name),oldCommunity=communityOf(old?.name),nextState=copy(state);
-    const context={resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved(){clearFormDraft();closeForm();}};
+    const context={newCard:!isEdit&&viewMode==="card"?next.id:null,resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved(){clearFormDraft();closeForm();}};
     const tints=[...formChoiceTints].filter(([field,t])=>next[field]===t.name&&!CommunityFields.getOptions(field).some(o=>choiceNameKey(o.name)===choiceNameKey(t.name)));
     if(tints.length){
       context.formTints=tints;
@@ -21262,9 +21410,10 @@ function paintPropertyState(state){
     if(!modalBg.classList.contains('open'))return;
     const community=communityOf(F.name.value);if(community===formLastCommunity)return;
     formLastCommunity=community;if(!community)return;
-    ensureState();
-    if(!Object.hasOwn(state.registry,community)&&!members(items,community).length)return;
-    const shared=ensureCommunity(state,community,items);
+    // Never replace the full shared model with a single-community preview.
+    const {registry}=createState(items,window._resetAt||0,CommunityData.read('locations',null),community);
+    if(!Object.hasOwn(registry,community))return;
+    const shared=registry[community];
     for(const field of fieldKeys)if(typeof shared[field]==='string'&&F[field].value!==shared[field]){
       formChoiceTints.delete(field);
       F[field].value=shared[field];
