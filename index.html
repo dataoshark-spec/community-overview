@@ -6245,7 +6245,7 @@ function createStore(storage){
   if(JSON.stringify(oldPrefs)!==JSON.stringify(newPrefs))return null;
   const idx=opts.newCard?latest.items.length:latest.items.findIndex(it=>it.id===id);
   if(idx<0||next.items.length!==latest.items.length+(opts.newCard?1:0)||next.items[idx]?.id!==id)return null;
-  if(next.items.some((row,i)=>i!==idx&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
+  if(next.items.some((row,i)=>i!==idx&&row!==latest.items[i]&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
   return {idx,prior:{...latest,items:opts.newCard?[]:[latest.items[idx]]}};
  }
  function commit(next,opts){
@@ -6262,7 +6262,29 @@ function createStore(storage){
   }
   const replay=opts.move?historyMove(latest,history,opts):null;
   if(replay){next=replay.next;submitted=next.items;}
-  if(opts.updateLatest){
+  // The captured state has already passed validation. Reuse those private rows
+  // only for a single append to the exact visible revision, without journals.
+  const append=!!(opts.newCard&&opts.appendAgainst&&opts.updateLatest&&!opts.recover&&!opts.move&&
+    opts.track!==false&&latest&&snap.entries.length===1&&snap.entries[0].key===KEY&&
+    snap.oldHead===null&&JSON.stringify(mainFrom(latest))===opts.appendAgainst);
+  if(append){
+   const id=opts.newCard,count=latest.items.length;
+   if(count>=5000)fail("物件超過 5000 筆上限");
+   if(Object.hasOwn(latest.deleted,id)||latest.items.some(r=>r.id===id))fail("物件資料已變動，請重新開啟後再試。");
+   const draft=clone({...latest,items:[]});
+   draft.items=latest.items.map(({id,name})=>({id,name}));
+   const result=opts.updateLatest(draft,opts.appendAgainst);
+   const row=result?.items?.[count];
+   if(row?.id!==id||result.items.length!==count+1)fail("新增資料已異動，請重新確認。");
+   // Only the new record and community preferences can cross this boundary.
+   // No caller receives mutable references to previously validated records.
+   const prefs={...latest.settings,communityFeatures:result.settings.communityFeatures};
+   if(!prefs.communityFeatures)delete prefs.communityFeatures;
+   next=validateState({...latest,settings:prefs,items:[row]});
+   if(next.items.length!==1||next.items[0].id!==id)fail("新增資料已異動，請重新確認。");
+   submitted=latest.items.concat(row);
+   next.items=latest.items.concat(next.items);
+  }else if(opts.updateLatest){
    // Evaluate the entire batch against the same durable snapshot used for field tracking.
    next=opts.updateLatest(clone(latest));
    if(next===null){current=latest;return clone(current);}
@@ -6273,7 +6295,7 @@ function createStore(storage){
   if(opts.track!==false&&latest&&next.resetAt<latest.resetAt&&(!base||intent(next)!==intent(base))){
    const e=new Error("另一個視窗已完整還原資料，這份草稿仍保留，請重新開啟物件後確認修改");e.code="PROPERTY_RESET";throw e;
   }
-  if(opts.track!==false&&base&&latest){
+  if(opts.track!==false&&base&&latest&&base!==latest){
    const previous=new Map(base.items.map(r=>[r.id,r])),alive=new Set(latest.items.map(r=>r.id));
    for(const r of next.items){const was=previous.get(r.id);if(was&&!alive.has(r.id)&&(latest.deleted[r.id]||0)>=was.updatedAt&&stable(fieldValues(r))!==stable(fieldValues(was))){
     const e=new Error("此物件已在另一個視窗刪除，目前輸入仍保留，請先匯出再確認");e.code="PROPERTY_DELETED";throw e;
@@ -6298,7 +6320,9 @@ function createStore(storage){
     rows[single.idx]=next.items[0];
     next.items=rows;
   }else next=join(join(base,latest),next);
-  next=validateState(next);
+  // join() validates the new row and merged preferences. The other rows are
+  // identical to the snapshot unless link deletion rules have changed.
+  if(!append||!single||!same(next.settings.deletedLinkSlots,latest.settings.deletedLinkSlots))next=validateState(next);
   const comparable=snap.primaryState;
   // Both states have passed validation. Different record counts or a changed
   // name on the same record cannot compare equal after sorting/normalization.
@@ -6313,8 +6337,9 @@ function createStore(storage){
   }
   next.revision=Math.max(base?base.revision:0,latest?latest.revision:0,next.revision||0)+1;
   const event=replay?.event||(opts.history&&historyChange(single?single.prior:base,original,latest,next,opts.group,history.order));
-  writeJournal(next,event,opts.recover?snap.bad:null,!!(opts.newCard||opts.newName));
-  return clone(current);
+  const packet=writeJournal(next,event,opts.recover?snap.bad:null,!!(opts.newCard||opts.newName));
+  // A detached copy for the screen, without serializing all records a second time.
+  return append?JSON.parse(packet).state:clone(current);
  }
  // A mark has no effect on grouping, filters or order. Track just its field
  // against the latest durable row, using the same journal and undo format.
@@ -6374,12 +6399,14 @@ function createStore(storage){
   // Success is reported only after this window's immutable write is durable.
   // Concurrent windows cannot replace one another's pending writes.
   if(event){if(!event.move)event.id=key;packet.localEvent=event;}
-  storage.setItem(key,JSON.stringify(packet));
+  const serialized=JSON.stringify(packet);
+  storage.setItem(key,serialized);
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
   current=next;blocked=false;
   if(afterPaint)setTimeout(()=>compact().catch(noteError),180);
   else Promise.resolve().then(()=>compact()).catch(noteError);
+  return serialized;
  }
  function rawBackup(){
   const out={app:"community-table-v3-recovery",exportedAt:new Date().toISOString(),raw:{}};
@@ -6388,7 +6415,12 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked}};
+ return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
+  get historyHeads(){return clone({undo:history.undo.slice(-1),redo:history.redo.slice(-1)})},
+  readFeature(key){
+   const values=current?.settings.communityFeatures?.values;
+   return values&&Object.hasOwn(values,key)?clone(values[key]):undefined;
+  },get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -6464,7 +6496,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17H";
+const APP_VERSION = "2026.12.17I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7023,6 +7055,7 @@ function renderDistrictTabs(){
     button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));
   }
   window.CommunityFields?.paintDistrictTabs();
+  return tabKind==="planUnit"?names:null;
 }
 let currentCat = "";
 let unassignedOnly = false;
@@ -7431,7 +7464,7 @@ const listCounter=(()=>{
     countEl.classList.toggle("count-expanded",pages.some(g=>g.end-g.start>1));
     paintPage();
   }
-  function refresh(list){
+  function refresh(list,districtNames){
     entries=[];
     if(districtTabsVisible()){
       const counts=new Map();
@@ -7439,7 +7472,7 @@ const listCounter=(()=>{
         const name=districtOf(item);
         counts.set(name,(counts.get(name)||0)+1);
       }
-      entries=orderedDistrictTabs().filter(Boolean).map(name=>({name,count:counts.get(name)||0}));
+      entries=(districtNames||orderedDistrictTabs()).filter(Boolean).map(name=>({name,count:counts.get(name)||0}));
       if(counts.has(''))entries.push({name:'未填',count:counts.get('')});
     }
     const key=JSON.stringify(entries);
@@ -10861,14 +10894,24 @@ function prepareFirstCards(list){
   prepared.task=requestIdleCallback(slice);
 }
 // While editing a card, keep existing rows when the display context and order match.
-function addVisibleCard(list,key,id,viewport){
+// Cards share the table key format [rows, ...display]. Encode the two
+// unchanged runs once for both snapshots, including all field clocks and order.
+function insertedCardKeys(list,id,viewport){
+  const index=list.findIndex(row=>row.id===id);
+  if(index<0)return null;
+  const display=tableContentKey([],"",viewport,true).slice("[[]".length);
+  const left=JSON.stringify(list.slice(0,index)).slice(1,-1);
+  const right=JSON.stringify(list.slice(index+1)).slice(1,-1);
+  const middle=JSON.stringify(list[index]);
+  const key=parts=>"[["+parts.filter(Boolean).join(",")+"]"+display;
+  return {before:key([left,right]),after:key([left,middle,right]),index};
+}
+function addVisibleCard(list,key,id,insert){
   if(!id||!key||!lastCardKey||lastCardNode!==cardsEl.firstElementChild||!cardsEl.children.length)return false;
   if(key===lastCardKey)return true;
-  const index=list.findIndex(it=>it.id===id);
-  if(index<0||list.length!==cardsEl.children.length+1)return false;
-  const previous=list.slice();previous.splice(index,1);
-  if(tableContentKey(previous,"",viewport,true)!==lastCardKey||
-     previous.some((item,i)=>cardsEl.children[i].dataset.id!==item.id))return false;
+  if(!insert||insert.before!==lastCardKey||list.length!==cardsEl.children.length+1)return false;
+  const {index}=insert;
+  if(list.some((item,i)=>i!==index&&cardsEl.children[i<index?i:i-1].dataset.id!==item.id))return false;
   const following=cardsEl.children[index];
   if(following)following.insertAdjacentHTML('beforebegin',cardHTML(list[index]));
   else cardsEl.insertAdjacentHTML('beforeend',cardHTML(list[index]));
@@ -10992,7 +11035,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     currentCat = "";
     if (document.getElementById("list").classList.contains("active")) saveNav("list", "");
   }
-  renderDistrictTabs();
+  const districtNames=renderDistrictTabs();
   const scope = itemsInCommunityScope();
   if (!websiteLookup && isUnassignedCommunityFilterActive() && selected.size){
     // Search can hide a checked row. Only discard it when it leaves the unassigned group.
@@ -11023,7 +11066,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   }
   titleEl.textContent = websiteLookup ? "全部物件" : currentCat || "全部物件";
   titleEl.title=titleEl.textContent;
-  listCounter.refresh(list);
+  listCounter.refresh(list,districtNames);
 
   if (viewMode === "table"){
     cardsEl.style.display = cardsEl.classList.contains("parked-cards")?"":"none";
@@ -11060,9 +11103,11 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     }
     cardsEl.style.display = "";
     // Card content is identical in both modes. syncToggleUI changes the interaction class.
-    const key=!selectMode?tableContentKey(list,emptyText,currentViewport,true):null;
+    const insert=!selectMode&&resumeTable?.newCard&&lastCardKey&&list.length===cardsEl.children.length+1
+      ?insertedCardKeys(list,resumeTable.newCard,currentViewport):null;
+    const key=selectMode?null:insert?.after??tableContentKey(list,emptyText,currentViewport,true);
     const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,currentViewport)&&!updateEditedCards(list,key)){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,insert)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -19082,11 +19127,14 @@ function paintPropertyState(state){
  let lastError='',lastSignature='',scheduled=false,pending=null;
  function current(){return core.local().current;}
  function snapshot(){return clone(current().settings.communityFeatures?.values||{});}
- function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const values=core.local().currentSettings.communityFeatures?.values;return values&&Object.hasOwn(values,section)?values[section]:clone(fallback);}
- function refresh(reason='apply',orderTable=null){
-  const state=current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
+ function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const value=core.local().readFeature(section);return value===undefined?clone(fallback):value;}
+ function refresh(reason='apply',orderTable=null,committed=null){
+  const state=committed||current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
   if(reason!=='commit'&&reason!=='manager-save'&&reason!=='order-save'&&reason!=='sort-switch'&&signature===lastSignature)return;
-  lastSignature=signature;pending={reason,resetAt:state.resetAt,state,orderTable};
+  // Card listeners only need the change metadata. Keep detail.state
+  // detached and materialize it only when a subscriber actually reads it.
+  let snapshot=committed?null:state;
+  lastSignature=signature;pending={reason,resetAt:state.resetAt,get state(){return snapshot??=clone(state);},orderTable};
   if(scheduled)return;scheduled=true;
   queueMicrotask(()=>{scheduled=false;const detail=pending;pending=null;for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}});
  }
@@ -19147,10 +19195,16 @@ function paintPropertyState(state){
    const expected=options.resetAt??(window._resetAt||0);
    let placedRowOnly=false,localOrderOnly=false,managerCurrent=false;
    const cardBase=options.newCard?syncStorageSnapshot():null;
-   const state=core.local().commit(null,{newName:options.newName,newCard:options.newCard,history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
+   // A pure append reads only existing ids and names for membership/conflict checks.
+   // Multi-record plans and custom validators always receive complete records.
+   const appendOnly=cardOnly&&!pending&&!options.checkLatest&&submitted.length===1&&
+     submitted[0].id===options.newCard&&!sourceById.has(options.newCard);
+   const state=core.local().commit(null,{newName:options.newName,newCard:options.newCard,
+    appendAgainst:appendOnly?lastAppliedPropertySignature:null,
+    history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest,verifiedSignature){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
-    managerCurrent=(options.managerSave===true||!!options.newCard)&&!pending&&propertySignature(latest)===lastAppliedPropertySignature;
+    managerCurrent=(options.managerSave===true||!!options.newCard)&&!pending&&(verifiedSignature??propertySignature(latest))===lastAppliedPropertySignature;
     // A concurrent edit or an outstanding notification still needs the ordinary full refresh.
     placedRowOnly=options.rowAlreadyPlaced===true && !pending && !changes.length &&
       changedSections.length===1 && changedSections[0]==='orders' &&
@@ -19197,7 +19251,7 @@ function paintPropertyState(state){
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
    if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
-   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null);
+   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null,options.newCard&&managerCurrent?state:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);window.scheduleSync?.();
    return true;
@@ -20340,7 +20394,8 @@ function paintPropertyState(state){
   CommunityData.subscribe(({reason,orderTable})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}
     if(orderTable?.newCard&&viewMode==='card'){
       lastTableKey=lastModeTableKey=null;
-      paintDistrictTabs();
+      // The active list paints the tabs with the updated filters in the same notification.
+      if(!window.CommunitySortProfiles||!listView.classList.contains("active"))paintDistrictTabs();
     }else paint();
   });
   window.CommunityFields={openCardTint,foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
@@ -21645,7 +21700,9 @@ function paintPropertyState(state){
       source=tableUnitOrder(all,rows||[],kind==='planUnit').filter(row=>visible.has(row.id));
     }
     const base=kind==='property'?list.slice():sortCommunityGroups(source,kind==='planUnit');
-    const available=customOrderValues(items)[kind];
+    const available=kind==='planUnit'
+      ?[...new Set(items.map(r=>String(r.planUnit||'').trim()))].sort((a,b)=>a===b?0:!a?1:!b?-1:windowsNameCompare(a,b))
+      :customOrderValues(items)[kind];
     const ranks=new Map(completeCustomOrder(profiles.orders[kind],available).map((key,index)=>[key,index]));
     const districtRanks=new Map();
     if(kind==='planUnit'){
@@ -21918,6 +21975,9 @@ function paintPropertyState(state){
   };
   window.CommunityData.subscribe(({reason,orderTable})=>{
     if(customOrderOpen()||reason==='placed-row')return;
+    if(orderTable?.newCard&&viewMode==='card'&&listView.classList.contains("active")){
+      applyFilter(orderTable);return;
+    }
     refreshProfiles();renderSortOptions();
     if(reason==='order-save'||reason==='manager-order-refresh'||reason==='manager-save')renderCover();
     if(listView.classList.contains("active"))applyFilter(orderTable);
@@ -22839,7 +22899,7 @@ function paintPropertyState(state){
     return rows.length?rows:[['物件','顯示內容相同']];
   }
   function controls(){
-    const {undo,redo}=PropertyCore.local().history;
+    const {undo,redo}=PropertyCore.local().historyHeads;
     for(const [id,list,action] of [['tryUndo',undo,'還原'],['tryRedo',redo,'重做']]){
       const button=$(id),entry=list.at(-1);const step=entry?.changes;
       button.disabled=!entry;
