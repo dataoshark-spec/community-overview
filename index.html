@@ -5307,6 +5307,8 @@ function record(r,index){
   d.due=s;
  }
  if(r.updatedAt != null && !stamp(r.updatedAt)) fail("物件更新時間不正確");
+ if(r.createdAt!=null&&(!Number.isSafeInteger(r.createdAt)||r.createdAt<0||r.createdAt>8640000000000000))fail("物件建立時間不正確");
+ if(r.createdAt)d.createdAt=r.createdAt;
  d.updatedAt=r.updatedAt || 1700000000000;
  d._fieldUpdatedAt={};
  const validMeta = obj(r._fieldUpdatedAt) && r._metaAt === d.updatedAt;
@@ -5690,6 +5692,8 @@ function fieldMerge(a,b){
 }
 function mergeValidatedRows(a,b){
  const out={id:a.id,_fieldUpdatedAt:{},updatedAt:Math.max(a.updatedAt,b.updatedAt)};
+ // Older clients do not send this metadata. Keep the earliest known creation.
+ if(a.createdAt||b.createdAt)out.createdAt=Math.min(a.createdAt||Infinity,b.createdAt||Infinity);
  for(const f of recordFields(a,b)){
   const at=a._fieldUpdatedAt[f]??-1,bt=b._fieldUpdatedAt[f]??-1;
   let chosen=at>=bt?a:b;
@@ -5731,6 +5735,8 @@ function track(items,base,now,submitted=items){
     if(!same(fieldValue(r,f),fieldValue(prev,f))) {r._fieldUpdatedAt[f]=ts;changed=true;}
     else r._fieldUpdatedAt[f]=prev._fieldUpdatedAt[f];
    }
+   if(prev.createdAt)r.createdAt=prev.createdAt;
+   else delete r.createdAt;
    r.updatedAt=changed?ts:prev.updatedAt;
   }
   r._metaAt=r.updatedAt;return r;
@@ -6496,7 +6502,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17I";
+const APP_VERSION = "2026.12.17J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7328,6 +7334,37 @@ function sortCommunityGroups(list,byPlanUnit){
     community:namedCommunity(item)
   })).sort((a,b)=>(byPlanUnit ? compare(a.planUnit,b.planUnit) : 0)
     || compare(a.community,b.community) || a.index-b.index).map(row=>row.item);
+}
+// Only exchange the positions of blank rows. Sorting all rows with a
+// conditional tie-breaker would be non-transitive with populated rows in between.
+function emptyProperty(row){
+  if(row.name||row.addr||(row.price!=null&&row.price!=="")||row.cat||row.area||row.status||row.layout||row.floor||
+     row.totalArea||row.mainPlus||row.mainArea||row.ancillaryArea||row.parkingArea||
+     row.parkingType||row.parkingCount||row.floorPrice||row.cost||row.due||row.dueUnknown||
+     row.agent||row.tel||row.store||row.priorityMark||row.note||row.note2||row.note3)return false;
+  // A new card includes default note titles and link labels. The table may omit them.
+  for(let n=1;n<=3;n++)if(row["t"+n]&&row["t"+n]!==needDefTitle(n))return false;
+  for(const field of Object.keys(row))if(row[field]&&/^(?:url|linkNone|linkName)/.test(field))return false;
+  return true;
+}
+function orderBlankProperties(sorted){
+  if(sorted.length<2)return sorted;
+  const slots=new Map();
+  for(let i=0;i<sorted.length;i++){
+    const row=sorted[i];
+    if(!emptyProperty(row))continue;
+    const district=row.planUnit||"";
+    if(!slots.has(district))slots.set(district,[]);
+    slots.get(district).push(i);
+  }
+  for(const indexes of slots.values()){
+    if(indexes.length<2||!indexes.some(i=>sorted[i].createdAt))continue;
+    const rows=indexes.map(i=>sorted[i]);
+    rows.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||
+      (a.createdAt?(a.id<b.id?-1:a.id>b.id?1:0):0));
+    indexes.forEach((idx,j)=>{sorted[idx]=rows[j];});
+  }
+  return sorted;
 }
 function sortList(list){
   const mode=visibleSort();
@@ -9415,10 +9452,19 @@ function queueTableEditorSize(){
 tableWrap.addEventListener('scroll', queueTableEditorSize, true);
 window.addEventListener('resize', queueTableEditorSize);
 function tCellIsEditing(cell){ return !!(cell && cell.classList && cell.classList.contains("tcell") && cell.dataset.field && cell.getAttribute("contenteditable") === "true"); }
+function markAddedName(cell){
+  cell._addedRow=true;
+  cell.dataset.addedName="";
+  cell.setAttribute("aria-keyshortcuts","Alt+ArrowDown");
+}
 function tCellExitEdit(cell, opts){
   if (!tCellIsEditing(cell)) return;
   opts = opts || {};
   clearTimeout(cell._saveT);
+  if(cell.hasAttribute("data-added-name")){
+    delete cell.dataset.addedName;
+    cell.removeAttribute("aria-keyshortcuts");
+  }
   cell.setAttribute("contenteditable", "false");
   cell.removeAttribute('data-expanded-editor');
   if (opts.commit === false) {
@@ -10049,6 +10095,14 @@ function additionSnapshot(list,id,body,viewport){
   }
   return {body,rows,fields:tableFields(),adding:true};
 }
+let lastLocalCreation=0;
+function newPropertyIdentity(){
+  const now=Date.now();
+  lastLocalCreation=Math.max(now,lastLocalCreation+1);
+  // Account for clock corrections and records restored from a newer device.
+  for(const row of items)if(row.createdAt>=lastLocalCreation&&row.createdAt<8640000000000000)lastLocalCreation=row.createdAt+1;
+  return {id:uid(),createdAt:lastLocalCreation,updatedAt:now};
+}
 function addTableRow(){
   if(window._saveBlocked||!PropertyCore.ready)return;
   const unchanged=!searchEl.value&&!websiteLookup;
@@ -10063,7 +10117,7 @@ function addTableRow(){
       }
     }catch(error){toast("無法取得最新社區資料", error.message);return;}
   }
-  const it = { id: uid(), name:community, cat, planUnit:activeDistrict, area:"", status:"", totalArea:"", mainPlus:"", mainArea:"", ancillaryArea:"", floorPrice:"", cost:"", layout:"", floor:"", price:"", addr:"", due:"", agent:"", tel:"", store:"", note:"", note2:"", note3:"", t1:"", t2:"", t3:"", url591:null, urlLeju:null, urlI:null, url4:null, ...newLinkNames(), updatedAt: Date.now() };
+  const it = { ...newPropertyIdentity(), name:community, cat, planUnit:activeDistrict, area:"", status:"", totalArea:"", mainPlus:"", mainArea:"", ancillaryArea:"", floorPrice:"", cost:"", layout:"", floor:"", price:"", addr:"", due:"", agent:"", tel:"", store:"", note:"", note2:"", note3:"", t1:"", t2:"", t3:"", url591:null, urlLeju:null, urlI:null, url4:null, ...newLinkNames() };
   const filtersCleared = applyColFilters([it]).length === 0;
   if (filtersCleared) clearAllColFilters();
   items.push(it);
@@ -10077,7 +10131,7 @@ function addTableRow(){
     const cells=Array.from(row.querySelectorAll('.tcell[data-field]'));
     const writable=cell=>!isTableChoiceOnly(cell)&&cell.getAttribute("aria-readonly")!=="true";
     const field=cells.find(cell=>cell.dataset.field==="name"&&writable(cell))||cells.find(writable);
-    if(field){if(field.dataset.field==="name")field._addedRow=true;tCellEdit(field);tRevealColumn(field);}
+    if(field){if(field.dataset.field==="name")markAddedName(field);tCellEdit(field);tRevealColumn(field);}
     else{
       const target=cells[0]||row.querySelector(".tneed,.tchip");
       if(target){target.focus({preventScroll:true});tScrollFieldIntoView(target);tRevealColumn(target);}
@@ -13429,7 +13483,7 @@ function saveForm(){
        (rec.mainArea==="" || rec.ancillaryArea==="")) next.mainPlus=rec.mainPlus;
     items[i]={...next,updatedAt:Date.now()};
   } else {
-    items.push({...newLinkNames(),...rec,id:uid(),updatedAt:Date.now()});
+    items.push({...newLinkNames(),...rec,...newPropertyIdentity()});
   }
   if(!saveItems()) {
     if(!isEdit) { try{formPendingNewAliasRaw=sessionStorage.getItem(FORM_DRAFT_KEY+":new")}catch(e){} editingId=items[items.length-1].id;formPendingNewId=editingId;formPendingNewBase=PropertyCore.draftValues(readDraftRec());formPendingNewSaved=false;document.getElementById("modalTitle").textContent="編輯物件"; }
@@ -19523,6 +19577,7 @@ function paintPropertyState(state){
   function closeChoice(blank){
     const current=active;
     if(!current)return;
+    current.inlineName=null;
     close();
     if(!blank||current.cardOwner)return;
     // Shared fields can redraw a table when saved. Mark the resulting empty cell only.
@@ -19533,7 +19588,23 @@ function paintPropertyState(state){
     mark();
     if(current.wasFilled)requestAnimationFrame(mark);
   }
-  function close(){if(cardTint)return;if(active?.cardOwner)cardNameExpanded(false);if(active)showCellChoice(active.cell,null);communityInkHelp.dismiss();const cell=active?.returnKeyboardFocus?cellForActive():null,restoreTint=!!draft;active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');if(restoreTint)paint();if(cell?.isConnected)cell.focus({preventScroll:true});}
+  function close(){
+    if(cardTint)return;
+    if(active?.cardOwner)cardNameExpanded(false);
+    if(active)showCellChoice(active.cell,null);
+    communityInkHelp.dismiss();
+    const paused=active?.inlineName,cell=(paused||active?.returnKeyboardFocus)?cellForActive():null;
+    const restoreTint=!!draft,epoch=active?.resetAt;
+    active=null;draft=null;menu.classList.remove('show');tint.classList.remove('show');
+    if(restoreTint)paint();
+    if(!cell?.isConnected)return;
+    if(!paused){cell.focus({preventScroll:true});return;}
+    if(!editMode||tselMode||viewMode!=='table'||epoch!==(window._resetAt||0)||
+       cell.getAttribute('aria-readonly')==='true'||tFindItem(cell)?.name!==paused.saved)return;
+    cell.textContent=paused.text;
+    markAddedName(cell);
+    tCellEdit(cell);
+  }
   function cancelTint(){if(!draft)return;if(cardTint){finishCardTint();return;}communityInkHelp.dismiss();const field=draft;draft=null;tint.classList.remove('show');paint();
     if(field&&mobileFields.matches&&active){menu.querySelector('[data-color="'+active.options.findIndex(x=>x.name===field.name)+'"]')?.focus({preventScroll:true});}
   }
@@ -19664,7 +19735,7 @@ function paintPropertyState(state){
       label.replaceChildren(name.slice(0,index),mark,name.slice(index+term.length));
     }
     menu.querySelector('[data-clear-name]').hidden=!input.value;
-    menu.querySelector('[data-save-full-name]').disabled=!!active.clearedSearch||!!(active.cardOwner&&active.cardOwner.name===input.value);
+    menu.querySelector('[data-save-full-name]').disabled=!!active.clearedSearch||!!(active.cardOwner&&active.cardOwner.name===input.value)||!!(active.inlineName&&!input.value&&!active.inlineName.saved&&!active.inlineName.text);
     const clear=menu.querySelector('[data-clear]');clear.hidden=!!term;clear.setAttribute('aria-pressed',String(!draftName&&(active.namePicked||active.blankPicked)));
     const empty=menu.querySelector('.fo-name-empty');
     empty.hidden=!term||matches>0;
@@ -19686,7 +19757,7 @@ function paintPropertyState(state){
     previewChoice(changed?active.fullNameDraft:null);
     menu.querySelector('[data-save-full-name]').disabled=!changed;
     // An existing unit suffix or populated location must not be replaced by a quick pick.
-    if(!previous&&!suffix&&(!name||(!before.planUnit&&!before.area))){
+    if(!previous&&!active.inlineName?.text&&!suffix&&(!name||(!before.planUnit&&!before.area))){
       if(!name)closeChoice(true);else saveFullName();
     }else (button||menu.querySelector('[data-clear]')).focus({preventScroll:true});
   }
@@ -19782,13 +19853,53 @@ function paintPropertyState(state){
       event.preventDefault();openCardName(event);
     }
   });
+  // Allow typing immediately after Add, and a deliberate tap to switch
+  // to the same picker used by other table names. Never trap text selection.
+  const isAddedName=cell=>cell?.hasAttribute?.('data-added-name')&&tCellIsEditing(cell);
+  let addedTap=null;
+  const composingNames=new WeakSet();
+  tableWrap.addEventListener('compositionstart',e=>{
+    if(isAddedName(e.target)){composingNames.add(e.target);addedTap=null;}
+  },true);
+  tableWrap.addEventListener('compositionend',e=>composingNames.delete(e.target),true);
+  tableWrap.addEventListener('pointerdown',e=>{
+    const cell=e.target.closest('.tcell[data-added-name]');
+    addedTap=null;
+    if(!e.isPrimary||e.button!==0||!isAddedName(cell)||composingNames.has(cell)||e.shiftKey)return;
+    const body=cell.closest('.tbody-wrap');
+    if(body&&insideTableAction(cell,e))addedTap={cell,body,x:e.clientX,y:e.clientY,id:e.pointerId,
+      start:e.timeStamp,top:body.scrollTop,left:body.scrollLeft};
+  },true);
+  function trackNameTap(e){
+    const t=addedTap;
+    if(!t||e.pointerId!==t.id)return;
+    if(e.type==='pointercancel'||Math.hypot(e.clientX-t.x,e.clientY-t.y)>=3)addedTap=null;
+    else if(e.type==='pointerup')t.released=true;
+  }
+  tableWrap.addEventListener('pointermove',trackNameTap,true);
+  tableWrap.addEventListener('pointerup',trackNameTap,true);
+  tableWrap.addEventListener('pointercancel',trackNameTap,true);
+  function addedNameClick(cell,event){
+    const t=addedTap;addedTap=null;
+    if(!isAddedName(cell)||composingNames.has(cell))return false;
+    if(event.detail===0)return true;
+    const selection=window.getSelection();
+    return t?.cell===cell&&t.released&&event.timeStamp-t.start<450&&
+      t.top===t.body.scrollTop&&t.left===t.body.scrollLeft&&insideTableAction(cell,event)&&
+      !(selection&&!selection.isCollapsed&&cell.contains(selection.anchorNode));
+  }
   function open(cell,returnKeyboardFocus=false){
     const item=tFindItem(cell);if(!item)return;
     // A tap that opens a menu cannot be the first half of a cell-edit double tap.
     _tCellTap.cell=null;
     if(active)close();closeCatMenu();closeLinkPop();
-    const focused=document.activeElement;if(tCellIsEditing(focused))tCellExitEdit(focused);
-    refreshCatalogs();active={cell,blankPicked:cell.hasAttribute('data-option-blank'),wasFilled:!!item[cell.dataset.field],returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),fullNameDraft:String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
+    const focused=document.activeElement;
+    const inlineName=isAddedName(cell)?{text:cell.textContent,saved:item.name}:null;
+    // Suspend before focusing the dialog. A normal blur would write the draft,
+    // potentially moving the row to another district before the user confirms.
+    if(inlineName)tCellExitEdit(cell,{commit:false});
+    else if(tCellIsEditing(focused))tCellExitEdit(focused);
+    refreshCatalogs();active={cell,blankPicked:cell.hasAttribute('data-option-blank'),wasFilled:!!item[cell.dataset.field],returnKeyboardFocus,field:cell.dataset.field,id:item.id,mode:'menu',keepNameOpen:cell.dataset.field==='name'&&!valueOf(item,'name'),inlineName,fullNameDraft:inlineName?.text??String(item.name||''),resetAt:window._resetAt||0,baseItems:clone(items),catalogBase:JSON.stringify(catalogs)};showMenu();
     focusOptionMenu();
   }
   function focusOptionMenu(){
@@ -19824,7 +19935,7 @@ function paintPropertyState(state){
       for(const type of ['input','change'])F.name.dispatchEvent(new Event(type,{bubbles:true}));
       return;
     }
-    window.CommunityShared.edit({id:active.id,field:'fullName',value},{...saveOptions(),pickerEdit:true,managerSave:true,onSaved(){closeChoice(!value);}});
+    window.CommunityShared.edit({id:active.id,field:'fullName',value},{...saveOptions(),newName:active.inlineName?active.id:null,pickerEdit:true,managerSave:true,onSaved(){closeChoice(!value);}});
   }
   function showRename(index){
     cancelTint();active.mode='rename';active.renaming=active.options[index].name;
@@ -19859,6 +19970,12 @@ function paintPropertyState(state){
   // Explicitly confirmed catalog actions also change saved records. Rebase
   // only those fields, leaving the rest of the card (including its unit) intact.
   function reconcileCardName(from,to,changes){
+    if(active?.inlineName){
+      const paused=active.inlineName;
+      if(valueOf({name:paused.text},'name')===from)paused.text=to+suffixOf(paused.text);
+      const updated=changes.find(row=>row.id===active.id);
+      if(updated)paused.saved=updated.name;
+    }
     if(!active?.cardOwner)return;
     const before=active.baseItems.find(row=>row.id===editingId);
     const after=changes.find(row=>row.id===editingId);
@@ -20064,7 +20181,15 @@ function paintPropertyState(state){
       if(!ok){error(CommunityData.lastError||'尚未刪除成功，請重試。');return;}
       reconcileFilterValue(field,from,to);
       reconcileCardName(from,to,proposal.changes);
-      close();refreshCatalogs();applyFilter();CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);
+      if(active?.inlineName){
+        // The transaction queued a table rebuild. Restoring the editor before
+        // that rebuild blurs the new cell and silently saves its draft.
+        const session=active;
+        refreshCatalogs();
+        if(!window.CommunitySortProfiles)applyFilter();
+        queueMicrotask(()=>{if(active===session)close();});
+      }else{close();refreshCatalogs();applyFilter();}
+      CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
 
@@ -20324,7 +20449,7 @@ function paintPropertyState(state){
     if(event.composedPath().includes(menu)||event.composedPath().includes(tint))return;
     if(window.DesktopQuickEdit?.current?.kind==='option'&&event.target.closest('#communityDefaultsBg'))return;
     const cell=event.target.closest('.tcell[data-field]');
-    if(cell&&tableWrap.contains(cell)&&editMode&&!tselMode&&!cell.closest('.exp-open')&&fields.includes(cell.dataset.field)&&!tCellIsEditing(cell)){
+    if(cell&&tableWrap.contains(cell)&&editMode&&!tselMode&&!cell.closest('.exp-open')&&fields.includes(cell.dataset.field)&&(!tCellIsEditing(cell)||addedNameClick(cell,event))){
       event.preventDefault();event.stopImmediatePropagation();open(cell);return;
     }
     if(active)close();
@@ -20363,6 +20488,10 @@ function paintPropertyState(state){
       return;
     }
     if(tint.contains(event.target)&&!event.target.closest('#miniColorDialog')){event.stopPropagation();return;}
+    if(editMode&&!tselMode&&!event.repeat&&event.altKey&&event.key==='ArrowDown'&&
+       !event.isComposing&&isAddedName(event.target)&&!composingNames.has(event.target)){
+      event.preventDefault();event.stopImmediatePropagation();open(event.target,true);return;
+    }
     if(editMode&&!tselMode&&!event.repeat&&(event.key==='Enter'||event.key===' '||(event.key==='F2'&&isTableChoiceOnly(event.target)))&&event.target.matches('.tcell[data-field]')&&fields.includes(event.target.dataset.field)&&!tCellIsEditing(event.target)){event.preventDefault();event.stopImmediatePropagation();open(event.target,true);}
   },true);
   const placeOpen=()=>{if(active||cardTint)place();};
@@ -21510,7 +21639,7 @@ function paintPropertyState(state){
     // if the user needs to resolve shared fields in another dialog.
     const isEdit=!!editingId,records=isEdit?copy(items):items,old=isEdit?records.find(item=>item.id===editingId):null;
     if(isEdit&&!old){showFormConflict('此物件已不存在，這份草稿先保留。');return false;}
-    const raw=readDraftRec(),next=old?copy(old):{...newLinkNames(),...rec,id:uid(),updatedAt:Date.now()};
+    const raw=readDraftRec(),next=old?copy(old):{...newLinkNames(),...rec,...newPropertyIdentity()};
     if(old){
       for(const key of PropertyCore.recordFields(rec))if(Object.hasOwn(rec,key)&&JSON.stringify(raw[key])!==JSON.stringify(formBaseRec?.[key]))next[key]=rec[key];
       if((raw.mainArea!==formBaseRec.mainArea||raw.ancillaryArea!==formBaseRec.ancillaryArea)&&(rec.mainArea===''||rec.ancillaryArea===''))next.mainPlus=rec.mainPlus;
@@ -22437,6 +22566,14 @@ function paintPropertyState(state){
   color: var(--ink) !important; /* Override saved column ink on the editor surface. */
   caret-color: currentColor;
 }
+#tableWrap .ptable .tcell[data-added-name][contenteditable="true"] {
+  position:relative;
+  padding-right:24px;
+}
+#tableWrap .ptable .tcell[data-added-name][contenteditable="true"]::after {
+  content:"";position:absolute;top:50%;right:9px;transform:translateY(-25%);
+  border:3px solid transparent;border-top-color:var(--ink-soft);cursor:pointer;
+}
 #tableWrap .ptable .tcell[data-field][contenteditable="true"]:focus {
   box-shadow: inset 0 0 0 1px var(--border-strong, #658683);
   outline: none;
@@ -23025,7 +23162,7 @@ function paintPropertyState(state){
     }
   }
   tools.addEventListener('pointerdown',e=>{if(e.button===0)e.preventDefault();});
-  const originalSort=sortList;sortList=list=>originalSort(PropertyCore.naturalOrder(list,PropertyCore.local().naturalOrderIds));
+  const originalSort=sortList;sortList=list=>orderBlankProperties(originalSort(PropertyCore.naturalOrder(list,PropertyCore.local().naturalOrderIds)));
   $('tryUndo').onclick=()=>travel(true);$('tryRedo').onclick=()=>travel(false);
   window.propertyUndo={
     refresh:controls,
