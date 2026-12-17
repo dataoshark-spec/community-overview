@@ -3474,10 +3474,14 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 .fo-moving .fo-order-grip {cursor:grabbing;}
 @media (prefers-reduced-motion:reduce){.fo-order-list.is-dragging .fo-order-row:not(.fo-moving){transition:none;}}
 </style><style id="community-card-density">
-/* Let the browser skip offscreen card contents. Keep the card shell and its marks in layout. */
-#cards .rd-card .body{content-visibility:auto;contain-intrinsic-block-size:auto 17rem}
-#cards .compact-card .body{content-visibility:auto;contain-intrinsic-block-size:auto 4rem}
-@media print{#cards .cp-card .body{content-visibility:visible}}
+/* 略過畫面外整張卡片，預估高度含 body 上下內距。各模式共用實測高度，避免多選時跳位。 */
+@media screen{
+  #cards > .rd-card{content-visibility:auto;contain-intrinsic-block-size:auto calc(17rem + 28px)}
+  #cards > .compact-card{content-visibility:auto;contain-intrinsic-block-size:auto calc(4rem + 24px)}
+}
+@media screen and (max-width:380px){
+  #cards > .rd-card{contain-intrinsic-block-size:auto calc(17rem + 24px)}
+}
 #cards .cp-card .body{padding:15px 17px;min-width:0;display:grid;gap:9px}
 #cards .cp-card.compact-card .body{padding:12px 16px;gap:8px}
 .compact-card .cp-head{min-height:1.55rem}
@@ -6017,6 +6021,9 @@ function createStore(storage){
  const prefix=KEY+":pending:";
  let current=null,blocked=false,legacyState=null,compacting=null;
  let textBase=null;
+ // Cache only a clean, validated pair of heads. Never cache a pending journal,
+ // recovery read, or an empty v6 store. History remains private to each read.
+ let cleanHeads=null;
  // Reuse a validated snapshot only while both generations have identical durable heads and no pending journals.
  function headValue(entries,headKey){
   if(!entries.length)return null;
@@ -6051,7 +6058,17 @@ function createStore(storage){
   const headKey=source?source.key:KEY;
   const entries=rawEntries(headKey),valid=[],bad=[],replaced=[],events=[];let headHistory=null,seen=new Set();
   const pendingApp=(source?source.app:"community-table-v3")+"-pending";
+  if(!source&&!allowCorrupt&&cleanHeads&&headValue(entries,KEY)===cleanHeads.head&&
+     headValue(rawEntries(PREVIOUS_KEY),PREVIOUS_KEY)===cleanHeads.oldHead){
+   history=clone(cleanHeads.history);
+   const {state,primaryState,oldHead}=cleanHeads;
+   return {state,primaryState,entries,oldHead,bad:[],eventKeys:[]};
+  }
+  let stableHead=true;
   function readState(value){
+   // Legacy imports without an id receive a fresh id in record(). Always
+   // run the normal importer on both generations for that case.
+   if(!Array.isArray(value?.items)||!value.items.every(row=>row?.id))stableHead=false;
    if(!source)return validateState(value);
    if(!obj(value)||value.app!==source.app)fail("先前版本的資料類型不正確");
    return validateState({...value,app:"community-table-v3"});
@@ -6079,6 +6096,7 @@ function createStore(storage){
    // 只讀取舊主檔與尚未整併的修改。舊分頁無法覆寫 v6 的主檔或日誌。
    const prior=capture(allowCorrupt || !!primaryState,previousBatches[0]);
    const previous=prior.state;
+   stableHead=stableHead&&prior.stableHead&&!prior.bad.length;
    oldHead=headValue(prior.entries,previousBatches[0].key);
    if(previous && primaryState){
     state=stateFromMain(merge(mainFrom(primaryState),mainFrom(previous),true));
@@ -6095,8 +6113,12 @@ function createStore(storage){
   if(!source&&!allowCorrupt&&state){
    const head=headValue(entries,KEY);
    textBase=head!==undefined&&oldHead!==undefined?{head,oldHead,state}:null;
+   // No caller receives the validated snapshot directly. readLatest/current
+   // return clones, and updateLatest receives its own independent working copy.
+   cleanHeads=textBase&&head&&primaryState&&stableHead&&!unresolved.length
+     ?{head,oldHead,state,primaryState,history:clone(history)}:null;
   }
-  return {state,primaryState,entries,oldHead,bad:unresolved,eventKeys:events.map(e=>e.key)};
+  return {state,primaryState,entries,oldHead,stableHead,bad:unresolved,eventKeys:events.map(e=>e.key)};
  }
  function load(){
   if(current)return clone(current);
@@ -6116,9 +6138,15 @@ function createStore(storage){
    return clone(current);
   }catch(e){blocked=true;throw new Error("本機資料無法安全讀取："+e.message)}
  }
- function readLatest(){
+ function readLatest(scope,displayed){
   if(blocked)fail("資料需要先還原，已停止覆寫");
-  try{return clone(capture().state||current||validateState({items:[],cats:defaults,deleted:{},settings:{}}))}
+  try{
+   const latest=capture().state||current||validateState({items:[],cats:defaults,deleted:{},settings:{}});
+   // Reading for display needs no detached copy when nothing changed.
+   if(scope==="display"&&JSON.stringify(mainFrom(latest))===displayed)return null;
+   if(scope==="new-card")return {resetAt:latest.resetAt,cats:clone(latest.cats)};
+   return clone(latest);
+  }
   catch(e){blocked=true;throw e}
  }
  function acknowledge(next){current=validateState(next);return clone(current)}
@@ -6134,11 +6162,16 @@ function createStore(storage){
    const previous=snap.entries.find(e=>e.key===KEY);
    if(previous){
     let old=null;try{old=validateState(JSON.parse(previous.raw))}catch(e){}
-    if(old&&content(old)!==content(snap.state))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:old}));
+    if(old&&(old.items.length!==snap.state.items.length||content(old)!==content(snap.state)))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:old}));
    }
    const head=JSON.stringify({...snap.state,localHistory:history,appliedLocalEvents:snap.eventKeys});
    storage.setItem(KEY,head);
    if(snap.oldHead!==undefined)textBase={head,oldHead:snap.oldHead,state:snap.state};
+   // With no older generation, the freshly written head is exactly the
+   // validated journal merge. A remaining or concurrent journal prevents
+   // reuse because capture() checks both generations again on every read.
+   cleanHeads=snap.oldHead===null&&snap.stableHead&&!snap.bad.length
+     ?{head,oldHead:null,state:snap.state,primaryState:snap.state,history:clone(history)}:null;
    // Keys are unique and never reused. Only the immutable entries included in
    // this head are removed; a concurrent commit remains in its own journal.
    for(const e of journals)if(storage.getItem(e.key)===e.raw)storage.removeItem(e.key);
@@ -6267,7 +6300,13 @@ function createStore(storage){
   }else next=join(join(base,latest),next);
   next=validateState(next);
   const comparable=snap.primaryState;
-  if(!replay&&!opts.recover&&comparable&&content(next)===content(comparable)&&snap.entries.length){
+  // Both states have passed validation. Different record counts or a changed
+  // name on the same record cannot compare equal after sorting/normalization.
+  const changedRow=single&&comparable&&(
+    next.items.length!==comparable.items.length||
+    (comparable.items[single.idx]?.id===next.items[single.idx].id&&
+     comparable.items[single.idx].name!==next.items[single.idx].name));
+  if(!replay&&!opts.recover&&comparable&&!changedRow&&content(next)===content(comparable)&&snap.entries.length){
    current=next;blocked=false;
    if(snap.entries.some(e=>e.key!==KEY))Promise.resolve().then(()=>compact()).catch(noteError);
    return clone(current);
@@ -6312,9 +6351,9 @@ function createStore(storage){
   if(changed){
    const next={...latest,revision:latest.revision+1,settings:{...latest.settings,columnText:columnTextEntries(entries)}};
    writeJournal(next,null,null,true);
-   return next.settings.columnText;
+   return clone(next.settings.columnText);
   }
-  return entries;
+  return clone(entries);
  }
  function setFocusPreference(on,epoch){
   const latest=readLatest();
@@ -6349,7 +6388,7 @@ function createStore(storage){
   for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
   return out;
  }
- return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get blocked(){return blocked}};
+ return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -6425,7 +6464,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17G";
+const APP_VERSION = "2026.12.17H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8853,7 +8892,7 @@ function sortViewSnapshot(){
   const cards=Array.from(cardsEl.children);
   const byId=new Map(items.map(item=>[item.id,item]));
   const rows=cards.map(card=>byId.get(card.dataset.id));
-  if(!rows.length||rows.some(item=>!item)||tableContentKey(rows,'')!==lastCardKey)return null;
+  if(!rows.length||rows.some(item=>!item)||tableContentKey(rows,'',undefined,true)!==lastCardKey)return null;
   return {cards};
 }
 function reorderCards(cards,list){
@@ -10822,26 +10861,14 @@ function prepareFirstCards(list){
   prepared.task=requestIdleCallback(slice);
 }
 // While editing a card, keep existing rows when the display context and order match.
-function addVisibleCard(list,key,id){
+function addVisibleCard(list,key,id,viewport){
   if(!id||!key||!lastCardKey||lastCardNode!==cardsEl.firstElementChild||!cardsEl.children.length)return false;
   if(key===lastCardKey)return true;
   const index=list.findIndex(it=>it.id===id);
   if(index<0||list.length!==cardsEl.children.length+1)return false;
-  const before=JSON.parse(lastCardKey),next=JSON.parse(key);
-  next[0].splice(index,1);
-  // Location defaults, picker options and manual ranks do not paint card content.
-  // Compare the actual records in final order and all other display preferences.
-  for(const data of [before,next]){
-    const prefs=data[3].communityFeatures;
-    if(prefs){
-      for(const section of ['locations','catalogs','orders']){
-        delete prefs.values[section];delete prefs.clocks[section];
-      }
-      if(!Object.keys(prefs.values).length&&!Object.keys(prefs.clocks).length)delete data[3].communityFeatures;
-    }
-  }
-  if(JSON.stringify(before)!==JSON.stringify(next)||
-     Array.from(cardsEl.children).some((el,i)=>el.dataset.id!==next[0][i].id))return false;
+  const previous=list.slice();previous.splice(index,1);
+  if(tableContentKey(previous,"",viewport,true)!==lastCardKey||
+     previous.some((item,i)=>cardsEl.children[i].dataset.id!==item.id))return false;
   const following=cardsEl.children[index];
   if(following)following.insertAdjacentHTML('beforebegin',cardHTML(list[index]));
   else cardsEl.insertAdjacentHTML('beforeend',cardHTML(list[index]));
@@ -10933,10 +10960,19 @@ function releaseReturnTable(){
   document.getElementById("app").classList.remove("returning-to-cover");
   syncTableMode();
 }
-function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight]){
+function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight],cardsOnly=false){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
   // Focus only toggles a class on the table wrapper. Changing it does not invalidate any rows.
   const {expfocus, _updatedAt, ...renderSettings} = PropertyCore.local().currentSettings || {};
+  // The store returns detached settings. Location defaults, picker options
+  // and ranks do not draw these cards. Their final order and values are included.
+  const prefs=cardsOnly&&renderSettings.communityFeatures;
+  if(prefs){
+    for(const section of ["locations","catalogs","orders"]){
+      delete prefs.values[section];delete prefs.clocks[section];
+    }
+    if(!Object.keys(prefs.values).length&&!Object.keys(prefs.clocks).length)delete renderSettings.communityFeatures;
+  }
   return JSON.stringify([list,emptyText,cats,renderSettings,filters,currentCat,unassignedOnly,
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,websiteLookup,...viewport,
     selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
@@ -11024,9 +11060,9 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     }
     cardsEl.style.display = "";
     // Card content is identical in both modes. syncToggleUI changes the interaction class.
-    const key=!selectMode?tableContentKey(list,emptyText,currentViewport):null;
+    const key=!selectMode?tableContentKey(list,emptyText,currentViewport,true):null;
     const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard)&&!updateEditedCards(list,key)){
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,currentViewport)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -11647,7 +11683,7 @@ function lockOverlay(returnEl){
   }
   _focusReturn = returnEl || document.activeElement;
 }
-function unlockOverlay(){
+function unlockOverlay(cardOrigin = null){
   _overlayLock = Math.max(0, _overlayLock - 1);
   if (_overlayLock === 0){
     const y = _scrollLockY;
@@ -11666,8 +11702,19 @@ function unlockOverlay(){
       });
       _inertEls = null;
     }
-    try { if (_focusReturn && _focusReturn.focus) _focusReturn.focus({ preventScroll: true }); } catch(e){ try { if (_focusReturn && _focusReturn.focus) _focusReturn.focus(); } catch(e2){} }
+    const target = cardOrigin || _focusReturn;
     _focusReturn = null;
+    const restoreFocus = () => {
+      try { target?.focus({preventScroll:true}); } catch(e){ try { target?.focus(); } catch(e2){} }
+    };
+    // 鍵盤操作立即還原。指尖或滑鼠關閉時，讓解除 inert 的排版與第一幀一起處理。
+    const previous = document.activeElement;
+    if (cardOrigin && !previous?.matches(":focus-visible")){
+      requestAnimationFrame(() => {
+        if (_overlayLock || !target.isConnected || modalBg.classList.contains("open")) return;
+        if (document.activeElement === previous || document.activeElement === document.body) restoreFocus();
+      });
+    } else restoreFocus();
   }
 }
 function focusTrapEl(el){
@@ -12853,6 +12900,7 @@ function watchFormName(edit){
 }
 F.name.addEventListener("input",refreshFormCaption);
 F.name.addEventListener("change",refreshFormCaption);
+let newCardOrigin = null;
 function openForm(id){
   window.applyPropertyRefresh?.(true);
   editingId = id || null;
@@ -12873,7 +12921,9 @@ function openForm(id){
   F.t3.value = d ? needTitle(d, 3) : "其它";
   setupFormNeedFonts(d);
   formBaseRec=readDraftRec();formBaseResetAt=window._resetAt||0;formConflict=false;
-  lockOverlay();
+  // Lock before showing the form so the first focus lays out the overlay once.
+  newCardOrigin = !id && viewMode === "card" && !_overlayLock ? document.activeElement : null;
+  lockOverlay(newCardOrigin);
   modalBg.classList.add("open");
   formChoiceTints.clear();
   const draft=loadFormDraft();
@@ -12910,8 +12960,10 @@ function closeForm(){
   closeNeedOrderUI();
   if(formConflict)saveFormDraft();else clearFormDraft();
   formChoiceTints.clear();
+  const restoreCard = newCardOrigin;
+  newCardOrigin = null;
   modalBg.classList.remove("open"); editingId=null;
-  unlockOverlay(); applyPendingMergeIfAny();
+  unlockOverlay(restoreCard); applyPendingMergeIfAny();
 }
 
 // ===== 物件明細(唯讀,卡片檢視正常模式點卡片開啟) =====
@@ -13304,7 +13356,7 @@ function saveForm(){
   let rec;
   try{rec=buildFormRec()}catch(e){toast(e.message);if(e.formField)F[e.formField].focus();saveFormDraft();return;}
   try{
-    const latest=PropertyCore.local().readLatest();
+    const latest=PropertyCore.local().readLatest(!editingId&&viewMode==="card"?"new-card":undefined);
     if(latest.resetAt!==formBaseResetAt){showFormConflict("資料已從備份還原，這份草稿先保留，請核對新資料後再修改。");return;}
     if(rec.cat && (!editingId || rec.cat!==formBaseRec.cat) && !communityGroups(latest.cats).some(c=>c.key===rec.cat)){
       // A restored draft may refer to a category that has since been removed.
@@ -18961,7 +19013,22 @@ function paintPropertyState(state){
 }
 (function(){
  let timer=null,pending=false,refreshing=false,checkedStorage=null,checkedSignature=null;
- function queue(){pending=true;clearTimeout(timer);timer=setTimeout(run,2000);}
+ // On close the form asks for a refresh immediately. Our own successful append
+ // already supplied the displayed state. Keep the scheduled cross-window check,
+ // but do not merge that one write back into the same cards on this frame.
+ let cardBase=null;
+ function queue(base){
+  cardBase=base instanceof Map?base:null;
+  pending=true;clearTimeout(timer);timer=setTimeout(run,2000);
+ }
+ function ownCardAppend(before,after){
+  if(!before.has(PropertyCore.KEY)||after.size!==before.size+1)return false;
+  for(const [key,value] of before){
+   if(key.includes(":pending:")||after.get(key)!==value)return false;
+  }
+  for(const key of after.keys())if(!before.has(key))return key.startsWith(PropertyCore.KEY+":pending:");
+  return false;
+ }
  function run(force=false){
   if(force)pending=true;
   clearTimeout(timer);timer=null;
@@ -18969,10 +19036,14 @@ function paintPropertyState(state){
   if(propertyViewBusy()){queue();return;}
   refreshing=true;
   try{
-   const store=PropertyCore.local(), before=syncStorageSnapshot();
+   const store=PropertyCore.local(), before=syncStorageSnapshot(),prior=cardBase;
+   cardBase=null;
+   if(!force&&prior&&!store.blocked&&!window._pendingMerge&&ownCardAppend(prior,before)){
+    queue();return;
+   }
    if(store.blocked || !before.has(PropertyCore.KEY) || checkedSignature!==lastAppliedPropertySignature || !sameSyncSnapshot(checkedStorage,before)){
-    const latest=store.readLatest();
-    if(propertySignature(latest)!==lastAppliedPropertySignature)paintPropertyState(latest);
+    const latest=store.readLatest("display",lastAppliedPropertySignature);
+    if(latest)paintPropertyState(latest);
     // Reuse this check only while the displayed state and both generations of durable records match.
     checkedStorage=sameSyncSnapshot(before,syncStorageSnapshot())?before:null;
     checkedSignature=lastAppliedPropertySignature;
@@ -18993,7 +19064,7 @@ function paintPropertyState(state){
  });
  window.addEventListener("focus",queue);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)queue();});
- document.addEventListener("focusout",()=>{if(pending)queue();});
+ document.addEventListener("focusout",()=>{if(pending)queue(cardBase);});
  if(persistLocal())queue();
 })();
 
@@ -19024,11 +19095,13 @@ function paintPropertyState(state){
   if(window._saveBlocked){lastError='請先完成目前的資料儲存。';if(typeof toast==='function')toast(lastError);return false;}
   try{
    if(typeof mutator!=='function'||!Array.isArray(changes))throw Error('社區資料變更格式不正確。');
-   const base=current(),baseFeatures=options.baseFeatures?clone(options.baseFeatures):clone(base.settings.communityFeatures?.values||{});
+   const cardOnly=options.newCard&&!options.rowAlreadyPlaced&&!options.orderSave&&!options.managerCats;
+   const base=cardOnly?{resetAt:core.local().currentResetAt,settings:core.local().currentSettings}:current();
+   const baseFeatures=options.baseFeatures?clone(options.baseFeatures):clone(base.settings.communityFeatures?.values||{});
    const proposed=clone(baseFeatures),result=mutator(proposed);if(result===false)return false;
    // Place a newly named unit in the same transaction as the record itself.
    // The table can initially create a blank row, then save its name separately.
-   const sourceItems=clone(options.baseItems||items),sourceById=new Map(sourceItems.map(item=>[item.id,item]));
+   const sourceItems=options.newCard&&options.baseItems?options.baseItems:clone(options.baseItems||items),sourceById=new Map(sourceItems.map(item=>[item.id,item]));
    const submitted=changes.map(item=>clone(item));
    const arrivals=submitted.filter(row=>unitAddress(row)&&!unitAddress(sourceById.get(row.id)));
    if(arrivals.length){
@@ -19073,6 +19146,7 @@ function paintPropertyState(state){
    }
    const expected=options.resetAt??(window._resetAt||0);
    let placedRowOnly=false,localOrderOnly=false,managerCurrent=false;
+   const cardBase=options.newCard?syncStorageSnapshot():null;
    const state=core.local().commit(null,{newName:options.newName,newCard:options.newCard,history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
     options.checkLatest?.(latest);
@@ -19125,7 +19199,7 @@ function paintPropertyState(state){
    if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
    refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
-   window.propertyUndo?.refresh();window.queuePropertyRefresh?.();window.scheduleSync?.();
+   window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);window.scheduleSync?.();
    return true;
   }catch(error){lastError=error?.message||'尚未儲存成功，請稍後再試。';if(typeof toast==='function')toast(lastError);return false;}
  }
@@ -20263,7 +20337,12 @@ function paintPropertyState(state){
     }
     close();
   },true);
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}paint();});
+  CommunityData.subscribe(({reason,orderTable})=>{if(reason==='placed-row'||reason==='sort-switch')return;refreshCatalogs();if(reason==='order-save'||(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))return;if(active&&active.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟欄位設定。');}
+    if(orderTable?.newCard&&viewMode==='card'){
+      lastTableKey=lastModeTableKey=null;
+      paintDistrictTabs();
+    }else paint();
+  });
   window.CommunityFields={openCardTint,foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
     if(window._saveBlocked)return false;
@@ -21065,7 +21144,9 @@ function paintPropertyState(state){
     features.links.communities=records.filter(entry=>entry.name!==from&&entry.name!==to);
     features.links.communities.push({name:to,urls:old.urls.map((url,index)=>existing?.urls[index]||url)});
   }
-  CommunityData.subscribe(({reason})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor&&!(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))drawGroups();});
+  CommunityData.subscribe(({reason,orderTable})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();
+    if(orderTable?.newCard&&viewMode==='card'&&!editor){namesButton.hidden=true;return;}
+    if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor&&!(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -21148,8 +21229,9 @@ function paintPropertyState(state){
     const next=copy(plan.state),changes=[];
     setShared(next,plan.community,values);
     for(const before of records){
-      const candidate=before.id===plan.item?.id?copy(plan.item):copy(before);
-      if(communityOf(candidate.name)!==plan.community)continue;
+      const source=before.id===plan.item?.id?plan.item:before;
+      if(communityOf(source.name)!==plan.community)continue;
+      const candidate=copy(source);
       for(const field of fieldKeys)candidate[field]=text(values[field]);
       if(changed(before,candidate)||(plan.form&&before.id===plan.item?.id&&JSON.stringify(before)!==JSON.stringify(candidate)))changes.push(candidate);
     }
@@ -21369,7 +21451,9 @@ function paintPropertyState(state){
   }
   function saveFormRecord(rec){
     ensureState();
-    const records=copy(items),isEdit=!!editingId,old=isEdit?records.find(item=>item.id===editingId):null;
+    // A new card reads the current list synchronously. Only retain a private copy
+    // if the user needs to resolve shared fields in another dialog.
+    const isEdit=!!editingId,records=isEdit?copy(items):items,old=isEdit?records.find(item=>item.id===editingId):null;
     if(isEdit&&!old){showFormConflict('此物件已不存在，這份草稿先保留。');return false;}
     const raw=readDraftRec(),next=old?copy(old):{...newLinkNames(),...rec,id:uid(),updatedAt:Date.now()};
     if(old){
@@ -21401,7 +21485,10 @@ function paintPropertyState(state){
       else if(oldCommunity===community&&text(raw[field])!==text(formBaseRec?.[field]))plan.values[field]=text(rec[field]);
     }
     plan.needsResolution=fieldKeys.filter(field=>plan.values[field]===null);
-    if(plan.needsResolution.length){showResolution(plan);return false;}
+    if(plan.needsResolution.length){
+      if(!isEdit)context.baseItems=copy(records);
+      showResolution(plan);return false;
+    }
     return finishPlan(finalizePlan(plan,records,plan.values));
   }
   let formLastCommunity='';
