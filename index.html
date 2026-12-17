@@ -4064,7 +4064,7 @@ const protectRepeatPress=(()=>{
 }
 @media(pointer:coarse){
  #tableWrap.bulk-touch-selecting{user-select:none;-webkit-user-select:none}
- #tableWrap.bulk-touch-selecting .tbody-wrap{touch-action:manipulation}
+ #tableWrap.bulk-touch-selecting .tbody-wrap{touch-action:manipulation;-webkit-touch-callout:none}
 }
 #tableWrap:focus{outline:none}
 #tableWrap:focus-visible:not(.bulk-on){border-color:var(--ink-soft)}
@@ -6516,7 +6516,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.17M";
+const APP_VERSION = "2026.12.17N";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13934,7 +13934,7 @@ function _tselDragStart(seedTr,down){
   document.body.classList.add("dragsel");
 }
 // 長按後只看手指高度。右邊留白、捲軸及分組標題都不是物件列，不能靠命中元素判斷。
-function _tselDragIndex(d, y){
+function tableRangeIndex(d, y){
   let lo = 0, hi = d.rows.length;
   while (lo < hi){
     const mid = (lo + hi) >>> 1;
@@ -13944,6 +13944,15 @@ function _tselDragIndex(d, y){
   // 在兩筆之間的分組列停住時，範圍只到已經滑過的物件。
   if (lo === d.rows.length || (lo > d.anchor && d.rows[lo].getBoundingClientRect().top > y)) lo--;
   return lo;
+}
+function tableRangeBounds(sc){
+  const r = sc.getBoundingClientRect(), vv = window.visualViewport;
+  // 使用置頂表頭和兩層分組列已算好的遮擋高度，放大後再取與可見畫面的交集。
+  const pinned = Number(sc.firstElementChild?.style.getPropertyValue("--mark-cover-pixels")) ||
+    sc.querySelector("thead")?.offsetHeight || 0;
+  const top = Math.max(r.top + sc.clientTop + pinned, vv?.offsetTop || 0);
+  const bottom = Math.min(r.top + sc.clientTop + sc.clientHeight, vv ? vv.offsetTop + vv.height : innerHeight);
+  return {top,bottom,scale:vv?.scale||1};
 }
 function _tselDragFrame(){ _tselDragPaint(false); }
 function _tselDragPaint(finish){
@@ -13960,14 +13969,9 @@ function _tselDragPaint(finish){
     }
     d.rows = rows;
   }
-  const r = sc.getBoundingClientRect(), vv = window.visualViewport;
-  // 使用置頂表頭和兩層分組列已算好的遮擋高度，放大後再取與可見畫面的交集。
-  const pinned = Number(sc.firstElementChild?.style.getPropertyValue("--mark-cover-pixels")) ||
-    sc.querySelector("thead")?.offsetHeight || 0;
-  const top = Math.max(r.top + sc.clientTop + pinned, vv?.offsetTop || 0);
-  const bottom = Math.min(r.top + sc.clientTop + sc.clientHeight, vv ? vv.offsetTop + vv.height : innerHeight);
+  const {top, bottom, scale} = tableRangeBounds(sc);
   if (bottom <= top) return;
-  const band = Math.min(18 / (vv?.scale || 1), (bottom - top) / 4);
+  const band = Math.min(18 / scale, (bottom - top) / 4);
   // 從靠邊的物件往內滑時，不能反向捲走手指正要選的那一列。
   const step = d.y < d.startY && d.y < top + band ? -7 :
     d.y > d.startY && d.y > bottom - band ? 7 : 0;
@@ -13976,7 +13980,7 @@ function _tselDragPaint(finish){
     sc.scrollTop += step;
     if (sc.scrollTop !== prior) d.raf = requestAnimationFrame(_tselDragFrame);
   }
-  const next = _tselDragIndex(d, Math.max(top + .5, Math.min(bottom - .5, d.y)));
+  const next = tableRangeIndex(d, Math.max(top + .5, Math.min(bottom - .5, d.y)));
   if (next === d.cur) return;
   // 每幀只改動掃過的物件，筆數只更新一次。往回拉時保留原本的選取。
   const lo = Math.min(d.anchor,next), hi = Math.max(d.anchor,next);
@@ -24404,7 +24408,7 @@ function cellAt(node){
  return field==null?null:token(r.dataset.id,field);
 }
 function hideMenu(focus=false){menu.hidden=true;badge.setAttribute('aria-expanded','false');fillBase=null;fillFeatures=null;fillKeys=null;if(focus)table.focus({preventScroll:true});}
-function clear(){tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
+function clear(){stopSweep();tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
 // The quick-edit handler calls this only for a real mouse context click.
 window.CommunityBulkSelection={
  releaseForNote(target){
@@ -24417,7 +24421,7 @@ window.CommunityBulkSelection={
 };
 function paint(currentRows,fields=keys()){
  if(frame){cancelAnimationFrame(frame);frame=0;}
- if(!available()){copiedRange=false;selection.clear();anchor=null;gesture=null;lastSingle=null;touchSelecting=false;hideMenu();}
+ if(!available()){interruptSweep();copiedRange=false;selection.clear();anchor=null;gesture=null;lastSingle=null;touchSelecting=false;hideMenu();}
  const next=new Set();
  if(selection.size){
   const live=new Map((currentRows||rows()).map(r=>[r.dataset.id,r]));
@@ -24433,7 +24437,11 @@ function paintControls(){
  if(!selection.size&&!menu.hidden)hideMenu();
  if(active&&!table.classList.contains('bulk-on'))table.dispatchEvent(new Event('bulkstart'));
  table.classList.toggle('bulk-on',active);
- table.classList.toggle('bulk-touch-selecting',touchSelecting);
+ if(table.classList.contains('bulk-touch-selecting')!==touchSelecting){
+  table.classList.toggle('bulk-touch-selecting',touchSelecting);
+  if(touchSelecting)table.addEventListener('touchmove',preventSweepScroll,{capture:true,passive:false});
+  else table.removeEventListener('touchmove',preventSweepScroll,true);
+ }
  counter.classList.toggle('bulk-counting',!!selection.size);
  if(badge.hidden===!!selection.size)badge.hidden=!selection.size;
  if(exitButton.hidden===active)exitButton.hidden=!active;
@@ -24455,7 +24463,15 @@ function toggleCell(k,td){
  else paintControls();
 }
 function redraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
-new MutationObserver(redraw).observe(table,{childList:true,subtree:true});
+new MutationObserver(changes=>{
+ if((sweep||rangeTimer)&&changes.some(m=>m.target===table||m.target.matches?.('.tbody-wrap,table,tbody,tr')))interruptSweep();
+ redraw();
+}).observe(table,{childList:true,subtree:true});
+// 退出垃圾桶選取時不一定重建表格，仍需恢復多選入口。
+let deletingRows=tselMode;
+new MutationObserver(()=>{
+ if(deletingRows!==tselMode){deletingRows=tselMode;redraw();}
+}).observe(table,{attributes:true,attributeFilter:['class']});
 new MutationObserver(redraw).observe(listView,{attributes:true,attributeFilter:['class']});
 new MutationObserver(redraw).observe(document.getElementById('communityRowDrag'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
@@ -24472,9 +24488,99 @@ function choose(first,last,base,toggle){
 // Track the press as well as the click: finishing a range drag over the margin must keep the range.
 const backgroundSurfaces='html,body,#app,#list,.list-header,.topbar,.tabs-row,.tabs,.search,.controls,.sort-controls,.sort-primary,.table-setup-tools,.ctrl-right,#listCountSpace,#tableWrap,.tbody-wrap';
 let backgroundPress=null,tapCell=null,handledTouch=false;
-// A committed tap needs no synthetic mouse/focus sequence. Keep native clicks
-// for scroll stops and leave touchstart/touchmove available to the browser.
+// 手機多選只在按住後接管捲動。選取鍵固定為起始欄，不以手指的水平位置判斷。
+const rangeHoldMs=330;
+let rangeTimer=0,sweep=null;
+function stopSweep(){
+ clearTimeout(rangeTimer);rangeTimer=0;
+ if(sweep)cancelAnimationFrame(sweep.raf);
+ sweep=null;
+}
+function interruptSweep(){
+ if(!sweep&&!rangeTimer)return;
+ stopSweep();tapCell=null;swallowClick=true;
+}
+function armSweep(tap){
+ const pane=tap.td.closest('.tbody-wrap'),top=pane.scrollTop,left=pane.scrollLeft;
+ rangeTimer=setTimeout(()=>{
+  rangeTimer=0;
+  if(tapCell!==tap)return;
+  if(!touchSelecting||!available()||!table.contains(tap.td)||pane.scrollTop!==top||
+     pane.scrollLeft!==left||cellAt(tap.td)!==tap.key||document.hidden){
+   tapCell=null;swallowClick=true;return;
+  }
+  const visible=rows(),start=visible.indexOf(tap.td.parentElement);
+  if(start<0)return;
+  const col=tap.td.cellIndex,field=keys()[col];
+  tapCell=null;swallowClick=true;anchor=tap.key;
+  sweep={pane,rows:visible,anchor:start,cur:start,col,field,id:tap.id,startY:tap.y,y:tap.y,
+   added:new Set(),raf:0,moved:false,lastTime:0,edit:editMode};
+  if(!selection.has(tap.key)){
+   sweep.added.add(tap.key);
+   toggleCell(tap.key,tap.td);
+  }
+ },rangeHoldMs);
+}
+// 僅更新端點之間變動的格子。回滑時只能移除本次滑選新加的格子。
+function extendSweep(d,next){
+ if(d.cur===next)return;
+ const min=Math.min(d.anchor,next),max=Math.max(d.anchor,next);
+ for(let i=Math.min(d.cur,next);i<=Math.max(d.cur,next);i++){
+  const row=d.rows[i],td=row.cells[d.col];
+  if(!td)continue;
+  const key=token(row.dataset.id,d.field);
+  if(i>=min&&i<=max){
+   if(selection.has(key))continue;
+   d.added.add(key);selection.add(key);painted.add(td);td.classList.add('bulk-cell');
+  }else if(d.added.delete(key)){
+   selection.delete(key);painted.delete(td);td.classList.remove('bulk-cell');
+  }
+ }
+ d.cur=next;
+ countText.data='已選 '+selection.size+' 格';
+}
+function sweepFrame(time,finish=false){
+ const d=sweep;
+ if(!d)return;
+ d.raf=0;
+ const sc=d.pane;
+ if(!touchSelecting||!available()||editMode!==d.edit||!table.contains(sc)||
+   !sc.contains(d.rows[d.anchor])||keys()[d.col]!==d.field){interruptSweep();return;}
+ const {top,bottom,scale}=tableRangeBounds(sc);
+ if(bottom<=top)return;
+ const band=Math.min(28/scale,(bottom-top)/4);
+ const dir=d.y<d.startY&&d.y<top+band?-1:d.y>d.startY&&d.y>bottom-band?1:0;
+ if(dir&&!finish){
+  const dt=d.lastTime?Math.max(1,Math.min(32,time-d.lastTime)):16;
+  const prev=sc.scrollTop;
+  sc.scrollTop+=dir*Math.max(1,Math.round(dt*.42/scale));
+  d.lastTime=time;
+  if(sc.scrollTop!==prev)d.raf=requestAnimationFrame(sweepFrame);
+ }else d.lastTime=0;
+ extendSweep(d,tableRangeIndex(d,Math.max(top+.5,Math.min(bottom-.5,d.y))));
+}
+function moveSweep(e,finish){
+ const d=sweep;
+ if(!d.moved&&Math.abs(e.clientY-d.startY)<3)return;
+ d.y=e.clientY;d.moved=true;
+ if(finish){
+  cancelAnimationFrame(d.raf);sweepFrame(performance.now(),true);
+ }else if(!d.raf)d.raf=requestAnimationFrame(sweepFrame);
+}
+function preventSweepScroll(e){
+ if(e.touches.length!==1){interruptSweep();return;}
+ if(rangeTimer&&tapCell){
+  const pt=e.touches[0];
+  if(Math.hypot(pt.clientX-tapCell.x,pt.clientY-tapCell.y)>8)interruptSweep();
+ }
+ if(sweep&&e.cancelable)e.preventDefault();
+}
+window.addEventListener('pagehide',interruptSweep);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptSweep()});
+table.addEventListener('touchcancel',interruptSweep,true);
+table.addEventListener('touchstart',e=>{if(e.touches.length>1)interruptSweep()},{capture:true,passive:true});
 table.addEventListener('touchend',e=>{
+ if(sweep){stopSweep();handledTouch=true;}
  if(handledTouch&&touchSelecting&&!e.touches.length&&e.cancelable)e.preventDefault();
  handledTouch=false;
 },{capture:true,passive:false});
@@ -24486,6 +24592,7 @@ function selectionBackground(e){
  return x>=0&&x<el.clientWidth&&y>=0&&y<el.clientHeight;
 }
 window.addEventListener('pointerdown',e=>{
+ interruptSweep();
  handledTouch=false;tapCell=null;
  backgroundPress=e.isPrimary&&e.button===0&&on()&&selectionBackground(e)?e.target:null;
  if(menu.contains(e.target)||badge.contains(e.target))return;
@@ -24500,6 +24607,7 @@ window.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'){
   if(touchSelecting){
    tapCell={id:e.pointerId,x:e.clientX,y:e.clientY,key:k,td:target.closest('td'),recentScroll:performance.now()-lastTableScroll<180};
+   armSweep(tapCell);
    e.stopImmediatePropagation();
   }
   return;
@@ -24523,8 +24631,9 @@ window.addEventListener('pointerdown',e=>{
  else choose(anchor,k,base,add&&!e.shiftKey);
 },true);
 window.addEventListener('pointermove',e=>{
+ if(sweep?.id===e.pointerId){moveSweep(e,false);return;}
  if(tapCell?.id===e.pointerId&&Math.hypot(e.clientX-tapCell.x,e.clientY-tapCell.y)>8){
-  tapCell=null;swallowClick=true;
+  interruptSweep();tapCell=null;swallowClick=true;
  }
  if(!gesture||e.pointerId!==gesture.id||!e.buttons)return;
  const k=cellAt(document.elementFromPoint(e.clientX,e.clientY));if(!k||k===gesture.last)return;
@@ -24537,7 +24646,11 @@ window.addEventListener('pointermove',e=>{
  gesture.last=k;choose(gesture.start,k,gesture.base,false);
 },true);
 window.addEventListener('pointerup',e=>{
+ if(sweep?.id===e.pointerId){
+  moveSweep(e,true);stopSweep();handledTouch=true;swallowClick=true;return;
+ }
  if(tapCell?.id===e.pointerId){
+  stopSweep();
   const tap=tapCell;
   tapCell=null;swallowClick=true;
   if(touchSelecting&&available()&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8&&cellAt(tap.td)===tap.key){
@@ -24550,8 +24663,8 @@ window.addEventListener('pointerup',e=>{
  }
  if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}
 },true);
-window.addEventListener('pointercancel',()=>{handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false},true);
-window.addEventListener('blur',()=>{handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false;if(!bulkPicker.open||!nameDraft)hideMenu()});
+window.addEventListener('pointercancel',()=>{stopSweep();handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false},true);
+window.addEventListener('blur',()=>{swallowClick=!!(tapCell||sweep);stopSweep();handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;if(!bulkPicker.open||!nameDraft)hideMenu()});
 window.addEventListener('dragstart',e=>{if(gesture&&cellAt(e.target))e.preventDefault()},true);
 window.addEventListener('click',e=>{
  const dismiss=backgroundPress===e.target&&e.button===0&&on()&&selectionBackground(e);
@@ -24637,6 +24750,7 @@ function showMenu(x,y){
 function atBadge(){const box=badge.getBoundingClientRect();showMenu(box.left,box.bottom+3);}
 badge.onclick=()=>{if(menu.hidden)atBadge();else hideMenu();};
 window.addEventListener('contextmenu',e=>{
+ if((sweep||rangeTimer)&&table.contains(e.target)){halt(e);return;}
  const k=cellAt(e.target);if(!k||!available()||!selection.size)return;
  halt(e);if(touchSelecting&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents))return;
  if(!selection.has(k)){selection=new Set([k]);anchor=k;paint();}showMenu(e.clientX,e.clientY);
