@@ -3452,7 +3452,7 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 }
 @media(min-width:820px){
   /* Align actions with sort/history if secondary table tools wrap below them. */
-  #list #listToolbar.table-tools .ctrl-right{align-self:flex-start;min-height:40px}
+  #list #listToolbar.table-tools .ctrl-right{align-self:flex-start;min-height:38px}
 }
 </style>
 <style>.tcell[contenteditable="false"] .area-extra{display:none}</style>
@@ -4088,7 +4088,13 @@ const protectRepeatPress=(()=>{
 #tableWrap:focus{outline:none}
 #tableWrap:focus-visible:not(.bulk-on){border-color:var(--ink-soft)}
 @media(forced-colors:active){#tableWrap:focus-visible:not(.bulk-on){border-color:Highlight}}
-#bulkTouch[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+#bulkTouch[aria-pressed=true],#bulkDesktopExit:not([hidden]){
+ background:#FFD666;color:#6B4C00;border:1px solid #E3AE3D;
+ box-shadow:0 1px 4px rgba(227,174,61,.35);
+}
+@media(hover:hover){
+ #bulkDesktopExit:not([hidden]):hover,#bulkTouch[aria-pressed=true]:hover{background:#FFCB47}
+}
 @media(pointer:coarse){
  #tableWrap.bulk-touch-selecting .tbody-wrap tr[data-id]>td>*{pointer-events:none}
  #bulkMenu button{min-height:40px}
@@ -6531,7 +6537,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.20A";
+const APP_VERSION = "2026.12.20B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9963,7 +9969,14 @@ tableWrap.addEventListener("click", e=>{
   const chip = e.target.closest(".tchip");
   if (chip){
     if (editMode){ e.stopPropagation(); openLinkPop(chip); }
-    else visitPropertyLink(tFindItem(chip),Number(chip.dataset.slot));
+    else {
+      const slot=Number(chip.dataset.slot);
+      // 桌機瀏覽空白網址時，和其他未填欄位一致。保留明確標示「無連結」的操作。
+      if (slot===COMMUNITY_PROPERTY_LINK_SLOT && !chip.dataset.url?.trim() && chip.dataset.none!=="true"
+          && e.detail>0 && !e.sourceCapabilities?.firesTouchEvents && e.pointerType!=="touch"
+          && matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+      visitPropertyLink(tFindItem(chip),slot);
+    }
     return;
   }
   // 備註:點欄位往下展開三段(正常/編輯皆可)
@@ -13762,6 +13775,7 @@ function enterTselMode(seedId){
   tselMode = true; selected.clear();
   tableWrap.classList.add("tsel-on");
   fabEl.style.display = "none";
+  tableWrap.dispatchEvent(new Event("rowdeletemodechange"));
   selbar.classList.add("show");
   const tr = tableWrap.querySelector(`tr[data-id="${seedId}"]`);
   if (tr){ selected.add(seedId); tr.classList.add("tsel-row"); }
@@ -13774,6 +13788,7 @@ function exitTselMode(){
   tableWrap.classList.remove("tsel-on");
   tableWrap.querySelectorAll("tr.tsel-row").forEach(r => r.classList.remove("tsel-row"));
   fabEl.style.display = "";
+  tableWrap.dispatchEvent(new Event("rowdeletemodechange"));
   selbar.classList.remove("show");
 }
 function toggleTselRow(tr, refresh = true){
@@ -23796,11 +23811,23 @@ const communityInkHelp=(()=>{
 })();
 </script>
 <style>
-#communityRowDrag,#bulkDesktopExit{min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);line-height:1.2;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
+#communityRowDrag{min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-soft);line-height:1.2;font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap;}
 #communityRowDrag[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:transparent;}
 #communityRowDrag[hidden],#bulkDesktopExit{display:none;}
 @media(pointer:fine){
- #bulkDesktopExit:not([hidden]){display:inline-block;background:#16222a;color:#fff;border-color:#16222a;}
+ #bulkDesktopExit:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  flex:0 0 88px;width:88px;height:40px;margin:0 -2px 0 auto;padding:0;border-radius:10px;
+  font-family:inherit;font-size:14px;line-height:20px;font-weight:700;white-space:nowrap;cursor:pointer;
+ }
+ #bulkDesktopExit:not([hidden]) + #fab{margin-left:0}
+ #app.table-mode .search:has(#bulkDesktopExit:not([hidden])){column-gap:10px}
+ @media(max-width:400px){
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])){column-gap:4px}
+  #bulkDesktopExit:not([hidden]){margin-right:4px}
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])) .search-box:not(.url-search-active) #search{padding-left:5px;padding-right:30px}
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])) #search:placeholder-shown{padding-right:4px}
+ }
 }
 #tableWrap tr.row-drag-ready{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;}
 #tableWrap tr.row-drag-ready>td{position:relative;cursor:inherit;touch-action:pan-x pinch-zoom;}
@@ -24410,7 +24437,8 @@ document.getElementById('fab').before(touch);
 const exitButton=document.createElement('button');
 exitButton.id='bulkDesktopExit';exitButton.type='button';exitButton.hidden=true;
 exitButton.textContent='多選關閉';exitButton.title='點擊退出多選';
-document.getElementById('communityRowDrag').after(exitButton);
+exitButton.setAttribute('aria-controls','tableWrap');
+document.getElementById('fab').before(exitButton);
 exitButton.onclick=()=>{clear();table.focus({preventScroll:true});};
 const menu=document.createElement('div');menu.id='bulkMenu';menu.hidden=true;
 menu.innerHTML='<div role="menu" aria-label="選取操作"><button type="button" role="menuitem" data-rows>選取整列</button><button type="button" role="menuitem" data-copy>複製文字</button><button type="button" role="menuitem" data-copy-image="none">複製圖片（不分組）</button><button type="button" role="menuitem" data-copy-image="district">複製圖片（分重劃）</button><button type="button" role="menuitem" data-copy-image="community">複製圖片（分社區）</button><button type="button" role="menuitem" data-export-image>匯出圖片</button><button type="button" role="menuitem" data-open-links hidden>全部開啟</button><button type="button" role="menuitem" data-fill>批次填入</button><button type="button" role="menuitem" data-clear-cells>多選刪除</button><button type="button" role="menuitem" data-end>結束多選</button></div>';
@@ -24490,11 +24518,8 @@ new MutationObserver(changes=>{
  if((sweep||rangeTimer)&&changes.some(m=>m.target===table||m.target.matches?.('.tbody-wrap,table,tbody,tr')))interruptSweep();
  redraw();
 }).observe(table,{childList:true,subtree:true});
-// 退出垃圾桶選取時不一定重建表格，仍需恢復多選入口。
-let deletingRows=tselMode;
-new MutationObserver(()=>{
- if(deletingRows!==tselMode){deletingRows=tselMode;redraw();}
-}).observe(table,{attributes:true,attributeFilter:['class']});
+// 與新增按鈕同步切換，避免列刪除模式切換後還顯示上一幀的多選狀態。
+table.addEventListener('rowdeletemodechange',()=>paint());
 new MutationObserver(redraw).observe(listView,{attributes:true,attributeFilter:['class']});
 new MutationObserver(redraw).observe(document.getElementById('communityRowDrag'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
