@@ -6537,7 +6537,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.20E";
+const APP_VERSION = "2026.12.20F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13754,6 +13754,7 @@ function enterSelectMode(){
   updateSelbar();
 }
 function exitSelectMode(){
+  _cselDragEnd();
   exitTselMode();                        // 單一出口:切檢視/切模式/開列表/備份還原…所有呼叫點一併退出表格批次選取
   if (!selectMode) return;
   selectMode = false;
@@ -13808,7 +13809,7 @@ cardsEl.addEventListener("pointerdown", e => {
     if (selectMode) return;
     longPressed = true;
     if (navigator.vibrate){ try { navigator.vibrate(editMode ? 20 : 15); } catch (err){} }
-    if (editMode){ enterSelectMode(); toggleSelect(pressId,card); _cselDragStart(card); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
+    if (editMode){ enterSelectMode(); toggleSelect(pressId,card); _cselDragStart(card,e); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
     else { toggleDensity(pressId); }                             // 正常模式:長按切換 正常 ↔ 緊湊(以這張卡片為錨點,切換後停在原位)
   }, holdMs);
 });
@@ -13823,16 +13824,16 @@ cardsEl.addEventListener("pointercancel", () => { rightPressedCardId = null; end
 // 拖曳前就已勾選的卡不受影響。卡片佔畫面較大,指標拖到「視窗」上/下邊緣時會自動慢速捲動整頁,
 // 一路邊捲邊選到畫面外的卡片(手機、電腦皆適用)。
 let cselDrag = null;
-function _cselDragStart(seedCard){
+function _cselDragStart(seedCard,down){
   const arr = [...cardsEl.querySelectorAll(".card[data-id]")];
   let i = arr.indexOf(seedCard);
   // 卡片若在長按期間被重繪(例:前景同步套用合併結果),閉包裡的是舊節點 → 改用 id 對回新節點
   if (i < 0 && seedCard && seedCard.dataset) i = arr.findIndex(c => c.dataset.id === seedCard.dataset.id);
   if (i < 0) return;
-  cselDrag = { cards: arr, index:new Map(arr.map((card,n)=>[card,n])), anchor: i, cur: i, added: new Set(), x: 0, y: 0, raf: null };
+  cselDrag = { pointerId:down.pointerId, cards: arr, index:new Map(arr.map((card,n)=>[card,n])), anchor: i, cur: i, added: new Set(), x: down.clientX, y: down.clientY, raf: null };
   document.body.classList.add("dragsel");   // 拖曳中:覆蓋層穿透(見 CSS 註解)
 }
-function _cselDragPaint(){
+function _cselDragPaint(final=false){
   const d=cselDrag;if(!d)return;
   d.raf=null;
   if(!selectMode){_cselDragEnd();return;}
@@ -13848,8 +13849,11 @@ function _cselDragPaint(){
   }
   const se=document.scrollingElement||document.documentElement;
   const top=se.scrollTop;
-  if(d.y>innerHeight-90)se.scrollTop+=7;
-  else if(d.y<140&&top>0)se.scrollTop-=7;
+  // Animation frames supply a timestamp. Only a release requests a non-scrolling pass.
+  if(final!==true){
+    if(d.y>innerHeight-90)se.scrollTop+=7;
+    else if(d.y<140&&top>0)se.scrollTop-=7;
+  }
   const nearEdge=se.scrollTop!==top;
   const c=document.elementFromPoint(d.x,d.y)?.closest(".card[data-id]");
   const previous=d.cur;
@@ -13869,24 +13873,32 @@ function _cselDragPaint(){
     }
     if(changed)updateSelbar();
   }
-  if(nearEdge)d.raf=requestAnimationFrame(_cselDragPaint);
+  if(final!==true&&nearEdge)d.raf=requestAnimationFrame(_cselDragPaint);
 }
 function _cselDragMove(e){
   if (e.isPrimary === false) return;   // 第二指(誤觸/縮放)的移動不干擾拖曳
-  if (!cselDrag) return;
+  if (!cselDrag || e.pointerId!==cselDrag.pointerId) return;
   cselDrag.x = e.clientX; cselDrag.y = e.clientY;
   if (cselDrag.raf == null) cselDrag.raf = requestAnimationFrame(_cselDragPaint);
 }
 function _cselDragEnd(e){
   if (e && e.isPrimary === false) return;   // 第二指抬起不結束拖曳(主指還按著)
-  if (!cselDrag) return;
-  if (cselDrag.raf != null) cancelAnimationFrame(cselDrag.raf);
+  const d=cselDrag;
+  if(!d || (e && e.pointerId!==d.pointerId))return;
+  if(d.raf!=null)cancelAnimationFrame(d.raf);
+  // Commit the final position, including a release between move events. A cancel keeps the painted range.
+  if(e?.type==="pointerup" && e.button===0 && selectMode &&
+     (d.raf!=null || e.clientX!==d.x || e.clientY!==d.y)){
+    d.x=e.clientX;d.y=e.clientY;
+    _cselDragPaint(true);
+  }
   cselDrag = null;
   document.body.classList.remove("dragsel");
 }
 document.addEventListener("pointermove", _cselDragMove);
 document.addEventListener("pointerup", _cselDragEnd);
 document.addEventListener("pointercancel", _cselDragEnd);
+window.addEventListener("blur", () => { endPress(); _cselDragEnd(); });
 // 拖曳連選進行中:擋掉瀏覽器的原生捲動手勢,拖曳才不會被中斷(平常的捲動完全不受影響)
 cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }, { passive:false });
 cardsEl.addEventListener("pointerleave", endPress);
@@ -22879,7 +22891,7 @@ function paintPropertyState(state){
    if(cell)tCellEnterEdit(cell);
   },
   target(target){const el=target.closest('.tcell[data-field]');return el&&tableWrap.contains(el)&&!['planUnit','area','layout','status','parkingType','parkingCount','name'].includes(el.dataset.field)&&el.getAttribute('aria-readonly')!=='true'?{id:tFindItem(el)?.id,field:el.dataset.field}:null;},
-  open(spec){const el=tableFieldById(spec.id,spec.field);if(!el)return null;if(el.querySelector('.area-extra'))el.textContent=el.textContent;el.dataset.quickEdit='cell';el.contentEditable='true';el.tabIndex=0;el.focus({preventScroll:true});caretEnd(el);tScrollFieldIntoView(el);sizeTableEditor(el);return {...spec,el,kind:'cell'};},
+  open(spec){const el=tableFieldById(spec.id,spec.field);if(!el)return null;if(el.querySelector('.area-extra'))el.textContent=el.textContent;const previousTabIndex=el.getAttribute('tabindex');el.dataset.quickEdit='cell';el.contentEditable='true';el.tabIndex=0;el.focus({preventScroll:true});caretEnd(el);tScrollFieldIntoView(el);sizeTableEditor(el);return {...spec,el,kind:'cell',previousTabIndex};},
   commit(state){
    const {el,field}=state;let value=el.textContent.trim();
    if(TABLE_NUMBERS.has(field))try{value=field==='price'?PropertyCore.price(value):field==='parkingCount'?PropertyCore.parkingCount(value):PropertyCore.tableDecimal(value);el.removeAttribute('aria-invalid');}catch(error){el.setAttribute('aria-invalid','true');toast(error.message.replace(/售價/g,T_COLS[T_FIELDS.indexOf(field)]));return false;}
@@ -22890,7 +22902,12 @@ function paintPropertyState(state){
    }
    const ok=patch(state,values);if(ok)updateTableAreaCell(el,items.find(item=>item.id===state.id));return ok;
   },
-  finish(state){state.el.contentEditable='false';state.el.removeAttribute('aria-invalid');delete state.el.dataset.expandedEditor;delete state.el.dataset.quickEdit;const item=items.find(item=>item.id===state.id);if(item){paintAreaCell(state.el,state.field,PropertyCore.areaValue(item,state.field));}state.el.blur();},
+  finish(state){
+   state.el.contentEditable='false';
+   // A cancelled or unchanged edit can keep the original row in the read-only table.
+   if(state.previousTabIndex===null)state.el.removeAttribute('tabindex');
+   else state.el.setAttribute('tabindex',state.previousTabIndex);
+   state.el.removeAttribute('aria-invalid');delete state.el.dataset.expandedEditor;delete state.el.dataset.quickEdit;const item=items.find(item=>item.id===state.id);if(item){paintAreaCell(state.el,state.field,PropertyCore.areaValue(item,state.field));}state.el.blur();},
   contains(state,target){return state.el.contains(target);}
  };
  const option={
