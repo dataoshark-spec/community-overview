@@ -6538,7 +6538,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.21A";
+const APP_VERSION = "2026.12.21B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11385,12 +11385,20 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       if(delta?.retainedRows&&resumeTable===filterRender&&body.isConnected)refreshFilterHead(body);
     }
     if(pendingColumnFit&&!columnFitFrame)scheduleColumnFit(pendingColumnFit);
-    lastTableBody=tableWrap.querySelector(".tbody-wrap");
-    const valid=lastTableBody&&!window.DesktopQuickEdit?.current&&!window.CommunityFields?.getActive();
-    lastModeTableKey=valid?modeKey:null;
+    const renderedBody=tableWrap.querySelector(".tbody-wrap");
+    const quick=window.DesktopQuickEdit?.current;
+    const valid=renderedBody&&!quick&&!window.CommunityFields?.getActive();
+    // A quick note can save while its editor holds the original table in place.
+    // Keep that render's comparison data, never a key for the unpainted change.
+    const heldNote=quick?.kind==="note"&&renderedBody&&renderedBody===lastTableBody&&
+      renderedBody===trackedBody&&renderedBody.contains(quick.el);
     lastTableKey=valid?key:null;
-    trackRows(lastTableBody);
-    trackedIds=valid?items.map(item=>item.id):null;
+    lastTableBody=renderedBody;
+    trackRows(renderedBody);
+    if(!heldNote){
+      lastModeTableKey=valid?modeKey:null;
+      trackedIds=valid?items.map(item=>item.id):null;
+    }
     if(!editMode && !selectMode && !tselMode)prepareFirstCards(list);
   } else {
     const park=tableWrap.classList.contains("parked-view");
@@ -23085,7 +23093,10 @@ function paintPropertyState(state){
   }else if(current.kind==='note'&&event.key==='Escape'&&!lpop.contains(event.target)&&current.adapter.contains?.(current,event.target)){
    event.preventDefault();event.stopImmediatePropagation();
    // Close only after the temporary note draft has been saved successfully.
-   if(finish({redraw:false})){closeNeedExp();applyFilter();}
+   if(finish({redraw:false}) && closeNeedExp()!==false){
+     // Match rows only after closing the note. recordsDelta falls back if the table changed.
+     applyFilter(dataRender);
+   }
   }
  },true);
  window.addEventListener('paste',event=>{
@@ -23137,6 +23148,11 @@ function paintPropertyState(state){
     refreshNeedSummary(recordFor(state));
     return true;
   }
+  function ownerRow(expansion, id) {
+    const row = expansion.previousElementSibling;
+    if (row?.dataset.id === id && tableWrap.contains(row)) return row;
+    return tableWrap.querySelector('tr[data-id="' + CSS.escape(id) + '"]');
+  }
   function target(element) {
     if (!element?.closest || !tableWrap.contains(element)) return null;
     const expansion = element.closest('tr.needexp');
@@ -23145,7 +23161,7 @@ function paintPropertyState(state){
     const contentTarget = expansion && element.closest('.nseg-ed');
     if (!summary && !titleTarget && !contentTarget) return null;
     const row = expansion
-      ? [...tableWrap.querySelectorAll('tr[data-id]')].find(item => item.dataset.id === expansion.dataset.for)
+      ? ownerRow(expansion, expansion.dataset.for)
       : summary.closest('tr[data-id]');
     const item = row && items.find(item => item.id === row.dataset.id);
     if (!item) return null;
@@ -23161,10 +23177,11 @@ function paintPropertyState(state){
     // Never substitute another nonempty segment.
     if (!expansion?.isConnected || expansion.dataset.for !== id) {
       openNeedExp(row, false);
-      expansion = [...tableWrap.querySelectorAll('tr.needexp')].find(item => item.dataset.for === id);
+      expansion = tableWrap.querySelector('tr.needexp[data-for="' + CSS.escape(id) + '"]');
     }
     if (!expansion) return null;
-    row = [...tableWrap.querySelectorAll('tr[data-id]')].find(item => item.dataset.id === id);
+    row = ownerRow(expansion, id);
+    if (!row) return null;
     const section = expansion.querySelector('[data-need-font-seg="' + sg + '"]');
     const el = section?.querySelector(title ? '.nseg-t' : '.nseg-ed');
     const record = items.find(item => item.id === id);
