@@ -6537,7 +6537,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.20F";
+const APP_VERSION = "2026.12.20G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9105,12 +9105,29 @@ function updateVisibleRows(list,prior){
   if(missing)table.tBodies[0].insertAdjacentHTML("beforeend",missing);
   if(changed){
     queueTableDueFit();
-    requestAnimationFrame(()=>{if(table.isConnected)table.style.minWidth=colSumMinWidth()+"px";});
+    scheduleColumnFit(table);
   }
   observeTableRows();
   prior.retainedRows=new Set(kept);
   prior.addedFields=addedFields;
   return true;
+}
+// A parked table is still connected. Do not measure it using the card's
+// edit mode; coalesce pending requests and remeasure only the current grid.
+let pendingColumnFit=null,columnFitFrame=0;
+function scheduleColumnFit(table){
+  pendingColumnFit=table;
+  if(columnFitFrame)return;
+  columnFitFrame=requestAnimationFrame(()=>{
+    columnFitFrame=0;
+    if(viewMode!=="table"||tableWrap.classList.contains("parked-view"))return;
+    const current=pendingColumnFit;
+    pendingColumnFit=null;
+    if(!current||!tableWrap.contains(current))return;
+    const width=colSumMinWidth()+"px";
+    if(current.style.minWidth!==width)current.style.minWidth=width;
+    syncTableChrome();
+  });
 }
 function renderTable(list, emptyText, modeBody=null,visibility=null){
   hideNeedHover();
@@ -9147,12 +9164,7 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
     if (otr) openNeedExp(otr, false); else openNeedId = null;
   }
   observeTableRows();
-  requestAnimationFrame(() => {
-    // 新表頭排版後重算註欄下限，同步表頭與內容的最小總寬。
-    const minWidth=colSumMinWidth()+"px";
-    tableWrap.querySelectorAll(".ptable").forEach(table=>{if(table.style.minWidth!==minWidth)table.style.minWidth=minWidth;});
-    syncTableChrome();
-  });
+  scheduleColumnFit(bodyWrap.querySelector(".ptable"));
 }
 // 量測表身垂直捲軸實際寬度→設 CSS 變數,讓表頭右側留出等寬(對齊欄位、並以同色綠填滿到圓角)。手機懸浮式捲軸為 0,表頭直接滿版
 function tableViewportWidth(body){return body.clientWidth-(parseFloat(getComputedStyle(body).paddingInlineStart)||0);}
@@ -10824,10 +10836,17 @@ const discreetDialog = document.getElementById("discreetDialog");
     if (redraw){
       // The inactive view may still contain old copy targets or telephone links.
       if (on){
-        if (viewMode === "table") cardsEl.replaceChildren();
+        if (viewMode === "table"){
+          if(cardPreparation)cancelIdleCallback(cardPreparation.task);
+          cardPreparation=lastCardKey=lastCardNode=null;
+          cardsEl.replaceChildren();
+        }
         else if (tableWrap.childElementCount){
           tableWrap._scrollUnbind?.();
           tableWrap._scrollUnbind = null;
+          pendingColumnFit=null;
+          rowEdits.disconnect();
+          trackedBody=trackedIds=lastTableBody=lastModeTableKey=lastTableKey=null;
           tableWrap.replaceChildren();
           observeTableRows();
         }
@@ -11317,6 +11336,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       renderTable(list,emptyText,modeOnly,reusable?prior:null);
       if(delta?.retainedRows&&resumeTable===filterRender&&body.isConnected)refreshFilterHead(body);
     }
+    if(pendingColumnFit&&!columnFitFrame)scheduleColumnFit(pendingColumnFit);
     lastTableBody=tableWrap.querySelector(".tbody-wrap");
     const valid=lastTableBody&&!window.DesktopQuickEdit?.current&&!window.CommunityFields?.getActive();
     lastModeTableKey=valid?modeKey:null;
@@ -19609,8 +19629,19 @@ function paintPropertyState(state){
   const luminance=channels=>channels.map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4)).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
   const mix=(base,overlay,alpha)=>base.map((n,i)=>Math.round(n*(1-alpha)+overlay[i]*alpha));
   const contrastRatio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  // Snapshot the palette before writing cell styles. Reading a live computed
+  // style after a mode change otherwise flushes styles for the entire table.
+  let activeTintPalette;
+  function tintPalette(){
+    const root=document.documentElement,mode=root.dataset.theme;
+    if(!activeTintPalette||activeTintPalette.mode!==mode){
+      const css=getComputedStyle(root),read=key=>css.getPropertyValue(key).trim();
+      activeTintPalette={mode,card:read('--card'),ink:read('--ink'),soft:read('--ink-soft'),accent:read('--accent-deep')};
+    }
+    return activeTintPalette;
+  }
   function trashColors(spec,background,theme){
-    const soft=theme.getPropertyValue('--ink-soft').trim();
+    const soft=theme.soft;
     const preferred=spec.rowInk==='white'?'#ffffff':spec.rowInk==='black'?'#000000':soft;
     const preferredLight=luminance(rgb(preferred));
     function choose(surface){
@@ -19620,19 +19651,19 @@ function paintPropertyState(state){
     }
     // Row hover adds a tint, and the button overlays 8% of its normal ink on hover or press.
     const alpha=document.documentElement.dataset.theme==='dark' ? .13 : .10;
-    const hover=mix(background,rgb(theme.getPropertyValue('--accent-deep').trim()),alpha);
+    const hover=mix(background,rgb(theme.accent),alpha);
     const buttonInk=rgb(soft);
     return {trash:choose(background),hover:choose(hover),
       button:choose(mix(background,buttonInk,.08)),hoverButton:choose(mix(hover,buttonInk,.08))};
   }
   function appearance(spec,forRow=false){
     if(!spec?.hex||(!spec.alpha&&!['black','white'].includes(spec.text)))return null;
-    const theme=getComputedStyle(document.documentElement),raw=theme.getPropertyValue('--card').trim();
+    const theme=tintPalette(),raw=theme.card;
     const base=/^#[a-f0-9]{6}$/i.test(raw)?raw:'#ffffff';
     const mixed=mix(rgb(base),rgb(spec.hex),spec.alpha/100);
     const bgLight=luminance(mixed);
     const contrast=light=>contrastRatio(light,bgLight);
-    const original=theme.getPropertyValue('--ink').trim();
+    const original=theme.ink;
     const autoInk=contrast(luminance(rgb(original)))>=4.5?original:contrast(0)>=contrast(1)?'#000000':'#ffffff';
     const blackInk=document.documentElement.dataset.theme==='dark'&&contrast(0)<4.5?'#ffffff':'#000000';
     const result={bg:spec.alpha?`rgb(${mixed.join(',')})`:'transparent',ink:spec.text==='black'?blackInk:spec.text==='white'?'#ffffff':autoInk};
@@ -22558,7 +22589,7 @@ function paintPropertyState(state){
     frame=0;
     const nextBody=wrap.querySelector('.tbody-wrap');
     bind(nextBody,nextBody?.querySelector('.ptable')||null);
-    if(!body||!table)return;
+    if(!body||!table||wrap.classList.contains('parked-view'))return;
     if(matchMedia('(min-width:820px)').matches){clear(body);return;}
     paintedTop=body.scrollTop;
     const width=Math.max(0,body.offsetWidth-body.clientWidth);
@@ -22602,6 +22633,7 @@ function paintPropertyState(state){
     if(body.style.getPropertyValue('--cl-gutter-width')!==width+'px')body.style.setProperty('--cl-gutter-width',width+'px');
     if(!body.classList.contains('cl-gutter-painted'))body.classList.add('cl-gutter-painted');
   }
+  new MutationObserver(schedule).observe(wrap,{attributes:true,attributeFilter:['class']});
   // Paint stays on the scroller, underneath its transparent native scrollbar track.
   // Recompute viewport-relative bands; content, hit areas and scroll dimensions never move.
   wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==paintedTop&&!matchMedia('(min-width:820px)').matches)schedule();},{capture:true,passive:true});
@@ -24525,7 +24557,13 @@ const resize=new ResizeObserver(schedule);
 function layout(){
  frame=0;
  const scroll=table.querySelector('.tbody-wrap'),next=scroll?.querySelector('.ptable');
- if(!next)return;
+ if(!next){
+   resize.disconnect();
+   visibleMarks?.disconnect();
+   visibleMarks=grid=null;
+   gutter.remove();coverBand.remove();
+   return;
+ }
  gutter.classList.toggle('mark-disabled',isBlocked());
  if(grid!==next){
    resize.disconnect();resize.observe(next);resize.observe(scroll);grid=next;
