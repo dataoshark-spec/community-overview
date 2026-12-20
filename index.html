@@ -1492,8 +1492,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
     border-radius:5px;box-shadow:inset 0 0 0 2px var(--accent);pointer-events:none;
   }
   .ptable :where(.topt-trigger,.tcat-trigger,.tdel button,.tdue-btn):focus-visible{box-shadow:var(--focus-ring-inset);}
-  .ptable tbody tr:has(:focus-visible),
-  .ptable tbody tr:has(.tcell:not(.tneed,[data-option-field]):focus,.tcell:is(.tneed,[data-option-field]):focus-visible){position:relative;z-index:5;}
+  /* Only a row containing focus can match these descendant checks. */
+  .ptable tbody tr:where(:focus-within):has(:focus-visible),
+  .ptable tbody tr:where(:focus-within):has(.tcell:not(.tneed,[data-option-field]):focus,.tcell:is(.tneed,[data-option-field]):focus-visible){position:relative;z-index:5;}
 
   .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
@@ -6537,7 +6538,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.20G";
+const APP_VERSION = "2026.12.21A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9129,7 +9130,48 @@ function scheduleColumnFit(table){
     syncTableChrome();
   });
 }
+// Prepare at most one small table body while the card screen is idle.
+// Never attach private cells to a hidden view. Recheck the complete markup
+// before consuming the detached body (order, content, links and controls).
+let firstBody=null;
+function discardFirstBody(){
+  if(firstBody?.task)cancelIdleCallback(firstBody.task);
+  firstBody=null;
+}
+function stageFirstBody(list){
+  discardFirstBody();
+  if(!window.requestIdleCallback||!window.cancelIdleCallback||document.hidden||
+     editMode||selectMode||tselMode||tableWrap.childElementCount||
+     list.length<48||!tableFields().length)return;
+  const columns=tableFields().map(field=>({field,heading:esc(tableHeaderLabel(field))}));
+  const limit=Math.min(list.length,192);
+  let budget=1024*1024;
+  const pending=firstBody={body:document.createElement('tbody'),rows:[],task:0};
+  const step=deadline=>{
+    if(firstBody!==pending)return;
+    if(viewMode!=="card"||document.hidden||!listView.classList.contains("active")||editMode||selectMode){
+      discardFirstBody();return;
+    }
+    if(deadline.timeRemaining()>4){
+      const start=pending.rows.length, end=Math.min(start+16,limit),stop=performance.now()+2;
+      let html="";
+      for(let i=start;i<end;i++){
+        const row=trowHTML(list[i],columns);
+        budget-=row.length;
+        if(budget<0)break;
+        pending.rows.push(row);html+=row;
+        if(performance.now()>=stop)break;
+      }
+      if(html)pending.body.insertAdjacentHTML("beforeend",html);
+    }
+    pending.task=budget>0&&pending.rows.length<limit?requestIdleCallback(step):0;
+  };
+  pending.task=requestIdleCallback(step);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)discardFirstBody();});
 function renderTable(list, emptyText, modeBody=null,visibility=null){
+  const staged=firstBody;
+  discardFirstBody();
   hideNeedHover();
   if(modeBody&&updateTableEditing(modeBody,list))return;
   if(updateVisibleRows(list,visibility))return;
@@ -9147,7 +9189,12 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
   const cols = colGroupHTML();
   const mw = colSumMinWidth();
   const columns = fields.map(field => ({field,heading:esc(tableHeaderLabel(field))}));
-  const rows = list.length ? list.map(item => trowHTML(item,columns)).join("")
+  const markup=list.map(item=>trowHTML(item,columns));
+  const ready=staged?.rows.length>0&&staged.rows.length<=markup.length&&staged.rows.every((row,i)=>row===markup[i]);
+  if(ready&&staged.rows.length<markup.length){
+    staged.body.insertAdjacentHTML("beforeend",markup.slice(staged.rows.length).join(""));
+  }
+  const rows = ready ? "" : list.length ? markup.join("")
     : `<tr><td colspan="${tableColumnCount()}" class="tempty">${emptyText}</td></tr>`;
   const cls = editMode ? "" : "ro";
   // 還原已展開的備註時，讓資料列從第一幀就維持原本的聚焦狀態。
@@ -9155,6 +9202,7 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
   // One scrollport keeps the column headings and their data on the same frame.
   tableWrap.innerHTML = `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead class="thead-wrap"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
+  if(ready)bodyWrap.querySelector("tbody").replaceWith(staged.body);
   if(sTop)bodyWrap.scrollTop = sTop;
   if(sLeft)bodyWrap.scrollLeft = sLeft;
   observeTableEdges(bodyWrap,sLeft);
@@ -11364,6 +11412,8 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     }
     if (selectMode) alignCardSelectionMarks();
     lastCardNode=cardsEl.firstElementChild;lastCardKey=key;
+    if(resumeTable===keywordRender)discardFirstBody();
+    else stageFirstBody(list);
   }
   syncTableMode();
   if(viewMode==="table")fitTableDueDates();
@@ -11442,6 +11492,7 @@ function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut
   requestAnimationFrame(updateLH);
 }
 function showCover(){
+  discardFirstBody();
   closeTableMoreLinks();
   /* search-help:start */ closeSearchHelp(); /* search-help:end */
   exitSelectMode();
@@ -19696,7 +19747,7 @@ function paintPropertyState(state){
     td.toggleAttribute('data-field-tint',!!spec);
     if(field==='name')td.toggleAttribute('data-community-ink',Boolean(spec&&style.text));
     if(spec){td.style.setProperty('--field-tint-bg',spec.bg);td.style.setProperty('--field-tint-ink',spec.ink);}
-    else{td.style.removeProperty('--field-tint-bg');td.style.removeProperty('--field-tint-ink');}
+    else if(td.hasAttribute('style')){td.style.removeProperty('--field-tint-bg');td.style.removeProperty('--field-tint-ink');}
   }
   function pickerMode(cell,field,item,position){
     cell.dataset.optionField='1';
@@ -19727,9 +19778,13 @@ function paintPropertyState(state){
       if(retained&&!fields.some(field=>visibility.addedFields.has(field)))return;
       const record=byId.get(row.dataset.id);if(!record)return;
       const {item,position}=record;
-      const status=tintFor('status',valueOf(item,'status'));
-      if(status.tintScope==='row'&&status.alpha>0&&!rowStyles.has(status.name))rowStyles.set(status.name,appearance(status,true));
-      const rowStyle=rowStyles.get(status.name);
+      const statusName=valueOf(item,'status');
+      if(!rowStyles.has(statusName)){
+        const status=tintFor('status',statusName);
+        const rowStyle=status.tintScope==='row'&&status.alpha>0?appearance(status,true):null;
+        rowStyles.set(statusName,{status,rowStyle});
+      }
+      const {status,rowStyle}=rowStyles.get(statusName);
       row.toggleAttribute('data-status-row-tint',Boolean(rowStyle));
       if(rowStyle&&status.rowWeight)row.dataset.rowWeight=status.rowWeight;
       else row.removeAttribute('data-row-weight');
@@ -19741,7 +19796,7 @@ function paintPropertyState(state){
         row.style.setProperty('--trash-hover-ink',rowStyle.hover);
         row.style.setProperty('--trash-button-ink',rowStyle.button);
         row.style.setProperty('--trash-hover-button-ink',rowStyle.hoverButton);
-      }else{
+      }else if(row.hasAttribute('style')){
         for(const prop of ['--status-row-bg','--trash-ink','--trash-hover-ink','--trash-button-ink','--trash-hover-button-ink'])row.style.removeProperty(prop);
       }
       row.querySelectorAll(pickerCells).forEach(cell=>{
