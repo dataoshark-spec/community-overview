@@ -6537,7 +6537,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.20C";
+const APP_VERSION = "2026.12.20D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9238,20 +9238,21 @@ let _rz = null, _lastRzField = null, _lastRzTime = 0;
 tableWrap.addEventListener("pointerdown", e => {
   const h = e.target.closest(".col-resize"); if (!h) return;
   e.preventDefault(); e.stopPropagation();
+  if(_rz || e.button!==0 || !e.isPrimary)return;
+  // Even a short change in width can send the tap to a different header.
+  // Consume just this handle's compatibility click; keep the next tap and keyboard active.
+  if(e.pointerType==="touch"){
+    const once=new AbortController(),opts={capture:true,signal:once.signal},id=e.pointerId;
+    const clear=()=>once.abort();
+    window.addEventListener("pointerdown",ev=>{if(ev.isPrimary)clear();},opts);
+    window.addEventListener("pointercancel",ev=>{if(ev.pointerId===id)clear();},opts);
+    window.addEventListener("click",ev=>{
+      if(ev.detail&&ev.pointerId===id){clear();ev.preventDefault();ev.stopImmediatePropagation();}
+    },opts);
+  }
   const field = h.dataset.field, now = Date.now();
   if (field === _lastRzField && (now - _lastRzTime) < 500){
     _lastRzTime = 0; _lastRzField = null;
-    // When the column shrinks, the release can hit a different header.
-    if (e.pointerType === "touch"){
-      const once = new AbortController(), opts = {capture:true, signal:once.signal};
-      const clear = () => once.abort();
-      window.addEventListener("pointerdown", clear, opts);
-      window.addEventListener("pointercancel", clear, opts);
-      window.addEventListener("click", ev => {
-        clear();
-        if(ev.detail && ev.pointerId===e.pointerId){ev.preventDefault();ev.stopImmediatePropagation();}
-      }, opts);
-    }
     autoFitColumn(field); return;
   }
   _lastRzField = field; _lastRzTime = now;
@@ -9280,7 +9281,8 @@ window.addEventListener("pointermove", e => {
   if(!_rz.frame)_rz.frame=requestAnimationFrame(applyResize);
 });
 function _rzEnd(e){
-  if(!_rz || e.pointerId!==_rz.pointerId)return;
+  if(e.type!=="pointerup"){_lastRzField=null;_lastRzTime=0;}
+  if(!_rz || (e.type!=="blur"&&e.pointerId!==_rz.pointerId))return;
   cancelAnimationFrame(_rz.frame);
   applyResize();
   const moved=_rz.moved;
@@ -9291,6 +9293,7 @@ function _rzEnd(e){
 }
 window.addEventListener("pointerup", _rzEnd);
 window.addEventListener("pointercancel", _rzEnd);
+window.addEventListener("blur", _rzEnd);
 // Match cell feedback to the part visible between the marker gutter and scrollbar.
 function updateCellEdges(td,body){
   if(!td)return;
@@ -9302,18 +9305,24 @@ function updateCellEdges(td,body){
   }
   td.toggleAttribute('data-cut-edge',start>0||end>0);
 }
+const tableHover=new WeakMap();
 for(const type of ['pointerover','focusin']){
   tableWrap.addEventListener(type,event=>{
     const td=event.target.closest('td[data-hover-heading]');
     if(!td||td.contains(event.relatedTarget))return;
-    const body=td.closest('.tbody-wrap');if(body)updateCellEdges(td,body);
+    const body=td.closest('.tbody-wrap');if(!body)return;
+    if(type==='pointerover')tableHover.set(body,td);
+    updateCellEdges(td,body);
   });
 }
 let lastTableScroll=-Infinity;
 function observeTableEdges(body,previousLeft){
   tableWrap._scrollUnbind?.();
   function refresh(){
-    for(const td of body.querySelectorAll('td[data-hover-heading]:is(:hover,:focus-within)'))updateCellEdges(td,body);
+    const cell=tableHover.get(body);
+    const focused=document.activeElement?.closest?.('td[data-hover-heading]');
+    if(cell&&cell!==focused&&body.contains(cell)&&cell.matches(':hover'))updateCellEdges(cell,body);
+    if(focused&&body.contains(focused))updateCellEdges(focused,body);
   }
   function onScroll(){
     lastTableScroll=performance.now();
@@ -9364,7 +9373,7 @@ function isNeedExpEditing(){
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function({includeCategoryManager=true,includeRecentScroll=true}={}){
-  if(customOrderOpen())return true;
+  if(customOrderOpen()||window.CommunityBulkSelection?.dragging())return true;
   if(viewMode==="table" && ((includeRecentScroll && performance.now()-lastTableScroll<180) || document.body.classList.contains("col-resizing") || tableWrap.hasAttribute("data-column-press")))return true;
   if (document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
@@ -10054,6 +10063,7 @@ function copyFieldText(el){
 
 // ---- 編輯 / 正常 模式切換(卡片與表格共用單一狀態) ----
 function setEditMode(on){
+  if(editMode!==!!on)window.CommunityBulkSelection?.endForModeChange();
   editMode = !!on; manualTableEdit=editMode; saveEditMode();
   if (!editMode) exitSelectMode();       // 離開編輯模式時取消卡片多選
   closeCatMenu();closeTableMoreLinks();
@@ -10511,6 +10521,36 @@ document.getElementById("coverVT").addEventListener("click", e=>{
 const listIsCoasting = (() => {
   const controls = ["viewBtn", "modeBtn", "expFocusBtn"].map(id => document.getElementById(id)); // Visibility buttons handle their own touch release.
   let lastScroll = -Infinity, press = null;
+  // A short swipe may still generate click, even when no touchmove is sent.
+  let finger=null;
+  function trackMotion(e){
+    if(!finger||e.pointerId!==finger.id)return;
+    if(Math.hypot(e.clientX-finger.x,e.clientY-finger.y)>finger.slop||
+       (e.type==="pointerup"&&!finger.button.contains(document.elementFromPoint(e.clientX,e.clientY)))){
+      finger.moved=true;press=null;
+    }
+  }
+  function interrupt(){
+    if(finger)finger.moved=true;
+    press=null;
+  }
+  window.addEventListener("blur",interrupt);
+  document.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch")return;
+    if(!e.isPrimary){interrupt();return;}
+    const button=controls.find(b=>b.contains(e.target));
+    finger=button?{button,id:e.pointerId,x:e.clientX,y:e.clientY,slop:button.id==="modeBtn"?8:9,moved:false}:null;
+  },{capture:true,passive:true});
+  for(const button of controls){
+    button.addEventListener("pointermove",trackMotion,{passive:true});
+    button.addEventListener("pointerup",trackMotion,{passive:true});
+    button.addEventListener("pointercancel",interrupt);
+    button.addEventListener("click",e=>{
+      if(!e.detail||!finger?.moved||finger.button!==button||
+         !(e.pointerType==="touch"&&e.pointerId===finger.id||e.sourceCapabilities?.firesTouchEvents))return;
+      finger=null;e.preventDefault();e.stopImmediatePropagation();
+    },true);
+  }
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
   }, {capture:true, passive:true});
@@ -10519,7 +10559,8 @@ const listIsCoasting = (() => {
     // A second finger may land anywhere, including outside this button.
     cancel();
     const now = performance.now();
-    if(e.touches.length !== 1 || now - lastScroll >= 140)return;
+    if(e.touches.length!==1){interrupt();return;}
+    if(now - lastScroll >= 140)return;
     const button = controls.find(b => b.contains(e.target));
     if(!button)return;
     const t = e.touches[0];
@@ -10535,7 +10576,7 @@ const listIsCoasting = (() => {
     button.addEventListener("touchend", e => {
       const start = press, t = e.changedTouches[0];
       cancel();
-      if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
+      if(!start || finger?.moved || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
           !t || t.identifier !== start.id || e.timeStamp - start.time > 450 ||
           Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
           !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
@@ -10640,7 +10681,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     stopHold();
     return true;
   }
-  // Touch has one activation path, including taps that stop inertial scrolling.
+  // Touch may send pointermove without touchmove. Check both before activating on release.
   // Keep mouse and keyboard activation on the normal click event.
   button.addEventListener("touchstart",e=>{
     if(e.touches.length!==1){suppressTap=true;cancelHold();return;}
@@ -10668,7 +10709,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     button.setPointerCapture(e.pointerId);
   });
   button.addEventListener("pointermove",e=>{
-    if(e.pointerType!=="touch" && hold?.id===e.pointerId && !inside(e))cancelHold();
+    if(hold&&(e.pointerType==="touch"?e.isPrimary:hold.id===e.pointerId)&&!inside(e))cancelHold();
   });
   button.addEventListener("pointerup",e=>{
     if(e.pointerType!=="touch" && hold?.id===e.pointerId)finish(e,e.timeStamp);
@@ -11116,7 +11157,11 @@ function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight],cardsO
     activeDistrict,currentSort,simpleGroupView,tableFields(),colW,density,websiteLookup,...viewport,
     selectMode,tselMode,Array.from(selected),theme,new Date().toDateString()]);
 }
+const keywordRender=Symbol("keywordRender");
+let _searchDeb=null;
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
+  // This render will already consume the current value, e.g. on an immediate mode change.
+  clearTimeout(_searchDeb);_searchDeb=null;
   closeTableMoreLinks();
   // 先提交連結，再算結果；避免分類/搜尋切換用到提交前的篩選清單。
   if (lpTableTarget || (lpNeed && tableWrap.contains(lpNeed.ed))) commitLink(false);
@@ -11177,12 +11222,21 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     const modeKey=reusable?tableContentKey(list,emptyText,currentViewport):null;
     const key=editMode?null:modeKey;
     const body=tableWrap.querySelector(".tbody-wrap");
-    const reuse=(resumeTable===navigationRender||resumeTable===switchViewRender)&&key&&key===lastTableKey&&body&&body===lastTableBody;
+    const keyword=resumeTable===keywordRender;
+    const reuse=body&&body===lastTableBody&&(
+      (resumeTable===navigationRender||resumeTable===switchViewRender)&&key&&key===lastTableKey||
+      keyword&&modeKey&&modeKey===lastModeTableKey&&body.querySelector(".ptable")?.classList.contains("ro")===!editMode
+    );
     if(!reuse&&!(resumeTable&&resumeTable===returnTable&&key&&resumeTable.key===key&&resumeTable.body===body)){
       // Switching views ends editing. An unchanged parked table only needs its read-only controls back.
       const returningFromEdit=resumeTable===switchViewRender&&!editMode&&body?.querySelector(".ptable:not(.ro)");
       const modeOnly=(resumeTable===modeRender||returningFromEdit)&&modeKey&&modeKey===lastModeTableKey&&body===lastTableBody&&body;
-      const prior=reusable&&resumeTable?.addedId?additionSnapshot(list,resumeTable.addedId,body,currentViewport):resumeTable;
+      // Returning after a status toggle in cards can also change membership.
+      // Discreet mode still purges the inactive DOM, so hidden data cannot be reused.
+      const membership=reusable&&list.length&&!websiteLookup&&
+        (keyword||resumeTable===switchViewRender&&!returningFromEdit);
+      const prior=membership?visibilitySnapshot():
+        reusable&&resumeTable?.addedId?additionSnapshot(list,resumeTable.addedId,body,currentViewport):resumeTable;
       renderTable(list,emptyText,modeOnly,reusable?prior:null);
     }
     lastModeTableKey=modeKey;
@@ -11202,8 +11256,9 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     const insert=!selectMode&&resumeTable?.newCard&&lastCardKey&&list.length===cardsEl.children.length+1
       ?insertedCardKeys(list,resumeTable.newCard,currentViewport):null;
     const key=selectMode?null:insert?.after??tableContentKey(list,emptyText,currentViewport,true);
-    const reuseCardView=resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
-    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,insert)&&!updateEditedCards(list,key)){
+    const keyword=resumeTable===keywordRender;
+    const reuseCardView=keyword||resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
+    if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(keyword&&list.length?visibilitySnapshot(true):resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,insert)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText);
     }
     if (selectMode) alignCardSelectionMarks();
@@ -11408,13 +11463,18 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
 });
 // Plain search changes row membership. Only URL lookup also changes individual cells.
 function refreshSearchResults(){
-  applyFilter(navigationRender);
+  applyFilter(websiteLookup||lookupWebUrl(searchEl.value)?navigationRender:keywordRender);
 }
-let _searchDeb = null;
-searchEl.addEventListener("input", event => {
+function scheduleSearch(){
   clearTimeout(_searchDeb);
-  if (!event.isComposing && (websiteLookup || lookupWebUrl(searchEl.value))) refreshSearchResults();
-  else _searchDeb = setTimeout(refreshSearchResults, 150);
+  _searchDeb=setTimeout(refreshSearchResults,150);
+}
+searchEl.addEventListener("compositionstart",()=>clearTimeout(_searchDeb));
+searchEl.addEventListener("compositionend",scheduleSearch);
+searchEl.addEventListener("input",event=>{
+  if(event.isComposing){clearTimeout(_searchDeb);return;}
+  if(websiteLookup||lookupWebUrl(searchEl.value))refreshSearchResults();
+  else scheduleSearch();
 });
 // 自訂搜尋清除鈕:有字就顯示(不受聚焦影響);點了清空並更新列表
 document.getElementById("searchClear").addEventListener("click", () => { clearTimeout(_searchDeb); searchEl.value = ""; refreshSearchResults(); });
@@ -24462,7 +24522,12 @@ function cellAt(node){
 function hideMenu(focus=false){menu.hidden=true;badge.setAttribute('aria-expanded','false');fillBase=null;fillFeatures=null;fillKeys=null;if(focus)table.focus({preventScroll:true});}
 function clear(){stopSweep();tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
 // The quick-edit handler calls this only for a real mouse context click.
+function endForModeChange(){
+ if(touchSelecting||selection.size||gesture||lastSingle)clear();
+}
 window.CommunityBulkSelection={
+ endForModeChange,
+ dragging:()=>!!(gesture||tapCell||sweep),
  releaseForNote(target){
   const key=cellAt(target);
   if(!copiedRange || !key || selection.has(key) || !target.closest('td.tneedcell') ||
@@ -24522,12 +24587,12 @@ new MutationObserver(changes=>{
 table.addEventListener('rowdeletemodechange',()=>paint());
 new MutationObserver(redraw).observe(listView,{attributes:true,attributeFilter:['class']});
 new MutationObserver(redraw).observe(document.getElementById('communityRowDrag'),{attributes:true,attributeFilter:['aria-pressed']});
-// 明確切換編輯／瀏覽時結束手機多選，避免沿用舊範圍。一般重繪仍保留。
+// 檢視切換等直接改動編輯狀態時一併清理，多選不跨模式。
 let lastSweepMode=editMode;
 new MutationObserver(()=>{
  if(lastSweepMode===editMode)return;
  lastSweepMode=editMode;
- if(touchSelecting)clear();
+ endForModeChange();
 }).observe(document.getElementById('modeBtn'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
