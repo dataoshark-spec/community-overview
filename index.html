@@ -1313,7 +1313,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .confirm-subject{color:var(--ink);font-weight:650;overflow-wrap:anywhere;background:var(--surface-2);
     border-radius:9px;padding:8px 12px;margin-top:12px;}
   .confirm-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:17px;padding-top:13px;border-top:1px solid var(--line);}
-  #dataSafetyPanel{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:#14212899;color:var(--ink);}
+  #dataSafetyPanel:not(.recovery-window){position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:#14212899;color:var(--ink);}
   #dataSafetyPanel .safety-card{background:var(--card);border-radius:16px;padding:22px;width:min(100%,28rem);max-height:100%;overflow:auto;box-shadow:0 12px 40px #14212833;}
   #dataSafetyPanel h2{margin:0;font-size:1.15rem;line-height:1.5;}
   #dataSafetyPanel p{margin:10px 0 0;color:var(--ink-soft);line-height:1.65;white-space:pre-line;overflow-wrap:anywhere;}
@@ -4644,6 +4644,71 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
 }
 
 </style>
+<style>
+/* Shared rescue dialog. Normal imports and save-error panels keep their own layout. */
+dialog#dataSafetyPanel.recovery-window {
+  --rescue-danger:#b43f28;
+  position:fixed; inset:0; margin:auto; box-sizing:border-box;
+  width:min(420px,calc(100% - 28px)); max-width:none;
+  height:fit-content; max-height:calc(100vh - 32px);
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  display:block; padding:22px; border:0; border-radius:16px;
+  background:var(--card); color:var(--ink); overflow:auto; overscroll-behavior:contain;
+  box-shadow:0 12px 40px #14212833; text-align:center;
+  font:inherit; font-size:15px; line-height:1.6; outline:none;
+}
+[data-theme="dark"] dialog#dataSafetyPanel.recovery-window { --rescue-danger:#ffafa0 }
+dialog#dataSafetyPanel.recovery-window::backdrop { background:rgba(20,33,40,.6) }
+dialog#dataSafetyPanel.recovery-window:not([open]),dialog#dataSafetyPanel.recovery-window [hidden] { display:none }
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  color:var(--rescue-danger); font:inherit; font-size:18px; font-weight:700;
+  line-height:1.5; margin:0; padding:0; text-align:center;
+}
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle::before { content:none }
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle svg { width:19px; height:19px; flex:none }
+dialog#dataSafetyPanel.recovery-window p {
+  color:var(--ink-soft); font:inherit; line-height:1.65; margin:10px 0 0;
+  overflow-wrap:anywhere; white-space:pre-line; text-align:center; text-wrap:balance;
+}
+dialog#dataSafetyPanel.recovery-window #dataSafetyDetail span {
+  display:inline-block; vertical-align:top; max-width:100%; white-space:normal; text-wrap:balance;
+}
+dialog#dataSafetyPanel.recovery-window #recoveryError,dialog#dataSafetyPanel.recovery-window strong {
+  color:var(--rescue-danger); font-weight:600;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-file {
+  padding:7px 10px; border:1px solid var(--line); border-radius:9px;
+  white-space:normal; font-size:14px; color:var(--ink); overflow-wrap:anywhere;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px;
+  margin:17px 0 0; padding:14px 0 0; border-top:1px solid var(--line);
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button {
+  box-sizing:border-box; margin:0; min-width:0; width:100%; min-height:46px;
+  padding:9px 6px; background:var(--card); color:var(--ink);
+  border:1px solid var(--line); border-radius:10px; cursor:pointer;
+  font:inherit; font-size:14px; font-weight:600; line-height:1.5;
+  display:flex; justify-content:center; align-items:center; touch-action:manipulation;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:only-child { grid-column:1/-1 }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button[data-recovery="confirm"] { color:white; background:#b4422c; border-color:#b4422c }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:disabled { opacity:.62; cursor:wait }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:focus-visible { outline:2px solid var(--ink-soft); outline-offset:2px }
+@media (hover:hover) and (pointer:fine) {
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons button:enabled:hover { border-color:var(--ink-soft); filter:brightness(.94) }
+}
+@media (max-width:360px) {
+  dialog#dataSafetyPanel.recovery-window { padding:18px 16px; font-size:14px }
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-height:420px) {
+  dialog#dataSafetyPanel.recovery-window { padding:14px; max-height:calc(100dvh - 16px) }
+  dialog#dataSafetyPanel.recovery-window p { margin-top:6px }
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons { margin-top:10px; padding-top:9px }
+}
+</style>
 </head>
 <body>
 <div id="app">
@@ -5179,6 +5244,137 @@ html:has(#detailBg.open),html:has(#bulkMenu:not([hidden])){overscroll-behavior-x
   }
   return {empty,bound,parse,normalize,has,matches,ordered};
 })();</script>
+<script>
+// Only used for local recovery. Reading or validating a file must never apply it.
+window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,maxBytes,prepare}){
+  const previous=document.getElementById("dataSafetyPanel");
+  if(previous?.dataset.stage==="committing")return previous;
+  previous?.remove();
+  const box=document.createElement("dialog");
+  box.id="dataSafetyPanel";
+  box.className="recovery-window";
+  box.setAttribute("role","alertdialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-labelledby","dataSafetyTitle");
+  box.setAttribute("aria-describedby","dataSafetyDetail recoveryFile recoveryError");
+  box.innerHTML=`
+    <h2 id="dataSafetyTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M10.2 4.3q1.8-3.3 3.6 0l8.1 13.9q1.4 2.5-1.8 2.5H3.9q-3.2 0-1.8-2.5ZM12 9v5m0 3v.1"/></svg><span></span></h2>
+    <p id="dataSafetyDetail" aria-live="polite"></p>
+    <p id="recoveryFile" class="rescue-file" dir="auto" hidden></p>
+    <p id="recoveryError" role="alert" aria-atomic="true" hidden></p>
+    <input type="file" hidden accept=".json,application/json">
+    <div class="rescue-buttons"></div>`;
+  const title=box.querySelector("h2 span"),detail=box.querySelector("#dataSafetyDetail");
+  const error=box.querySelector("#recoveryError"),fileName=box.querySelector("#recoveryFile");
+  const actions=box.querySelector(".rescue-buttons"),picker=box.querySelector("input");
+  let pending=null;
+  function add(key,text,fn){
+    const b=document.createElement("button");
+    b.type="button";b.dataset.recovery=key;b.textContent=text;
+    b.addEventListener("click",fn);actions.append(b);
+    return b;
+  }
+  function showError(message){
+    error.textContent=message||"";
+    error.hidden=!message;
+  }
+  // Balance each sentence independently of the forced line breaks in the description.
+  function sentence(text){
+    const line=document.createDocumentFragment();
+    const split=text.indexOf("，")+1;
+    const lead=document.createElement("span");
+    lead.textContent=text.slice(0,split);
+    const tail=document.createElement("span");
+    tail.textContent=text.slice(split);
+    if(split)line.append(lead);
+    line.append(tail);
+    return line;
+  }
+  function busy(stage){
+    box.dataset.stage=stage;
+    for(const b of actions.children)b.disabled=true;
+    showError("");
+  }
+  function home(problem="",focus="export"){
+    pending=null; picker.value=""; box.dataset.stage="rescue";
+    fileName.hidden=true;fileName.textContent="";
+    title.textContent="資料需要先檢查";
+    detail.replaceChildren(reason||appName+"無法讀取本機資料。","\n",sentence("已暫停寫入與同步，建議先匯出原始資料。"));
+    actions.replaceChildren();
+    add("export","匯出原始資料",async()=>{
+      if(box.dataset.stage!=="rescue")return;
+      busy("exporting");
+      try{await exportRaw();if(box.isConnected)home();}
+      catch(e){if(box.isConnected)home(e?.message||"無法匯出原始資料，請稍後再試。");}
+    });
+    if(prepare)add("choose","選擇備份還原",()=>{
+      if(box.dataset.stage==="rescue"){picker.value="";picker.click();}
+    });
+    showError(problem);
+    if(box.open)actions.querySelector('[data-recovery="'+focus+'"]')?.focus({preventScroll:true});
+    box.scrollTop=0;
+  }
+  function confirmFile(file,plan){
+    pending=plan;
+    box.dataset.stage="confirm";
+    title.textContent="確認完整還原？";
+    const count=plan.count;
+    const impact=document.createElement("strong");
+    impact.textContent=count===0?"這份備份沒有資料，還原後清單將會清空。":"完整還原會取代目前資料。";
+    detail.replaceChildren("備份檔內有 "+count+" 筆"+(appName==="客戶總覽"?"客戶":"物件")+"資料。\n",impact);
+    if(plan.warning)detail.append("\n",sentence(plan.warning));
+    fileName.textContent=file.name;fileName.hidden=false;
+    actions.replaceChildren();
+    const cancel=add("cancel","取消",()=>{if(pending)home("","choose")});
+    add("confirm","確認還原",async event=>{
+      if(!pending||box.dataset.stage!=="confirm"||event.detail>1)return;
+      const task=pending;pending=null;busy("committing");
+      detail.textContent="正在還原資料，請稍候。";
+      try{
+        await task.commit();
+        if(box.isConnected){box.close();box.remove();}
+      }catch(e){
+        if(box.isConnected)home(e?.message||"未能完成還原，請確認原始資料後再試。","choose");
+      }
+    });
+    cancel.focus({preventScroll:true});box.scrollTop=0;
+  }
+  picker.addEventListener("change",async()=>{
+    const file=picker.files?.[0];
+    if(!file||!prepare||box.dataset.stage!=="rescue")return;
+    busy("reading");picker.value="";
+    try{
+      const limitMB=maxBytes%(1024*1024)===0?maxBytes/(1024*1024):maxBytes/1000000;
+      if(file.size>maxBytes)throw new Error("備份檔案過大，請選擇 "+limitMB+" MB 以內的檔案。");
+      let raw,parsed;
+      try{raw=await file.text()}catch{throw new Error("無法讀取備份檔，請重新選擇檔案後再試。")}
+      try{parsed=JSON.parse(raw)}catch{throw new Error("備份檔格式不正確，請選擇"+appName+"匯出的 JSON 檔。")}
+      if(!box.isConnected)return;
+      const plan=await prepare(parsed);
+      if(!Number.isSafeInteger(plan?.count)||plan.count<0||typeof plan.commit!=="function")throw new Error("無法確認備份內容，請重新選擇備份檔。");
+      if(box.isConnected)confirmFile(file,plan);
+    }catch(e){if(box.isConnected)home(e?.message||"無法匯入備份，請重新選擇檔案。","choose")}
+  });
+  // A cancelled preview returns to protection. It must not expose the underlying app.
+  box.addEventListener("cancel",e=>{e.preventDefault();if(pending)home("","choose")});
+  // Repeated platform back requests can deliver a non-cancellable close event.
+  // Successful commits remove the dialog, so only reopen a still-protected one.
+  box.addEventListener("close",()=>{
+    if(!box.isConnected||box.open)return;
+    if(pending)home("","choose");
+    box.showModal();
+  });
+  box.addEventListener("keydown",e=>{
+    e.stopPropagation();
+    if(e.key==="Escape"){e.preventDefault();if(pending)home("","choose")}
+    if(e.key==="Enter"&&e.repeat)e.preventDefault();
+  });
+  home();
+  document.body.append(box);
+  box.showModal();
+  return box;
+};
+</script>
 <script id="property-core-source">
 /* 社區總覽 2026.11.06B：資料驗證、背景多視窗合併、持久化修改紀錄與草稿隔離。 */
 (function(root){
@@ -6094,7 +6290,11 @@ function historyMove(latest,h,request){
  return {next,event,time};
 }
 
+function unknownVersion(value,max){
+ return obj(value)&&own(value,"version")&&(!Number.isSafeInteger(value.version)||value.version<1||value.version>max);
+}
 function createStore(storage){
+ let unknownFormat=false,failedReads=null;
  let history=emptyHistory(0);
  const prefix=KEY+":pending:";
  let current=null,blocked=false,legacyState=null,compacting=null;
@@ -6132,9 +6332,10 @@ function createStore(storage){
   const raw=storage.getItem(headKey);if(raw!==null)entries.push({key:headKey,raw});
   return entries;
  }
- function capture(allowCorrupt=false,source=null){
+ function capture(allowCorrupt=false,source=null,startup=false){
   const headKey=source?source.key:KEY;
   const entries=rawEntries(headKey),valid=[],bad=[],replaced=[],events=[];let headHistory=null,seen=new Set();
+  if(startup&&source&&failedReads&&!failedReads.has(headKey))failedReads.set(headKey,entries);
   const pendingApp=(source?source.app:"community-table-v3")+"-pending";
   if(!source&&!allowCorrupt&&cleanHeads&&headValue(entries,KEY)===cleanHeads.head&&
      headValue(rawEntries(PREVIOUS_KEY),PREVIOUS_KEY)===cleanHeads.oldHead){
@@ -6154,6 +6355,7 @@ function createStore(storage){
   for(const e of entries){
    try{
     const p=JSON.parse(e.raw);
+    if(startup&&(e.key===headKey?unknownVersion(p,6):unknownVersion(p,1)||unknownVersion(p?.state,6)))unknownFormat=true;
     if(e.key===headKey){valid.push(readState(p));if(!source){headHistory=p.localHistory||null;seen=new Set(Array.isArray(p.appliedLocalEvents)?p.appliedLocalEvents:[]);}}
     else{
      if(!p||p.app!==pendingApp||p.version!==1||!p.state)fail("待合併資料格式不正確");
@@ -6165,6 +6367,7 @@ function createStore(storage){
     }
    }catch(error){bad.push({...e,error})}
   }
+  if(startup&&unknownFormat)fail("無法確認本機資料版本");
   const unresolved=bad.filter(e=>!replaced.some(r=>r.key===e.key&&r.raw===e.raw));
   if(unresolved.length&&!allowCorrupt)throw new Error("本機資料無法安全讀取："+unresolved[0].error.message);
   let state=null;for(const s of valid)state=join(state,s);
@@ -6172,7 +6375,7 @@ function createStore(storage){
   let oldHead;
   if(!source){
    // 只讀取舊主檔與尚未整併的修改。舊分頁無法覆寫 v6 的主檔或日誌。
-   const prior=capture(allowCorrupt || !!primaryState,previousBatches[0]);
+   const prior=capture(allowCorrupt || !!primaryState,previousBatches[0],startup);
    const previous=prior.state;
    stableHead=stableHead&&prior.stableHead&&!prior.bad.length;
    oldHead=headValue(prior.entries,previousBatches[0].key);
@@ -6202,19 +6405,37 @@ function createStore(storage){
   if(current)return clone(current);
   try{
    // Legacy data is used only when neither a head nor a pending write exists.
-   if(!rawEntries().length){
+   const first=rawEntries();
+   failedReads=new Map([[KEY,first]]);
+   if(!first.length){
     for(const source of previousBatches){
-     const previous=capture(false,source).state;
+     const previous=capture(false,source,true).state;
      if(previous)return commit(previous,{track:false});
     }
-    const raw=storage.getItem("community_table_v3_app_data_v4");
+    const readLegacy=key=>{
+     const raw=storage.getItem(key);
+     failedReads.set(key,raw===null?[]:[{key,raw}]);
+     return raw;
+    };
+    const raw=readLegacy("community_table_v3_app_data_v4");
     legacyState=validateState({items:raw!=null?JSON.parse(raw):[],
-     cats:JSON.parse(storage.getItem("community_table_v3_app_cats_v4")||JSON.stringify(defaults)),
-     deleted:JSON.parse(storage.getItem("community_table_v3_app_deleted_v1")||"{}"),settings:{}});
+     cats:JSON.parse(readLegacy("community_table_v3_app_cats_v4")||JSON.stringify(defaults)),
+     deleted:JSON.parse(readLegacy("community_table_v3_app_deleted_v1")||"{}"),settings:{}});
    }
-   current=capture().state||validateState({items:[],cats:defaults,deleted:{},settings:{}});
+   current=capture(false,null,true).state||validateState({items:[],cats:defaults,deleted:{},settings:{}});
    return clone(current);
   }catch(e){blocked=true;throw new Error("本機資料無法安全讀取："+e.message)}
+  finally{if(!blocked)failedReads=null}
+ }
+ function unchangedOnFailure(){
+  if(!failedReads)return true;
+  for(const [key,entries] of failedReads){
+   const now=rawEntries(key);
+   if(entries.length!==now.length)return false;
+   const map=new Map(entries.map(e=>[e.key,e.raw]));
+   if(now.some(e=>map.get(e.key)!==e.raw))return false;
+  }
+  return true;
  }
  function readLatest(scope,displayed){
   if(blocked)fail("資料需要先還原，已停止覆寫");
@@ -6415,6 +6636,7 @@ function createStore(storage){
   }
   next.revision=Math.max(base?base.revision:0,latest?latest.revision:0,next.revision||0)+1;
   const event=replay?.event||(opts.history&&historyChange(single?single.prior:base,original,latest,next,opts.group,history.order));
+  if(opts.recover)opts.beforeRecover?.();
   const packet=writeJournal(next,event,opts.recover?snap.bad:null,!!(opts.newCard||opts.newName));
   // A detached copy for the screen, without serializing all records a second time.
   return append?JSON.parse(packet).state:clone(current);
@@ -6486,11 +6708,20 @@ function createStore(storage){
   else Promise.resolve().then(()=>compact()).catch(noteError);
   return serialized;
  }
- function rawBackup(){
+ function rawBackup(strict=false){
   const out={app:"community-table-v3-recovery",exportedAt:new Date().toISOString(),raw:{}};
   const keys=new Set([KEY,PREVIOUS_KEY,KEY+":before-merge",PREVIOUS_KEY+":before-merge","community_table_v3_app_data_v4","community_table_v3_app_cats_v4","community_table_v3_app_deleted_v1"]);
-  try{for(let i=0;i<storage.length;i++){const k=storage.key(i);if(stateWriteKey(k))keys.add(k)}}catch(e){}
-  for(const k of keys){try{out.raw[k]=storage.getItem(k)}catch(e){out.raw[k]="無法讀取："+e.message}}
+  const heads=[KEY,...previousBatches.map(b=>b.key)];
+  try{
+   for(let i=0;i<storage.length;i++){
+    const k=storage.key(i);
+    if(heads.some(head=>k===head||k?.startsWith(head+":pending:")))keys.add(k);
+   }
+  }catch(e){if(strict)throw e}
+  for(const k of keys){
+   try{out.raw[k]=storage.getItem(k)}
+   catch(e){if(strict)throw e;out.raw[k]="無法讀取："+e.message}
+  }
   return out;
  }
  return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
@@ -6498,7 +6729,7 @@ function createStore(storage){
   readFeature(key){
    const values=current?.settings.communityFeatures?.values;
    return values&&Object.hasOwn(values,key)?clone(values[key]):undefined;
-  },get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked}};
+  },get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked},unchangedOnFailure,get unknownFormat(){return unknownFormat}};
 }
 
 const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
@@ -6532,20 +6763,80 @@ function panel(title,message,buttons){
  box.appendChild(card);box.focus();return box;
 }
 api.dismissPanel=()=>{const box=document.getElementById("dataSafetyPanel");if(box)box.remove();const app=document.getElementById("app");if(app)app.inert=false};
-api.showRecovery=e=>panel("資料需要先檢查",e.message+"\n原始內容仍保留，可先匯出一份副本。",[
- ["匯出原始資料",()=>api.download(api.local().rawBackup(),"社區總覽_原始資料救援.json")],
- ["選擇備份還原",()=>{
-  const input=document.createElement("input");input.type="file";input.accept=".json,application/json";
-  input.onchange=async()=>{try{
-   const f=input.files[0];if(!f)return;if(f.size>15000000)throw new Error("備份檔案過大，請選擇 15 MB 以內的檔案。");
-   let content,data;
-   try{content=await f.text();}catch{throw new Error("無法讀取備份檔，請重新選擇檔案後再試。");}
-   try{data=JSON.parse(content);}catch{throw new Error("備份檔格式不正確，請選擇社區總覽匯出的 JSON 檔。");}
-   const next=restore(api.local().current||{items:[],resetAt:0},data,Date.now());
-   api.local().commit(next,{recover:true,track:false});location.reload();
-  }catch(err){api.showRecovery(err)}};input.click();
- }]
-]);
+api.showRecovery=()=>{
+ root._storageCorrupt=true;
+ api.ready=false;
+ const app=document.getElementById("app");
+ if(app)app.inert=true;
+ // Compare only sources used by load(), never preferences, tokens or credentials.
+ const snapshot=()=>{
+  const state=api.local().rawBackup(true).raw;
+  return JSON.stringify([Object.keys(state).sort().map(k=>[k,state[k]]),
+    root.localStorage.getItem("community_table_v3_app_gauth_v1")]);
+ };
+ let initial;
+ try{
+  const atFailure=snapshot();
+  if(store.unchangedOnFailure())initial=atFailure;
+ }catch{}
+ const unchanged=()=>{
+  let current;
+  try{current=snapshot()}catch{}
+  if(!initial||!current)throw new Error("無法確認本機資料狀態，請檢查瀏覽器儲存權限後重新開啟。");
+  if(current!==initial)throw new Error("本機資料或同步帳號已變動，請重新開啟社區總覽再確認。");
+ };
+ const invalid="無法匯入備份，請選擇社區總覽匯出的有效備份檔。";
+ function prepare(parsed){
+  unchanged();
+  if(!obj(parsed)||!["community-table-v3","community-table-v2","community-baseline"].includes(parsed.app))
+    throw new Error(invalid);
+  if(unknownVersion(parsed,6))
+    throw new Error("無法確認備份版本，請先更新社區總覽或選擇其他備份檔。");
+  if(["raw","state","syncState","records","customers","communities","recovery"].some(k=>own(parsed,k)))throw new Error(invalid);
+  const legacy=parsed.data?.properties;
+  if(own(parsed,"data")&&(!Array.isArray(legacy)||own(parsed,"items")||
+     Object.keys(parsed.data).some(k=>k!=="properties"&&k!=="_updatedAt")||
+     (parsed.cats!=null&&!Array.isArray(parsed.cats.list))))throw new Error(invalid);
+  const rows=legacy??parsed.items;
+  if(!Array.isArray(rows))throw new Error(invalid);
+  if(rows.length>5000)throw new Error("資料超過 5000 筆上限。");
+  if(!rows.length&&!(parsed.version===6&&parsed.app==="community-table-v3"&&!legacy&&
+     Array.isArray(parsed.cats)&&obj(parsed.settings)&&obj(parsed.deleted)&&
+     typeof parsed.exportedAt==="string"&&Number.isFinite(Date.parse(parsed.exportedAt))))
+    throw new Error("備份內沒有可辨識的物件資料，請重新選擇備份檔。");
+  let checked;
+  try{checked=backup(parsed)}catch{throw new Error(invalid)}
+  if(checked.items.length!==rows.length)throw new Error("備份資料的筆數不一致，請選擇其他備份檔。");
+  return {
+   count:checked.items.length,
+   warning:"若已啟用同步，同步後也會更新 Google 雲端資料。",
+   async commit(){
+    const write=()=>{
+     unchanged();
+     try{
+      api.local().commit(checked,{recover:true,track:false,beforeRecover:unchanged});
+     }catch(e){
+      if(e?.name==="QuotaExceededError")throw new Error("本機儲存空間不足，請先匯出原始資料並清出可用空間後再試。");
+      unchanged();
+      throw new Error("未能寫入本機資料，請先匯出原始資料並檢查儲存空間。");
+     }
+    };
+    if(root.navigator.locks?.request)await root.navigator.locks.request("community-table-v3-storage-compact-v1",write);
+    else write();
+    root.location.reload();
+   }
+  };
+ }
+ const reason=store?.unknownFormat?"此版本無法確認本機資料格式，僅能匯出原始資料。請更新社區總覽。":
+  !initial?"無法確認本機資料狀態，請檢查瀏覽器儲存權限後重新開啟。":"";
+ return root.openRecoveryDialog({
+  appName:"社區總覽",maxBytes:15000000,reason,prepare:reason?null:prepare,
+  exportRaw(){
+   try{api.download(api.local().rawBackup(true),"社區總覽_原始資料救援.json")}
+   catch{throw new Error("無法匯出完整原始資料，請檢查瀏覽器儲存及下載權限。")}
+  }
+ });
+};
 api.showSaveError=(e,retry,exportPending)=>{
  root._saveBlocked=true;
  const box=panel("尚未儲存成功",e.message+"\n目前輸入仍保留。請重試儲存，或先匯出未儲存資料。",[
@@ -6561,6 +6852,7 @@ api.start=function(src){
  try{
   const embedded=document.getElementById(src);
   if(!embedded)throw new Error("內嵌程式遺失，請重新整理");
+  try{api.startup=api.local().load()}catch{return api.showRecovery()}
   api.ready=true;
   const script=document.createElement("script");script.textContent=embedded.textContent;
   document.body.appendChild(script);
@@ -6577,7 +6869,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.21C";
+const APP_VERSION = "2026.12.21D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -6915,11 +7207,9 @@ function loadDeviceId(){
 }
 const deviceId = loadDeviceId();
 
-function loadItems(){
-  try { const state=PropertyCore.local().load(); window._resetAt=state.resetAt; return state.items; }
-  catch(e){ window._storageCorrupt=true; PropertyCore.showRecovery(e); throw e; }
-}
-let items = loadItems();
+window._resetAt=PropertyCore.startup.resetAt;
+let items=PropertyCore.startup.items;
+delete PropertyCore.startup;
 let visiblePreferences=null;
 function persistLocal(opts){
   opts=opts||{};
@@ -19611,6 +19901,7 @@ function paintPropertyState(state){
 /* Feature settings and item edits share the application's durable journal. */
 (() => {
  'use strict';
+  if(window._storageCorrupt)return;
  if(window.CommunityData)return;
  const core=PropertyCore,sections=['catalogs','links','locations','orders','districtBars','columnOrder','districtTabs'],listeners=new Set();
  const clone=value=>value===undefined?undefined:core.clone(value);
@@ -19762,6 +20053,7 @@ function paintPropertyState(state){
 /* Community field choices, appearance and links. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const labels={planUnit:'重劃區',area:'區域',layout:'格局',status:'狀態',parkingType:'車類',parkingCount:'車數',name:'社區名稱'};
   const fields=Object.keys(labels), colored=new Set(fields);
   const palette=[['紅色','#ef4444'],['橙色','#f97316'],['黃色','#eab308'],['綠色','#16a34a'],['青色','#0891b2'],['藍色','#2563eb'],['紫色','#7c3aed'],['灰色','#64748b']];
@@ -21000,6 +21292,7 @@ function paintPropertyState(state){
 /* Inline app-styled six-link palette. Draft callbacks only; no persistence. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const presets=[['霧銀灰','#AFBBC1'],['珊瑚','#E7A89C'],['藍綠','#78B2AA'],['柔藍','#A8BED7'],['淡紫','#CAB8D5'],['沙金','#E3CE98'],['草綠','#9AB792'],['深灰藍','#465A65'],['海藍','#368F99'],['暖橘','#D57A3A']];
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   function normalizeHex(value){const match=/^#?([\da-f]{6})$/i.exec(String(value||'').trim());return match?'#'+match[1].toUpperCase():null;}
@@ -21086,6 +21379,7 @@ function paintPropertyState(state){
 /* Six link names, one shared appearance; independent community destinations.  */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const slotCount=6;
   const heights=[32,28,26,24,22],fontSizes=Array.from({length:13},(_,i)=>12+i);
   const validHex=value=>typeof value==='string'&&/^#[a-f\d]{6}$/i.test(value);
@@ -21810,6 +22104,7 @@ function paintPropertyState(state){
 /* Shared community location data and form integration. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   if(window.CommunityShared)return;
   // model:start
   const fieldKeys=['planUnit','area'];
@@ -22250,6 +22545,7 @@ function paintPropertyState(state){
 /* Independent durable orders, using the existing order dialog and controls. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   if(window.CommunitySortProfiles)return;
   const model=window.CommunitySortModel;
   const kinds={group_plan_unit:'planUnit',group_community:'community',custom:'property'};
@@ -22578,6 +22874,7 @@ function paintPropertyState(state){
 /* Device-local object row height: compact trigger with hover/focus choices. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   if(window.CommunityRowHeight||document.getElementById('rowHeightControl'))return;
   const host=document.querySelector('#list .table-setup-tools'),table=document.getElementById('tableWrap');
   if(!host||!table)return;
@@ -22646,6 +22943,7 @@ function paintPropertyState(state){
 /* Reorder within the list. Only a valid drop changes the current draft. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   if(window.CommunityOrderDrag)return;
   const ui=customOrderUI,threshold=6;
   let suppressClickUntil=0;
@@ -22766,6 +23064,7 @@ function paintPropertyState(state){
 /* Extend community bar paint into the existing scrollbar gutter.  */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const wrap=document.getElementById('tableWrap');
   if(!wrap)return;
   let frame=0,body=null,table=null;
@@ -22850,6 +23149,7 @@ function paintPropertyState(state){
 /* Keep the current community's original link row below the separate table header. */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const wrap=document.getElementById('tableWrap');
   if(!wrap)return;
   let body=null,table=null,groups=[],districts=[],active=null,activeDistrict=null,scheduled=false;
@@ -23074,6 +23374,7 @@ function paintPropertyState(state){
 /* Desktop temporary editing. Full editMode and table geometry remain unchanged. */
 (()=>{
  'use strict';
+  if(window._storageCorrupt)return;
  let current=null,finishing=false,suppressRender=false,lastPointer=null,pendingRedraw=false,blockedPointer=false;
  const adapters=[];
  const pencil=document.getElementById('modeBtn');
@@ -23258,6 +23559,7 @@ function paintPropertyState(state){
  */
 (() => {
   'use strict';
+  if(window._storageCorrupt)return;
   const fieldFor = (sg, title) => title ? 't' + sg : sg === 1 ? 'note' : 'note' + sg;
   const recordFor = state => items.find(item => item.id === state.id);
   function setError(state, message) {
@@ -23404,6 +23706,7 @@ function paintPropertyState(state){
 /* Notes and the per-property website reuse their existing controls. */
 (()=>{
  'use strict';
+  if(window._storageCorrupt)return;
  const website={
   target(target){const cell=target.closest('.single-property-link');return cell&&tableWrap.contains(cell)?{id:cell.closest('tr[data-id]')?.dataset.id}:null;},
   open(spec){const row=Array.from(tableWrap.querySelectorAll('tr[data-id]')).find(row=>row.dataset.id===spec.id),el=row?.querySelector('.single-property-link .tchip');if(!el)return null;openLinkPop(el,COMMUNITY_PROPERTY_LINK_SLOT);return lpTableTarget?{...spec,kind:'website',el}:null;},
@@ -23441,6 +23744,7 @@ function paintPropertyState(state){
 <script id="community-history-ui">
 
 (() => {
+  if(window._storageCorrupt)return;
   const $ = id => document.getElementById(id);
   const labels = {note:'備註',note2:'注意',note3:'其它',price:'售價',agent:'承辦',name:'案名',store:'公司',t1:'備註標題',t2:'注意標題',t3:'其它標題',addr:'門牌',layout:'格局',floor:'樓層',tel:'電話',due:'到期日',cat:'社區歸屬',planUnit:'重劃區',area:'區域',status:'狀態',totalArea:'總坪',mainPlus:'主附',mainArea:'主建',ancillaryArea:'附屬',parkingType:'車類',parkingCount:'車數',parkingArea:'車坪',floorPrice:'底價',cost:'成本'};
   const tools = document.createElement('div');
@@ -23657,6 +23961,7 @@ function paintPropertyState(state){
 </script>
 <script>
 (()=>{
+  if(window._storageCorrupt)return;
   const desktop=matchMedia('(min-width:820px)');
   let drag=null,swallowClick=false;
   function allowed(){return desktop.matches&&viewMode==='table'&&editMode&&manualTableEdit&&!tselMode&&!window.DesktopQuickEdit?.current&&!window._saveBlocked;}
@@ -23773,6 +24078,7 @@ function paintPropertyState(state){
 </style>
 <script>
 const communityInkHelp=(()=>{
+  if(window._storageCorrupt)return;
   const messages={column:'未指定字色的社區，沿用本欄字色。',individual:'選黑字或白字，優先於案名欄的內容字色。'};
   let active=null;
   function dismiss(){
@@ -23960,6 +24266,7 @@ const communityInkHelp=(()=>{
 </section></div>
 <script>
 (()=>{
+  if(window._storageCorrupt)return;
   const desktop=matchMedia('(min-width:820px)'), keyPrefix='community_table_v3_column_text_';
   const panel=document.getElementById('columnTypeDialog'), controls=panel.querySelector('.ct-controls');
   const fieldRules=new Map();
@@ -24271,6 +24578,7 @@ const communityInkHelp=(()=>{
 </style>
 <script>
 (()=>{
+  if(window._storageCorrupt)return;
   const button=document.createElement('button');
   button.id='communityRowDrag';button.type='button';button.textContent='拖曳模式';
   button.title='按住物件列上下拖曳，調整同社區內的順序';
@@ -24463,6 +24771,7 @@ const communityInkHelp=(()=>{
 </script>
 <script id="property-focus-marks">
 (()=>{
+  if(window._storageCorrupt)return;
 const markIcons={
  star:['實心星','★'],
  outlineStar:['空心星','☆'],
@@ -24841,6 +25150,7 @@ gutter.addEventListener('click',e=>{
 </script>
 <script>
 (()=>{
+  if(window._storageCorrupt)return;
  const table=document.querySelector('#tableWrap'),button=document.querySelector('#communityRowDrag');
 
  const eligible=()=>button.getAttribute('aria-pressed')==='true'&&['group_plan_unit','group_community'].includes(visibleSort());
@@ -24860,6 +25170,7 @@ gutter.addEventListener('click',e=>{
 </script><script id="bulk-selection">
 (()=>{
 'use strict';
+  if(window._storageCorrupt)return;
 const table=document.getElementById('tableWrap');
 table.tabIndex=-1;
 const badge=document.createElement('button');
@@ -26097,6 +26408,7 @@ paint();
 <script>
 /* Paint hints outside the list so they never affect scrolling, option indexing or drag handles. */
 window.OptionScrollHints=(()=>{
+  if(window._storageCorrupt)return;
  const tracked=new Map(),pending=new Set(),tolerance=4;
  let frame=0;
  function queue(list){
@@ -26299,7 +26611,7 @@ button[data-dialog-close] {
 <script>
 // 等欄位文字、標記與操作列初始化完成，再一次還原表格或卡片。
 try{
-  if(typeof restoreStartupList==="function")restoreStartupList();
+  if(!window._storageCorrupt&&typeof restoreStartupList==="function")restoreStartupList();
 }finally{
   document.documentElement.removeAttribute("data-resume-list");
 }
