@@ -4836,6 +4836,7 @@ dialog#dataSafetyPanel.recovery-window .rescue-buttons button:focus-visible { ou
       <div class="set-card" id="syncCard">
         <div class="set-card-title">Google 雲端同步</div>
         <div id="syncBoxOff" style="display:none">
+          <div id="syncHandoff" role="status" hidden style="line-height:1.6;font-size:14px;margin:0 0 12px;overflow-wrap:anywhere"></div>
           <div class="set-actions"><button class="s-btn s-btn-primary" id="gConnect">連結 Google 帳號</button></div>
         </div>
         <div id="syncBoxOn" style="display:none">
@@ -6836,7 +6837,7 @@ api.showRecovery=()=>{
  const snapshot=()=>{
   const state=api.local().rawBackup(true).raw;
   return JSON.stringify([Object.keys(state).sort().map(k=>[k,state[k]]),
-    root.localStorage.getItem("community_table_v3_app_gauth_v1")]);
+    root.localStorage.getItem("community_table_v3_app_gauth_v1"),root.localStorage.getItem("community_table_v3_app_gauth_v2_36377152787")]);
  };
  let initial;
  try{
@@ -6933,7 +6934,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.21E";
+const APP_VERSION = "2026.12.21F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -17610,7 +17611,7 @@ function applyBackup(parsed){
   return true;
 }
 
-function confirmApplyBackup(parsed){
+function confirmApplyBackup(parsed,check){
   let validated;
   try { validated = validateBackup(parsed); }
   catch (e){
@@ -17629,7 +17630,7 @@ function confirmApplyBackup(parsed){
   const desc = document.createDocumentFragment();
   desc.append("將以備份檔的 " + n + " 筆資料", warning, "。" + cloudNote);
   confirmBg.classList.add("data-replace");
-  askConfirm("匯入備份檔？", desc, () => applyBackup(parsed), {action:"匯入備份"});
+  askConfirm("匯入備份檔？", desc, () => {if(check){try{check();}catch{return toast("Google 連結已變更","請重新選擇備份檔。");}}applyBackup(parsed);}, {action:"匯入備份"});
 }
 // 「匯入備份檔」的來源選擇(手機 / Google 雲端)綁定在下方 Google 雲端 IIFE 內
 let importReadId=0;
@@ -18980,11 +18981,11 @@ bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').
 
 let syncConnected = false, syncEmail = null;
 /* =========================================================================
-   Google 雲端同步 (依規格:appDataFolder 主檔 community-table-v4-main.json,唯讀合併舊 v3 主檔、union+LWW+墓碑
+   Google 雲端同步 (依規格:appDataFolder 主檔 community-table-v4-main.json,獨立專案，先核對帳號與唯一主檔，再同步資料和刪除紀錄
    冪等合併，樂觀併發，啟動/變更/輪詢/焦點觸發，外加每日快照當保險)
    ========================================================================= */
 (function(){
-  const CLIENT_ID = "50147242388-jqhblfo5uh482gv69qn6ee28foevrkbi.apps.googleusercontent.com";
+  const CLIENT_ID = "36377152787-vqomjl8ln32ksatcg2d7hlre4f92ihah.apps.googleusercontent.com";
   const SCOPES = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email";
   const MAIN_NAME = "community-table-v4-main.json";
   const LEGACY_MAIN_NAME = "community-table-v3-main.json";
@@ -18996,7 +18997,7 @@ let syncConnected = false, syncEmail = null;
 
   let connecting = false, silentRenewal = null, accessToken = null, tokenExpiry = 0;
   let fileId = null, lastVersion = null;
-  let legacyCache = null, lastLegacyStamp = null, lastBranchStamp = null, checkedMainId = null;
+  let lastLegacyStamp = null, lastBranchStamp = null, checkedMainId = null;
   let inFlight = false, needReauth = false, pollTimer = null, retryMs = 5000;
   let syncAbort = null, syncFailCount = 0, bootSyncPending = false;
 
@@ -19005,13 +19006,60 @@ let syncConnected = false, syncEmail = null;
   function loadTs(kind){ if (storageOK){ try { const v = parseInt(localStorage.getItem("community_table_v3_app_"+kind+"_ts_v1"),10); if (!isNaN(v)) return v; } catch(e){} } return 0; }
   window.__catsTs = PropertyCore.local().current.catsTs || loadTs("cats");
   window.__settingsTs = PropertyCore.local().current.settingsTs || loadTs("settings");
-  function saveAuth(){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_gauth_v1", JSON.stringify({connected: syncConnected, email: syncEmail})); } catch(e){} } }
-  function loadAuth(){ if (storageOK){ try { return JSON.parse(localStorage.getItem("community_table_v3_app_gauth_v1")||"{}") || {}; } catch(e){} } return {}; }
-  // access token 持久化:重開 App 時若仍在有效期內就直接沿用,避免每次開啟都閃 Google 視窗
-  function saveGToken(){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_gtoken_v1", JSON.stringify({ t: accessToken, exp: tokenExpiry, email: syncEmail || "" })); } catch(e){} } }
-  function loadGToken(){ if (storageOK){ try { return JSON.parse(localStorage.getItem("community_table_v3_app_gtoken_v1") || "null"); } catch(e){} } return null; }
-  function clearGToken(){ if (storageOK){ try { localStorage.removeItem("community_table_v3_app_gtoken_v1"); } catch(e){} } }
 
+  const PROJECT="36377152787", AUTH_KEY="community_table_v3_app_gauth_v2_"+PROJECT,
+        TOKEN_KEY="community_table_v3_app_gtoken_v2_"+PROJECT, OLD_AUTH="community_table_v3_app_gauth_v1";
+  let binding=null;
+  const handoffError=message=>Object.assign(new Error(message),{handoff:true});
+  const changed=()=>handoffError("資料或連結已變動，請重新開啟後確認。");
+  const normalizeEmail=value=>typeof value==="string"?value.trim().toLowerCase():"";
+  const validEmail=value=>/^[^\s@]+@[^\s@]+$/.test(normalizeEmail(value));
+  function showHandoff(text){
+    const box=document.getElementById("syncHandoff");
+    box.textContent=text;box.hidden=!text;
+  }
+  function hasOldConnection(){
+    try{return !localStorage.getItem(AUTH_KEY) && !!JSON.parse(localStorage.getItem(OLD_AUTH)||"null")?.connected;}catch{return false;}
+  }
+  function readAuth(){
+    const raw=localStorage.getItem(AUTH_KEY);
+    if(raw===null)return {};
+    const a=JSON.parse(raw);
+    if(a?.project!==PROJECT || typeof a.connected!=="boolean" || !validEmail(a.email) ||
+       typeof a.session!=="string" || !a.session || !validId(a.mainId))throw changed();
+    return a;
+  }
+  function validId(id){return typeof id==="string" && /^[\w-]+$/.test(id);}
+  function loadAuth(){try{return readAuth();}catch{return {};}}
+  function writeAuth(a){
+    const raw=JSON.stringify(a);
+    localStorage.setItem(AUTH_KEY,raw);
+    if(localStorage.getItem(AUTH_KEY)!==raw)throw changed();
+  }
+  function saveGToken(){
+    try{if(sameAccount())localStorage.setItem(TOKEN_KEY,JSON.stringify({
+      t:accessToken,exp:tokenExpiry,email:syncEmail,project:PROJECT,session:binding.session
+    }));}catch{}
+  }
+  function loadGToken(){
+    try{
+      const g=JSON.parse(localStorage.getItem(TOKEN_KEY));
+      if(g?.project===PROJECT && binding && g.session===binding.session && g.email===syncEmail &&
+         typeof g.t==="string" && g.t && Number.isFinite(g.exp))return g;
+    }catch{}
+    return null;
+  }
+  function clearGToken(){
+    try{if(loadGToken())localStorage.removeItem(TOKEN_KEY);}catch{}
+  }
+  async function verifiedEmail(token,signal){
+    const res=await tfetch("https://www.googleapis.com/oauth2/v2/userinfo",
+      {headers:{Authorization:"Bearer "+token},cache:"no-store"},undefined,signal);
+    if(!res.ok)throw {error:"login_required"};
+    const info=await res.json();assertSyncSignal(signal);
+    if(!validEmail(info.email)||info.verified_email===false)throw {error:"login_required"};
+    return normalizeEmail(info.email);
+  }
   // expose touch/schedule hooks (called from mutation sites)
   window.touchCats = function(){ window.__catsTs = Date.now(); saveTs("cats", window.__catsTs); };
   window.touchSettings = function(){ window.__settingsTs = Date.now(); saveTs("settings", window.__settingsTs); };
@@ -19056,17 +19104,21 @@ let syncConnected = false, syncEmail = null;
         if(!resp?.access_token){finish(reject,new Error("token_missing"));return;}
         const expiry=Date.now() + ((resp.expires_in || 3600) - 90) * 1000;
         if(interactive){finish(resolve,{token:resp.access_token,expiry});return;}
-        accessToken = resp.access_token;
-        tokenExpiry = expiry;
-        needReauth = false;
-        saveGToken();
-        finish(resolve, accessToken);
+
+        verifiedEmail(resp.access_token,session).then(email=>{
+          if(done)return;
+          if(session.aborted || session!==snapshotSession.signal || account!==email || !sameAccount()){
+            finish(reject,{error:"login_required"});return;
+          }
+          accessToken=resp.access_token;tokenExpiry=expiry;needReauth=false;
+          saveGToken();finish(resolve,accessToken);
+        },()=>finish(reject,{error:"login_required"}));
       };
       try {
         const cfg = { prompt: interactive ? "consent" : "" };
         if (syncEmail && syncEmail.indexOf("@") >= 0) cfg.hint = syncEmail;   // 指定已連結的帳號,避免每次重開都跳「選擇帳戶」
         // Keep late responses tied to their own request, including after a timeout.
-        google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback}).requestAccessToken(cfg);
+        google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback,error_callback:e=>finish(reject,e)}).requestAccessToken(cfg);
       }
       catch (e){ finish(reject, e); }
     });
@@ -19077,7 +19129,19 @@ let syncConnected = false, syncEmail = null;
     return promise;
   }
   async function ensureToken(){
+    if (!sameAccount())throw {error:"login_required"};
     if (accessToken && Date.now() < tokenExpiry) return accessToken;
+    const saved=loadGToken();
+    if(saved && saved.exp>Date.now()+60000){
+      const session=snapshotSession.signal;
+      let email;
+      try{email=await verifiedEmail(saved.t,session);}
+      catch(e){if(!session.aborted && e?.error==="login_required")clearGToken();throw e;}
+      if(session.aborted || session!==snapshotSession.signal || !sameAccount() || email!==syncEmail){
+        if(!session.aborted)clearGToken();throw {error:"login_required"};
+      }
+      accessToken=saved.t;tokenExpiry=saved.exp;return accessToken;
+    }
     return await requestToken(false);
   }
 
@@ -19100,12 +19164,13 @@ let syncConnected = false, syncEmail = null;
   }
   async function dfetch(url, opts, signal = syncAbort?.signal){
     assertSyncSignal(signal);
-    const token = await ensureToken(); assertSyncSignal(signal);
+    const verify=()=>{assertSyncSignal(signal);if(!sameAccount())throw {error:"login_required"};};
+    verify();const token=await ensureToken();verify();
     opts = opts || {}; opts.headers = Object.assign({}, opts.headers, { Authorization: "Bearer " + token });
     let res = await tfetch(url, opts, undefined, signal); assertSyncSignal(signal);
     if (res.status === 401){
       if(accessToken===token){accessToken=null;clearGToken();}
-      const t2=await ensureToken(); assertSyncSignal(signal);
+      const t2=await ensureToken(); verify();
       opts.headers.Authorization="Bearer "+t2;
       res=await tfetch(url,opts,undefined,signal); assertSyncSignal(signal);
     }
@@ -19128,66 +19193,41 @@ let syncConnected = false, syncEmail = null;
     return data.id;
   }
   let snapshotSession = new AbortController();
-  let freshMainFile=false;
   function clearDriveFiles(){
+    resetFileAccess();
     checking?.abort();
     snapshotSession.abort();
     snapshotSession = new AbortController();
-    fileId = null; lastVersion = null; freshMainFile = false; remoteChangePending=false;
-    legacyCache = null; lastLegacyStamp = null; lastBranchStamp = null; checkedMainId=null;
+    fileId = null; lastVersion = null; remoteChangePending=false;
+    lastLegacyStamp = null; lastBranchStamp = null; checkedMainId=null;
     verifiedStorage=null; completedCheckEmail=null; completedCheckContent=null;
   }
   const headStamp=heads=>JSON.stringify(heads.map(head=>[head.id,String(head.version)]));
-  async function readLegacyMain(heads, assertCurrent){
-    const stamp = headStamp(heads);
-    if (!heads.length){ legacyCache = null; return null; }
-    if (legacyCache && legacyCache.stamp === stamp) return legacyCache.main;
-    // Consolidate files of the same generation before the cross-generation merge.
-    let main=null;
-    for(const head of heads){
-      const copy=await download(head.id); assertCurrent();
-      const version=await getVersion(head.id); assertCurrent();
-      if(String(version)!==String(head.version))throw new Error("舊版雲端資料已變更，稍後重新讀取");
-      main=main?mergeMain(main,copy):copy;
-    }
-    legacyCache = {stamp, main};
-    return main;
-  }
-  async function createMainFile(assertCurrent, legacy){
-    const signal=syncAbort?.signal;
-    const checkCurrent=()=>{assertSyncSignal(signal);if(assertCurrent)assertCurrent();};
-    checkCurrent();
-    // Only first creation changes: never leave a metadata-only main file between requests.
-    const local = buildLocal();
-    const main=legacy ? PropertyCore.mergeLegacy(local, legacy) : mergeMain(local, null);
-    PropertyCore.stateFromMain(main);
-    main.rev=1; main.lastWriteBy=deviceId; main.updatedAt=Date.now();
+
+  async function createMainFile(stage,main){
     const json=JSON.stringify(main);
-    let boundary="property_main_"+Date.now().toString(36);
-    while(json.indexOf(boundary)!==-1) boundary+="_";
+    let boundary="community_main_"+Date.now().toString(36);
+    while(json.includes(boundary))boundary+="_";
     const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
       JSON.stringify({name:MAIN_NAME,parents:["appDataFolder"],mimeType:"application/json"})+
       "\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+json+
       "\r\n--"+boundary+"--";
-    checkCurrent();
-    const res=await dfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{
-      method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:body});
-    checkCurrent();
+    const res=await stage("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{
+      method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});
     const data=await res.json();
-    checkCurrent();
-    if(!data.id) throw new Error("雲端檔案建立未完成");
+    if(!validId(data.id))throw changed();
     return data.id;
   }
-  // Drive allows more than one file with the same name. Choose the same head on every device.
+  // Only the bound main is eligible for sync. Stop on ambiguous, legacy or missing files.
   const compareHeadIds=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
-  async function listMainFiles(assertCurrent,includeLegacy=false,signal){
+  async function listMainFiles(assertCurrent,includeLegacy=false,signal,read=dfetch){
     const names=includeLegacy?[MAIN_NAME,LEGACY_MAIN_NAME]:[MAIN_NAME];
     const q=encodeURIComponent("("+names.map(name=>"name='"+name+"'").join(" or ")+") and trashed=false");
     const url="https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=appDataFolder&pageSize=1000&fields=incompleteSearch,nextPageToken,files(id,name,version)";
     const files=new Map(), pages=new Set();
     let token="";
     do{
-      const res=await dfetch(url+(token?"&pageToken="+encodeURIComponent(token):""),undefined,signal);
+      const res=await read(url+(token?"&pageToken="+encodeURIComponent(token):""),undefined,signal);
       const data=await res.json(); assertCurrent();
       if(data.incompleteSearch || !Array.isArray(data.files)) throw new Error("無法確認雲端主檔清單");
       for(const head of data.files){
@@ -19203,34 +19243,15 @@ let syncConnected = false, syncEmail = null;
     return Array.from(files.values()).sort(compareHeadIds);
   }
   const branchStamp=heads=>headStamp(heads.slice(1));
-  async function inventory(assertCurrent,signal){
-    const files=await listMainFiles(assertCurrent,true,signal); assertCurrent();
+  async function inventory(assertCurrent,signal,read){
+    const files=await listMainFiles(assertCurrent,true,signal,read); assertCurrent();
     return {heads:files.filter(file=>file.name===MAIN_NAME),previous:files.filter(file=>file.name===LEGACY_MAIN_NAME)};
   }
-  async function selectMainFiles(assertCurrent,legacy,heads){
-    if(!heads.length){
-      const created=await createMainFile(assertCurrent,legacy);
-      assertCurrent();
-      heads=await listMainFiles(assertCurrent);
-      if(!heads.some(head=>head.id===created)){
-        const version=await getVersion(created); assertCurrent();
-        heads.push({id:created,version});
-        heads.sort(compareHeadIds);
-      }
-      freshMainFile=true;
-    }
-    fileId=heads[0].id;
-    return heads;
-  }
-  async function readMainBranches(heads,assertCurrent){
-    const branches=[];
-    for(const head of heads.slice(1)){
-      const main=await download(head.id); assertCurrent();
-      const version=await getVersion(head.id); assertCurrent();
-      if(String(version)!==String(head.version)) throw new Error("雲端主檔已變更，稍後重新讀取");
-      branches.push(main);
-    }
-    return branches;
+
+  function checkHead(listed,expected){
+    if(listed.previous.length || listed.heads.length!==1 || listed.heads[0].id!==expected)
+      throw handoffError("無法確認原有雲端主檔，已暫停同步。請保留本機備份並檢查帳號。");
+    return listed.heads[0];
   }
   async function getVersion(id = fileId){
     const signal = syncAbort && syncAbort.signal;
@@ -19253,46 +19274,86 @@ let syncConnected = false, syncEmail = null;
     const res=await dfetch("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=version",{
       method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}, signal);
     const data=await res.json();assertSyncSignal(signal);if(!data.version)throw new Error("無法確認上傳結果");
-    if(id===fileId) freshMainFile=false;
     return data.version;
   }
   
 // ---- 備份到「看得到」的 Google Drive(獨立 drive.file 授權,不影響上面的 appDataFolder 同步)----
   const FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-  let fileToken = null, fileTokenExpiry = 0;
-  function requestFileToken(interactive){
-    return new Promise(function(resolve, reject){
-      if (!gisReady()){ reject(new Error("gis")); return; }
-      const client = google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID, scope: FILE_SCOPE, error_callback: reject,
-        callback(resp){
-          if (!resp?.access_token || resp.error){ reject(resp); return; }
-          fileToken = resp.access_token;
-          fileTokenExpiry = Date.now() + ((resp.expires_in || 3600) - 90) * 1000;
-          resolve(fileToken);
+  // A Picker grant can be used only by the account and connection that requested it.
+  let fileGrant=null,fileAction=null;
+  const fileError=e=>e?.error||e?.type||e?.message||e;
+  const cancelled=code=>["access_denied","popup_closed","popup_closed_by_user"].includes(code);
+  function resetFileAccess(){
+    fileGrant=null;
+    const op=fileAction;
+    fileAction=null;op?.abort();
+  }
+  window.addEventListener("storage",e=>{
+    if(!e.key || e.key===AUTH_KEY || e.key===OLD_AUTH)resetFileAccess();
+  });
+  function beginFileAccess(){
+    const ctrl=new AbortController(),email=syncConnected?normalizeEmail(syncEmail):"";
+    const session=loadAuth().session;
+    const op={email,signal:ctrl.signal,abort:()=>ctrl.abort(),check(){
+      const now=loadAuth();
+      if(ctrl.signal.aborted || connecting || now.session!==session ||
+         Boolean(now.connected)!==!!email || (email && (!sameAccount()||email!==syncEmail)))
+        throw new Error("file_session");
+    }};
+    fileAction=op;return op;
+  }
+  function requestFileToken(op,prompt){
+    return new Promise((resolve,reject)=>{
+      op.check();
+      const abort=()=>reject(new Error("file_session"));
+      op.signal.addEventListener("abort",abort,{once:true});
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:CLIENT_ID,scope:FILE_SCOPE,
+        ...(op.email ? {hint:op.email} : {}),
+        error_callback:reject,callback:resp=>{
+          if(!resp?.access_token||resp.error)return reject(resp);
+          resolve({token:resp.access_token,expiry:Date.now()+((resp.expires_in||3600)-90)*1000});
         }
       });
-      client.requestAccessToken({prompt: interactive ? "consent" : ""});
+      client.requestAccessToken({prompt});
     });
   }
-  const fileError = e => e?.error || e?.type || e?.message || e;
-  const cancelled = code => ["access_denied","popup_closed","popup_closed_by_user"].includes(code);
-  async function backupToken(){
-    if (fileToken && Date.now() < fileTokenExpiry) return fileToken;
-    try { return await requestFileToken(false); }
-    catch (e){
-      if (cancelled(fileError(e)) || fileError(e) === "popup_failed_to_open") throw e;
-      return requestFileToken(true);
+  async function backupToken(op,retry=false){
+    op.check();
+    if(!retry && op.email && fileGrant?.email===op.email && fileGrant.expiry>Date.now()){
+      op.owner=op.email;return fileGrant.token;
     }
+    fileGrant=null;
+    let grant;
+    try {grant=await requestFileToken(op,retry?"consent":op.email?"":"select_account");}
+    catch(e){
+      op.check();
+      if(retry || !["interaction_required","consent_required","login_required"].includes(fileError(e)))throw e;
+      grant=await requestFileToken(op,"consent");
+    }
+    op.check();
+    const res=await tfetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+      {headers:{Authorization:"Bearer "+grant.token},cache:"no-store"},FETCH_MS,op.signal);
+    if(!res.ok)throw new Error("file_account");
+    const email=normalizeEmail((await res.json())?.user?.emailAddress);
+    op.check();
+    if(!validEmail(email)||(op.email&&email!==op.email)||(op.owner&&email!==op.owner))
+      throw new Error("file_account");
+    op.owner=email;
+    if(op.email)fileGrant={...grant,email};
+    return grant.token;
   }
+
   function backupError(e, importing){
     const code = fileError(e);
-    if (code === "popup_failed_to_open") toast("無法開啟 Google 視窗", "請允許彈出式視窗後再試。");
+    if (code === "file_account") toast("無法確認 Google 帳號","請選擇與同步相同的帳號，再試一次。");
+    else if (code === "file_session") toast("Google 連結已變更","請重新選擇備份檔或資料夾。");
+    else if (code === "popup_failed_to_open") toast("無法開啟 Google 視窗", "請允許彈出式視窗後再試。");
     else if (cancelled(code)) toast("已取消");
     else if (importing) toast("無法從 Google 雲端匯入", "請重試，或使用「匯入備份檔」。");
     else toast("Google 雲端備份失敗", "請重試，或使用「匯出備份檔」。");
   }
-  const PICKER_KEY = "AIzaSyBwuMWjO6rW8tiSzltLS60F19tzFm5tw68";
+  const PICKER_KEY = "AIzaSyCL05V1SKsttARqoy3Aoj7sAfVZqSIpJ8M";
   let pickerLoaded = false;
   let pickerLocks = 0, lockedElements = [];
   function loadPicker(){
@@ -19302,7 +19363,8 @@ let syncConnected = false, syncEmail = null;
       gapi.load("picker", { callback: function(){ pickerLoaded = true; resolve(); }, onerror: function(){ reject(new Error("picker")); } });
     });
   }
-  async function pickBackupTarget(token, folder){
+  async function pickBackupTarget(token, folder, op){
+    op.check();
     if (!pickerLocks++){
       lockedElements = [document.documentElement, document.body].filter(el=>!el.classList.contains("picker-open"));
       for (const el of lockedElements) el.classList.add("picker-open");
@@ -19310,10 +19372,13 @@ let syncConnected = false, syncEmail = null;
     try {
       return await new Promise((resolve, reject)=>{
         const picker = google.picker;
+        const abort=()=>{try{op.picker?.setVisible(false);}finally{reject(new Error("file_session"));}};
+        op.signal.addEventListener("abort",abort,{once:true});
         const view = new picker.DocsView(picker.ViewId.DOCS).setParent("root").setIncludeFolders(true);
         if (folder) view.setSelectFolderEnabled(true);
         view.setMimeTypes(folder ? "application/vnd.google-apps.folder" : "application/json").setMode(picker.DocsViewMode.LIST);
-        new picker.PickerBuilder()
+        op.picker=new picker.PickerBuilder()
+          .setAppId(PROJECT)
           .setDeveloperKey(PICKER_KEY)
           .setOAuthToken(token)
           .addView(view)
@@ -19328,16 +19393,19 @@ let syncConnected = false, syncEmail = null;
             if (!doc?.[picker.Document.ID]) return reject(new Error("picker"));
             resolve({id:doc[picker.Document.ID],name:doc[picker.Document.NAME]});
           })
-          .build().setVisible(true);
+          .build();
+        op.picker.setVisible(true);
       });
     } finally {
+      op.picker=null;
       if (--pickerLocks === 0){
         if (!_overlayLock) for (const el of lockedElements) el.classList.remove("picker-open");
         lockedElements = [];
       }
     }
   }
-  async function driveUploadVisible(token, folderId){
+  async function driveUploadVisible(token, folderId,op){
+    op.check();
     const name = backupFileName();
     const metadata = { name: name, mimeType: "application/json" };
     if (folderId) metadata.parents = [folderId];
@@ -19351,30 +19419,33 @@ let syncConnected = false, syncEmail = null;
     const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "multipart/related; boundary=" + boundary },
-      body: body
+      body: body, signal:op.signal
     });
-    return { res: res, name: name };
+    op.check();return { res: res, name: name };
   }
   async function driveImportBackup(){
     if (!gisReady()){ toast("Google 服務尚未載入", "請稍候再試。"); return; }
+    if(connecting||fileAction)return;
+    const op=beginFileAccess();
     try {
-      let token = await backupToken();
+      let token=await backupToken(op);
       await loadPicker();
-      const f = await pickBackupTarget(token, false);
+      const f = await pickBackupTarget(token, false,op);
+      op.check();
       if (!f) return;
       const reading = toast("正在讀取備份檔…", null, null, false, "working");
-      const dl = function(tk){ return fetch("https://www.googleapis.com/drive/v3/files/" + f.id + "?alt=media", { headers: { Authorization: "Bearer " + tk } }); };
-      let res = await dl(token);
-      if (res.status === 401 || res.status === 403){ fileToken = null; token = await requestFileToken(true); res = await dl(token); }
+      const dl = function(tk){ op.check();return fetch("https://www.googleapis.com/drive/v3/files/" + f.id + "?alt=media", { headers: { Authorization: "Bearer " + tk }, signal:op.signal }); };
+      let res = await dl(token);op.check();
+      if (res.status === 401 || res.status === 403){ token=await backupToken(op,true); res=await dl(token);op.check(); }
       if (!res.ok) throw new Error("download " + res.status);
-      const text = await res.text();
+      const text = await res.text();op.check();
       let parsed;
       try { parsed = JSON.parse(text); } catch(e){ toast("備份檔格式不正確", "請選擇社區總覽匯出的 JSON 檔。"); return; }
       clearOwnedNotice(reading);
-      confirmApplyBackup(parsed);
+      confirmApplyBackup(parsed,op.check);
     } catch (e){
       backupError(e, true);
-    }
+    } finally { if(fileAction===op)fileAction=null; }
   }
 
   // ---- main-file model + merge ----
@@ -19501,16 +19572,17 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if(e.target?.closest?.("#tableWrap, #modalBg"))clearSyncCheck();
   },true);}
   for(const type of ["click","pointerup","keydown","focusin","focusout","change"]){document.addEventListener(type,queueSyncCheck,true);}
-  window.addEventListener("storage",e=>{if(e.key===null||PropertyCore.stateWriteKey(e.key)||e.key?.startsWith(PropertyCore.KEY+":")||e.key==="community_table_v3_app_gauth_v1")queueSyncCheck();});
+  window.addEventListener("storage",e=>{if(e.key===null||PropertyCore.stateWriteKey(e.key)||e.key?.startsWith(PropertyCore.KEY+":")||e.key===AUTH_KEY)queueSyncCheck();});
   // completion-check-only:end
 
   function sameAccount(){
     const auth=loadAuth();
-    return syncConnected && !!syncEmail && auth.connected===true && auth.email===syncEmail;
+    return syncConnected && !!syncEmail && auth.connected===true && auth.email===syncEmail &&
+      auth.session===binding?.session && auth.mainId===binding?.mainId;
   }
   function canConfirmLocal({includeRecentScroll=true}={}){
     return completedCheckContent!==null && completedCheckEmail===syncEmail && checkedMainId===fileId &&
-      lastVersion && !freshMainFile && navigator.onLine && !inFlight && !dirty && !needReauth &&
+      lastVersion && navigator.onLine && !inFlight && !dirty && !needReauth &&
       !syncFailCount && !remoteChangePending && !window._saveBlocked && !window._pendingMerge &&
       !PropertyCore.local().blocked && !window.isTableBusy({includeCategoryManager:false,includeRecentScroll}) &&
       !document.querySelector('.tcell[aria-invalid="true"]') && sameAccount();
@@ -19552,9 +19624,11 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   window.refreshLed = refreshLed;
   window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(); };
   function fmtSyncTime(ts){ const d=new Date(ts); const p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
-  window.renderLastSync = function(){ const el=document.getElementById("gLastSync"); if(!el) return; let ts=0; try{ ts=parseInt(localStorage.getItem("community_table_v3_app_lastsync_v1")||"0",10);}catch(e){} el.textContent = ts ? fmtSyncTime(ts) : "尚未同步"; };
+  window.renderLastSync = function(){ const el=document.getElementById("gLastSync"); if(!el) return; let ts=0; try{ ts=parseInt(localStorage.getItem("community_table_v3_app_lastsync_v2_36377152787")||"0",10);}catch(e){} el.textContent = ts ? fmtSyncTime(ts) : "尚未同步"; };
   window.renderSyncCard = function(){
     const off = document.getElementById("syncBoxOff"), on = document.getElementById("syncBoxOn");
+    if(!syncConnected && !document.getElementById("syncHandoff").textContent && hasOldConnection())
+      showHandoff("社區總覽已改用獨立授權。請先在資料完整的電腦重新連結原本的 Google 帳號，再連結其他裝置。");
     if (!off || !on) return;
     if (syncConnected){
       off.style.display = "none"; on.style.display = "";
@@ -19625,7 +19699,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   async function syncNowUnlocked(force){
     if(connecting)return {ok:false,reason:"busy"};
     if (!syncConnected || window._saveBlocked || !PropertyCore.ready) return { ok: false, reason: "not_ready" };
-    if(!sameAccount()){markNeedReauth();return {ok:false,reason:"reauth"};}
+    if(needReauth || !sameAccount()){markNeedReauth();return {ok:false,reason:"reauth"};}
     if (!navigator.onLine && !force){
       if (window.refreshLed) window.refreshLed();
       return { ok: false, reason: "offline" };
@@ -19669,9 +19743,8 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     try {
       await ensureToken(); assertRun();
       const listed=await inventory(assertRun); assertRun();
-      const legacy=await readLegacyMain(listed.previous,assertRun); assertRun();
-      const heads=await selectMainFiles(assertRun,legacy,listed.heads); assertRun();
-      const branches=await readMainBranches(heads,assertRun); assertRun();
+      const heads=listed.heads;
+      fileId=checkHead(listed,binding.mainId).id;
       let tries = 0, pushed = null;
       while (tries < 3){
         tries++;
@@ -19682,7 +19755,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           // The manager may open while a verified, unchanged file is being read.
           // Finish this read without saving, repainting or applying a merge.
           if(catBg.classList.contains("open") && !window.isTableBusy({includeCategoryManager:false}) &&
-             !wasDirty && !dirty && !window._pendingMerge && !window._saveBlocked && !freshMainFile &&
+             !wasDirty && !dirty && !window._pendingMerge && !window._saveBlocked &&
              completedCheckContent!==null && completedCheckEmail===syncEmail &&
              branchStamp(heads)===lastBranchStamp && headStamp(listed.previous)===lastLegacyStamp &&
              remote && !remote.__syncCorrupt && canonical(remote)===completedCheckContent){
@@ -19700,8 +19773,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         }
         const local = buildLocal();
         dirty = false;
-        const current = branches.reduce((main,branch)=>mergeMain(main,branch),mergeMain(local,remote));
-        const merged = legacy ? PropertyCore.mergeLegacy(current, legacy) : current;
+        const merged=mergeMain(local,remote);
         const localCanon = canonical(local);
         const mergedCanon = canonical(merged);
         if (mergedCanon !== localCanon){
@@ -19709,7 +19781,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           else applyMerged(merged);
         }
         const needPush = !remote || mergedCanon !== canonical(remote);
-        if (!needPush){ if(freshMainFile) pushed=merged; lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged); break; }
+        if (!needPush){ lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged); break; }
         merged.rev = ((remote && remote.rev) || 0) + 1; merged.lastWriteBy = deviceId; merged.updatedAt = Date.now();
         if(window.isTableBusy({includeRecentScroll:false})) throw new Error("editing_busy");
         if(!await stillCurrent(versionBefore)) continue;
@@ -19726,7 +19798,6 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         lastLegacyStamp = headStamp(listed.previous);
         lastBranchStamp = branchStamp(heads);
         if (pushed) maybeSnapshot(pushed,snapshotSignal);
-        freshMainFile=false;
         resetSyncSuccess();
         needReauth = false;
         setStatus(dirty?"仍有變更等待同步":"已同步", dirty?"busy":"ok");
@@ -19735,7 +19806,9 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     } catch (e){
       if(thisRun !== syncGen || snapshotSignal!==snapshotSession.signal) return { ok:false, reason:"superseded" };
       dirty = dirty || wasDirty;
-      if(e && e.message==="editing_busy"){
+      if(e?.handoff){
+        stopPolling();clearTimeout(pushTimer);needReauth=true;window.renderSyncCard();setStatus(e.message,"warn");
+      } else if(e && e.message==="editing_busy"){
         dirty=true;setStatus("編輯中，完成後同步","busy");scheduleSyncRetry({tableBusy:true});
       } else if (isSyncAuthError(e)){
         markNeedReauth();
@@ -19757,12 +19830,12 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   window.__syncNow = syncNow;
 
   function recordCheckTime(){
-    try { localStorage.setItem("community_table_v3_app_lastsync_v1", String(Date.now())); } catch(e){}
+    try { localStorage.setItem("community_table_v3_app_lastsync_v2_36377152787", String(Date.now())); } catch(e){}
     window.renderLastSync();
   }
   let checking=null;
   async function checkForUpdates(resumed=false){
-    if(connecting || !syncConnected || document.hidden)return;
+    if(connecting || needReauth || !syncConnected || document.hidden)return;
     if(!navigator.onLine){refreshLed();return;}
     if(!sameAccount()){markNeedReauth();return;}
     if(!resumed && (checking || inFlight || needReauth || (syncRetryTimer!==null && pushTimer===syncRetryTimer && syncFailCount>0)))return;
@@ -19793,70 +19866,212 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function stopPolling(){ if (pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
 
   // ---- connect / disconnect ----
-  async function connect(){
-    if(connecting)return;
-    connecting=true;
-    const previous=loadAuth();
-    checking?.abort();
-    snapshotSession.abort();
-    snapshotSession=new AbortController();
-    const session=snapshotSession.signal;
-    try {
-      setStatus("連結中…", "busy");
-      // Only attach a new grant after verifying its account and the active session.
-      const grant=await requestToken(true);
-      const res=await tfetch("https://www.googleapis.com/oauth2/v2/userinfo",
-        {headers:{Authorization:"Bearer "+grant.token}},undefined,session);
-      if(!res.ok)throw new Error("userinfo");
-      const info = await res.json();
-      const auth=loadAuth();
-      if(session.aborted || auth.connected!==previous.connected || auth.email!==previous.email)throw new Error("account_changed");
-      clearDriveFiles();
-      accessToken=grant.token;tokenExpiry=grant.expiry;
-      syncEmail = info.email || "已連結"; syncConnected = true; needReauth = false;
-      resetSyncSuccess(); bootSyncPending = false;
-      saveAuth(); saveGToken(); window.renderSyncCard();
-    } catch (e){
-      if(!session.aborted)setStatus("連結失敗", "warn");
+
+  function approveHandoff(title,detail,action,signal){
+    return new Promise(resolve=>{
+      if(signal.aborted || confirmBg.classList.contains("open"))return resolve(false);
+      // Escape, device back and background clicks also call closeConfirm().
+      const observer=new MutationObserver(()=>{if(!confirmBg.classList.contains("open"))finish(false);});
+      function cancel(){if(confirmCb===yes)closeConfirm();finish(false);}
+      function finish(ok){observer.disconnect();signal.removeEventListener("abort",cancel);resolve(ok);}
+      function yes(){finish(true);}
+      askConfirm(title,detail,yes,{action});
+      document.getElementById("confirmOk").className="btn-primary";
+      observer.observe(confirmBg,{attributes:true,attributeFilter:["class"]});
+      signal.addEventListener("abort",cancel,{once:true});
+    });
+  }
+  function checkLocal(){
+    if(!storageOK || !PropertyCore.ready || window._saveBlocked || window._storageCorrupt ||
+       PropertyCore.local().blocked || window._pendingMerge || propertyViewBusy())
+      throw handoffError("請先完成目前的編輯，確認本機資料已安全儲存後再連結。");
+  }
+  function stableMain(){
+    checkLocal();
+    const before=syncStorageSnapshot();
+    const local=PropertyCore.mainFrom(PropertyCore.createStore(localStorage).readLatest());
+    if(!sameSyncSnapshot(before,syncStorageSnapshot()) || canonical(local)!==canonical(localForSync()))throw changed();
+    return local;
+  }
+  function validateAccount(previous,oldAuth,email){
+    if(previous.email){
+      if(previous.email!==email)throw handoffError("請選擇原本連結的 Google 帳號，資料尚未同步。");
       return;
-    } finally {connecting=false;}
-    const current=snapshotSession.signal;
-    await syncNow();
-    if(current.aborted || !syncConnected)return;
-    startPolling();
-    toast("已連結 Google 雲端");
+    }
+    if(oldAuth===null)return;
+    let old;
+    try{old=JSON.parse(oldAuth);}catch{throw changed();}
+    if(typeof old?.connected!=="boolean")throw changed();
+    if(old.connected && (!validEmail(old.email)||normalizeEmail(old.email)!==email))
+      throw handoffError("請使用社區總覽原本連結的 Google 帳號。已保留本機資料。");
+  }
+  function stopSession(){
+    ++syncGen;syncAbort?.abort();syncAbort=null;inFlight=false;
+    stopPolling();clearTimeout(pushTimer);pushTimer=null;syncRetryTimer=null;
+    clearDriveFiles();accessToken=null;tokenExpiry=0;
+    syncConnected=false;syncEmail=null;binding=null;needReauth=false;bootSyncPending=false;
+    window.renderSyncCard();refreshLed();
+  }
+  window.addEventListener("storage",e=>{
+    if((e.key===AUTH_KEY || e.key===null) && (connecting || (syncConnected && !sameAccount()))){
+      stopSession();showHandoff("另一個視窗已變更連結，請重新開啟社區總覽。");
+    }
+  });
+  async function prepareLink(grant,email,previous,session,checkAuth){
+    const local=stableMain(),base=JSON.stringify(local),total=local.data.properties.length;
+    const check=()=>{
+      checkAuth();checkLocal();
+      if(grant.expiry<=Date.now() || session.aborted || session!==snapshotSession.signal)throw changed();
+    };
+    function recheckLocal(){check();if(JSON.stringify(stableMain())!==base)throw changed();}
+    const stage=async(url,opts)=>{
+      check();
+      if(opts?.method==="POST")recheckLocal();
+      const res=await tfetch(url,{...opts,cache:"no-store",
+        headers:{...opts?.headers,Authorization:"Bearer "+grant.token}},undefined,session);
+      check();if(!res.ok)throw changed();return res;
+    };
+    const list=()=>inventory(check,session,stage);
+    const empty=collection=>!collection.heads.length&&!collection.previous.length;
+    const listed=await list();
+    let head,created=false,main=null;
+    if(empty(listed) && !previous.mainId){
+      if(!total)throw handoffError("本機和雲端都沒有物件。請先在資料完整的電腦建立同步主檔。");
+      const ok=await approveHandoff("建立社區總覽的同步主檔？",
+        "將本機 "+total+" 筆物件與設定上傳至 "+email+"。請確認這是資料完整的主要電腦，已匯出備份，並關閉其他裝置的舊版。原雲端資料會保留。",
+        "確認建立",session);
+      if(!ok)return null;
+      recheckLocal();
+      if(!empty(await list()))throw changed();
+      main={...local,rev:1,lastWriteBy:deviceId,updatedAt:Date.now()};
+      PropertyCore.stateFromMain(main);
+      const id=await createMainFile(stage,main);
+      head=checkHead(await list(),id);created=true;
+    }else head=checkHead(listed,previous.mainId||listed.heads[0]?.id);
+    if(!validId(head.id))throw changed();
+    const media=await stage("https://www.googleapis.com/drive/v3/files/"+head.id+"?alt=media");
+    const remote=await media.json();check();
+    const state=PropertyCore.stateFromMain(remote);
+    if(!remote.cats || !remote.settings || !remote.deleted || remote.__syncCorrupt ||
+       remote.data.properties.length!==state.items.length || (created&&JSON.stringify(remote)!==JSON.stringify(main)))
+      throw handoffError("主檔讀回核對未通過。已暫停同步，請保留本機備份。");
+    let receive=false;
+    if(!previous.connected && !created && canonical(local)!==canonical(remote)){
+      const fresh=!total && !local.resetAt && !Object.keys(local.deleted).length;
+      // A second device must never publish a merge on first attachment. A pending
+      // deletion, a local-only row or a newer edit must be reviewed separately.
+      if(!state.items.length || (!fresh && local.resetAt!==state.resetAt) ||
+         canonical(mergeMain(local,remote))!==canonical(remote))
+        throw handoffError("本機與雲端資料有差異，已暫停同步。請先匯出本機備份，核對兩邊資料。");
+      const ok=await approveHandoff("讀取已建立的同步主檔？",
+        email+" 的雲端有 "+state.items.length+" 筆物件，本機有 "+total+" 筆。確認後將在這台裝置讀入雲端資料和設定。",
+        "確認讀取",session);
+      if(!ok)return null;
+      receive=true;
+    }
+    const latest=checkHead(await list(),head.id);
+    if(String(latest.version)!==String(head.version))throw changed();
+    recheckLocal();
+    if(receive){
+      const saved=PropertyCore.local().commit(state,{track:false});
+      paintPropertyState(saved);
+      if(canonical(stableMain())!==canonical(remote))throw changed();
+    }
+    check();
+    return {head,remote,created};
+  }
+  async function connect(){
+    if(connecting || inFlight)return;
+    resetFileAccess();connecting=true;
+    let resumed=false,wasLinked=false;
+    const session=snapshotSession.signal;
+    checking?.abort();stopPolling();clearTimeout(pushTimer);pushTimer=null;
+    try{
+      checkLocal();
+      const authRaw=localStorage.getItem(AUTH_KEY),old=localStorage.getItem(OLD_AUTH),previous=readAuth();
+      wasLinked=previous.connected===true;
+      const checkAuth=()=>{
+        if(session.aborted || session!==snapshotSession.signal || authRaw!==localStorage.getItem(AUTH_KEY) ||
+           old!==localStorage.getItem(OLD_AUTH))throw changed();
+      };
+      showHandoff("正在核對 Google 帳號與同步主檔…");setStatus("連結中…","busy");
+      const grant=await requestToken(true);
+      const email=await verifiedEmail(grant.token,session);
+      checkAuth();validateAccount(previous,old,email);
+      const initialize=async()=>{
+        const checked=await prepareLink(grant,email,previous,session,checkAuth);
+        if(!checked){showHandoff("已取消連結，保留原有資料。");return false;}
+        checkAuth();
+        const proof={project:PROJECT,email,mainId:checked.head.id,connected:true,
+          session:crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)};
+        writeAuth(proof);clearDriveFiles();binding=proof;
+        accessToken=grant.token;tokenExpiry=grant.expiry;
+        syncEmail=email;syncConnected=true;needReauth=false;bootSyncPending=false;
+        saveGToken();resetSyncSuccess();showHandoff("");window.renderSyncCard();
+        fileId=proof.mainId;
+        if(!previous.connected){
+          lastVersion=checked.head.version;lastLegacyStamp=lastBranchStamp=headStamp([]);
+          dirty=false;confirmSyncCheck(checked.remote);recordCheckTime();
+          if(checked.created)maybeSnapshot(checked.remote,snapshotSession.signal);
+        }else dirty=true;
+        return true;
+      };
+      const locks=navigator.locks;
+      resumed=locks?.request ? await locks.request("community-table-v3-cloud-sync-v1",{ifAvailable:true},lock=>{
+        if(!lock)throw handoffError("另一個視窗正在連結，請稍後再試。");
+        return initialize();
+      }) : await initialize();
+    }catch(e){
+      if(!session.aborted){
+        const message=e?.handoff ? e.message : cancelled(fileError(e)) ?
+          "已取消連結，保留原有資料。" : "尚未完成主檔核對。請保留本機資料，確認帳號與網路後再試。";
+        showHandoff(message);setStatus(message,"warn");toast("未完成連結",message);
+      }
+    }finally{connecting=false;}
+    if(!resumed){
+      if(syncConnected && !session.aborted)markNeedReauth();
+      return;
+    }
+    if(wasLinked||dirty)await syncNow();
+    else setStatus("已同步","ok");
+    if(!sameAccount()||needReauth)return;
+    startPolling();toast("已連結 Google 雲端");
   }
   function disconnect(){
     askConfirm("解除 Google 連結？", "只會停止這台裝置的同步，雲端資料不會被刪除。", function(){
-      // The OAuth client is shared; disconnect this application locally.
-      if(syncAbort)syncAbort.abort();clearTimeout(pushTimer);pushTimer=null;
-      syncConnected = false; syncEmail = null; accessToken = null; tokenExpiry = 0; clearDriveFiles(); needReauth = false;
-      clearGToken();
-      stopPolling(); saveAuth(); window.renderSyncCard(); refreshLed();
-      toast("已解除連結");
+      try{
+        if(sameAccount()){
+          clearGToken();writeAuth({...binding,connected:false});
+        }
+        stopSession();showHandoff("");toast("已解除連結");
+      }catch{
+        stopSession();toast("無法儲存解除狀態","已暫停這個視窗的同步，請檢查瀏覽器儲存權限。");
+      }
     }, {action: "解除連結"});
   }
-
   // ---- wire buttons + init ----
   document.getElementById("gConnect").addEventListener("click", connect);
   document.getElementById("gDisconnect").addEventListener("click", disconnect);
   document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(); });
   document.getElementById("cloudBtn").addEventListener("click", async function(){
     if (!gisReady()){ toast("Google 服務尚未載入", "請稍候再試。"); return; }
+    if(connecting||fileAction)return;
+    const op=beginFileAccess();
     try {
-      let token = await backupToken();
+      let token=await backupToken(op);
       await loadPicker();
-      const folder = await pickBackupTarget(token, true);
+      const folder = await pickBackupTarget(token, true,op);
+      op.check();
       if (!folder) return;                         // 使用者取消選資料夾
       const uploading = toast("備份中…", null, null, false, "working");
-      let r = await driveUploadVisible(token, folder.id);
-      if (r.res.status === 401 || r.res.status === 403){ fileToken = null; token = await requestFileToken(true); r = await driveUploadVisible(token, folder.id); }
+      let r = await driveUploadVisible(token, folder.id,op);
+      if (r.res.status === 401 || r.res.status === 403){ token=await backupToken(op,true); r=await driveUploadVisible(token,folder.id,op); }
       if (!r.res.ok) throw new Error("upload " + r.res.status);
       if (uploading === noticeRevision || !toastEl.classList.contains("show"))
         toast("已備份到 Google 雲端", folder.name, "notice-folder");
     } catch (e){
       backupError(e, false);
-    }
+    } finally { if(fileAction===op)fileAction=null; }
   });
   document.getElementById("cloudImportBtn").addEventListener("click", driveImportBackup);
   document.addEventListener("visibilitychange", function(){
@@ -19869,8 +20084,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if (window.flushEditing) window.flushEditing();
     if (syncConnected && !needReauth && !alreadyVerified()){ clearTimeout(pushTimer); pushTimer = null; syncNow(true); }
   });
-  // 網路恢復:立即嘗試同步。離線開啟時 GIS 載入不了的那次失敗,回到有網路這裡會馬上再試;
-  // 若之前殘留 needReauth,syncNow 會 silent 取得 token,成功即自動清除,使用者不必手動點「重新連結」。
+  // Automatically resume only a verified, active connection.
   window.addEventListener("online", function(){
     if (window.refreshLed) window.refreshLed();       // 恢復網路先把燈更新(脫離離線灰)
     if (!syncConnected) return;
@@ -19888,19 +20102,16 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   // 開檔先依「上次的連結狀態」渲染同步卡片(純讀本機 localStorage,不等 GIS client 從網路載入完成),
   // 避免視窗長時間背景後恢復/開啟時,「連結 Google 帳號」登入介面因枯等 GIS 載入而先露出、隨後才被隱藏(閃一下)。
   (function(){
-    try { const a = loadAuth(); if (a && a.connected){ syncConnected = true; syncEmail = a.email || null; } } catch(e){}
+    try { const a = loadAuth(); if (a && a.connected){ binding=a; syncConnected = true; syncEmail = a.email || null; } } catch(e){}
     window.renderSyncCard();
     refreshLed();   // 開檔即顯示兩顆燈的初始狀態(含離線判斷)
   })();
 
   whenGis(function(){
     const auth = loadAuth();
-    if (auth && auth.connected){
-      syncConnected = true; syncEmail = auth.email || null;
-      const gt = loadGToken();   // 重開 App:token 未過期且帳號相符 → 直接沿用,不會閃 Google 視窗
-      if (gt && gt.t && gt.exp && Date.now() < gt.exp - 60000 && (gt.email || "") === (syncEmail || "")){
-        accessToken = gt.t; tokenExpiry = gt.exp;
-      }
+    if(connecting)return;
+    if (auth && auth.connected && binding?.session===auth.session){
+      syncConnected=true;syncEmail=auth.email;
       window.renderSyncCard();
       maybeBootSync();
     } else {
