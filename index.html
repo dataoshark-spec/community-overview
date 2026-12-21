@@ -6293,6 +6293,64 @@ function historyMove(latest,h,request){
 function unknownVersion(value,max){
  return obj(value)&&own(value,"version")&&(!Number.isSafeInteger(value.version)||value.version<1||value.version>max);
 }
+// Keep the existing v6 reader (including older tabs). Only elide values it
+// already reconstructs verbatim. Never shorten history, exports or sync payloads.
+const COMPACT_ROWS=400;
+function storageState(state){
+ if(!state?.items || state.items.length<COMPACT_ROWS)return state;
+ return {...state,items:state.items.map((row,index)=>{
+  if(!obj(row._fieldUpdatedAt)||row._metaAt!==row.updatedAt)return row;
+  const copy={},clocks={};
+  for(const f of Object.keys(row)){
+   if(f==="_fieldUpdatedAt"||f==="_metaAt")continue;
+   // Older sparse rows predate the note-layout controls. Only those with
+   // an untouched zero clock can recover the same defaults from absence.
+   if(row._fieldUpdatedAt[f]===0&&(
+      (f==="noteOrder"&&JSON.stringify(row[f])==="[1,2,3]")||
+      (f.startsWith("noteFont")&&baseFields.has(f)&&row[f]===100)))continue;
+   if(f!=="name"&&baseFields.has(f)&&(row[f]===""||row[f]===false)){
+    const absentClock=f==="priorityMark"||TABLE_ADDITIONS.includes(f)||f==="url4"||f.startsWith("link")?0:row.updatedAt;
+    if(absentClock===row._fieldUpdatedAt[f])continue;
+   }
+   copy[f]=row[f];
+  }
+  for(const f of Object.keys(row._fieldUpdatedAt)){
+   if(own(copy,f)&&row._fieldUpdatedAt[f]!==row.updatedAt)clocks[f]=row._fieldUpdatedAt[f];
+  }
+  if(Object.keys(clocks).length){copy._fieldUpdatedAt=clocks;copy._metaAt=row.updatedAt;}
+  // An unusual or future field must never be lost. Check even the per-field
+  // modification times before choosing the compact representation.
+  const full=record(copy,index);
+  if(Object.keys(full).length!==Object.keys(row).length)return row;
+  for(const key of Object.keys(row)){
+   if(!own(full,key)||(!Object.is(full[key],row[key])&&
+     (key!=="_fieldUpdatedAt"&&key!=="noteOrder"||JSON.stringify(full[key])!==JSON.stringify(row[key]))))return row;
+  }
+  return copy;
+ })};
+}
+// A completed import must also leave room to merge its journal and to make
+// the next edit. Test free space before replacing even the restore backup.
+function checkImportRoom(next,backup){
+ const store=root.localStorage, length=key=>store.getItem(key)?.length||0;
+ const prior=store.getItem(KEY),head=prior?.length||0,prev=length(KEY+":before-merge");
+ const extra=Math.max(0,backup.length-length("community_table_v3_app_before_restore_v1"));
+ const size=JSON.stringify(storageState(next)).length;
+ // The previous version may be larger than the backup being imported.
+ // Estimate the exact previous rows compact() will retain, even for a
+ // sparse old head. Allow another normal edit after the import.
+ const oldSize=prior?JSON.stringify(storageState(validateState(JSON.parse(prior)))).length:0;
+ const need=extra+size+Math.max(0,size-head)+Math.max(0,Math.max(oldSize,size)-prev)+4096;
+ const key="community_table_v3_space_test_"+(root.crypto?.randomUUID?.()||Date.now()+"-"+Math.random());
+ if(store.getItem(key)!==null)fail("無法確認本機可用空間，請重試。");
+ store.setItem(key," ".repeat(need));
+ store.removeItem(key);
+}
+function storageReason(error){
+ if(error?.name==="QuotaExceededError")return "本機儲存空間不足，請先匯出備份，保留原始檔並清出可用空間後再試。";
+ if(error?.name==="SecurityError")return "無法使用本機儲存空間，請確認瀏覽器允許這個網站儲存資料。";
+ return error?.message||"本機資料尚未儲存，請稍後再試。";
+}
 function createStore(storage){
  let unknownFormat=false,failedReads=null;
  let history=emptyHistory(0);
@@ -6310,7 +6368,13 @@ function createStore(storage){
  }
  const stable=v=>JSON.stringify((function order(x){if(Array.isArray(x))return x.map(order);if(x&&typeof x==="object"){const y={};for(const k of Object.keys(x).sort())y[k]=order(x[k]);return y;}return x})(v));
  const prefValue=s=>{const v=clone(s);delete v._updatedAt;return v};
- const content=s=>{const v=validateState(s);delete v.revision;v.settings=prefValue(v.settings);v.items.sort((a,b)=>String(a.id).localeCompare(String(b.id)));return stable(v)};
+ const content=s=>{
+  const v=validateState(s);delete v.revision;v.settings=prefValue(v.settings);
+  // Compare the implicit legacy link clocks just as the existing merger
+  // reads them. An unchanged first launch need not stage a second journal.
+  if(v.settings.linkSlots&&!v.settings.linkSlotMeta)trackSlotSettings(v.settings,v.settings,v.settingsTs,v.settingsTs);
+  v.items.sort((a,b)=>String(a.id).localeCompare(String(b.id)));return stable(v);
+ };
  const fieldValues=r=>Object.fromEntries(recordFields(r).map(f=>[f,fieldValue(r,f)]));
  const intent=s=>stable({items:s.items.map(r=>({id:r.id,...fieldValues(r)})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),cats:s.cats,settings:prefValue(s.settings),deleted:s.deleted,resetAt:s.resetAt});
  function join(a,b){
@@ -6461,9 +6525,9 @@ function createStore(storage){
    const previous=snap.entries.find(e=>e.key===KEY);
    if(previous){
     let old=null;try{old=validateState(JSON.parse(previous.raw))}catch(e){}
-    if(old&&(old.items.length!==snap.state.items.length||content(old)!==content(snap.state)))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:old}));
+    if(old&&(old.items.length!==snap.state.items.length||content(old)!==content(snap.state)))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:storageState(old)}));
    }
-   const head=JSON.stringify({...snap.state,localHistory:history,appliedLocalEvents:snap.eventKeys});
+   const head=JSON.stringify({...storageState(snap.state),localHistory:history,appliedLocalEvents:snap.eventKeys});
    storage.setItem(KEY,head);
    if(snap.oldHead!==undefined)textBase={head,oldHead:snap.oldHead,state:snap.state};
    // With no older generation, the freshly written head is exactly the
@@ -6639,7 +6703,7 @@ function createStore(storage){
   if(opts.recover)opts.beforeRecover?.();
   const packet=writeJournal(next,event,opts.recover?snap.bad:null,!!(opts.newCard||opts.newName));
   // A detached copy for the screen, without serializing all records a second time.
-  return append?JSON.parse(packet).state:clone(current);
+  return append&&next.items.length<COMPACT_ROWS?JSON.parse(packet).state:clone(current);
  }
  // A mark has no effect on grouping, filters or order. Track just its field
  // against the latest durable row, using the same journal and undo format.
@@ -6699,7 +6763,7 @@ function createStore(storage){
   // Success is reported only after this window's immutable write is durable.
   // Concurrent windows cannot replace one another's pending writes.
   if(event){if(!event.move)event.id=key;packet.localEvent=event;}
-  const serialized=JSON.stringify(packet);
+  const serialized=JSON.stringify({...packet,state:storageState(next)});
   storage.setItem(key,serialized);
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
@@ -6732,7 +6796,7 @@ function createStore(storage){
   },get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked},unchangedOnFailure,get unknownFormat(){return unknownFormat}};
 }
 
-const api={KEY,FIELDS,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
+const api={KEY,FIELDS,storageReason,checkImportRoom,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
 if(typeof module==="object"&&module.exports) module.exports=api;
 root.PropertyCore=api;
 if(!root.document) return;
@@ -6839,7 +6903,7 @@ api.showRecovery=()=>{
 };
 api.showSaveError=(e,retry,exportPending)=>{
  root._saveBlocked=true;
- const box=panel("尚未儲存成功",e.message+"\n目前輸入仍保留。請重試儲存，或先匯出未儲存資料。",[
+ const box=panel("尚未儲存成功",storageReason(e)+"\n目前輸入仍保留。請重試儲存，或先匯出未儲存資料。",[
   ["重試儲存",async()=>{if(await retry()){root._saveBlocked=false;api.dismissPanel();if(root.onLocalChange)root.onLocalChange("data")}}],
   ["匯出未儲存資料",exportPending],
   ["匯出本機安全副本",()=>api.download(api.local().rawBackup(),"社區總覽_本機安全副本.json")]
@@ -6869,7 +6933,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.21D";
+const APP_VERSION = "2026.12.21E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13688,6 +13752,7 @@ F.name.addEventListener("input",refreshFormCaption);
 F.name.addEventListener("change",refreshFormCaption);
 let newCardOrigin = null;
 function openForm(id){
+  releaseCardLease();
   window.applyPropertyRefresh?.(true);
   editingId = id || null;
   formPendingNewId=null;formPendingNewBase=null;formPendingNewSaved=false;formPendingNewAliasRaw=null;
@@ -13711,6 +13776,7 @@ function openForm(id){
   newCardOrigin = !id && viewMode === "card" && !_overlayLock ? document.activeElement : null;
   lockOverlay(newCardOrigin);
   modalBg.classList.add("open");
+  reserveCardLease();
   formChoiceTints.clear();
   const draft=loadFormDraft();
   if(draft){
@@ -13740,6 +13806,7 @@ function applyPendingMergeIfAny(){
   }
 }
 function closeForm(){
+  releaseCardLease();
   if(F.name.getAttribute("aria-expanded")==="true")window.CommunityFields?.close();
   watchFormName(false);
   closeFormChoice();
@@ -14137,6 +14204,65 @@ function applyFormDraft(d){
   });
 })();
 function commitFormIfOpen(){ saveFormDraft(); }
+// Serialize existing-card commits so a stale concurrent form sees the first durable write.
+let pendingCardSave=null,cardLease=null,cardRequests=null;
+const cardLock="community-table-v3-card-save-v1";
+function releaseCardLease(){
+  const ticket=cardLease;
+  cardLease=null;
+  ticket?.release?.();
+}
+// Reserve only an idle lock. Other tabs can ask us to yield it immediately.
+function reserveCardLease(){
+  if(!cardRequests||!navigator.locks?.request||!editingId||document.hidden||cardLease||pendingCardSave||
+     !modalBg.classList.contains("open"))return;
+  const ticket=cardLease={base:formBaseRec};
+  navigator.locks.request(cardLock,{ifAvailable:true},lock=>{
+    if(cardLease!==ticket)return;
+    if(!lock||document.hidden||ticket.base!==formBaseRec){cardLease=null;return;}
+    return new Promise(resolve=>{ticket.release=resolve;});
+  }).catch(()=>{if(cardLease===ticket)cardLease=null;});
+}
+if(navigator.locks?.request && window.BroadcastChannel){
+  try{
+    cardRequests=new BroadcastChannel(cardLock);
+    cardRequests.onmessage=releaseCardLease;
+  }catch{}
+}
+window.addEventListener("pagehide",releaseCardLease);
+window.addEventListener("blur",releaseCardLease);
+window.addEventListener("focus",reserveCardLease);
+document.addEventListener("visibilitychange",()=>document.hidden?releaseCardLease():reserveCardLease());
+document.getElementById("modalSave").addEventListener("pointerdown",reserveCardLease);
+
+function withCardSaveLock(save,stillCurrent=()=>true){
+  const id=editingId,base=formBaseRec;
+  if(!id||!navigator.locks?.request){save();return;}
+  if(pendingCardSave===base)return;
+  // A ready lease lets the click finish writing before the browser closes the tab.
+  if(cardLease?.release && cardLease.base===base){
+    try{save();}finally{releaseCardLease();}
+    return;
+  }
+  releaseCardLease();
+  const active=()=>modalBg.classList.contains("open")&&editingId===id&&formBaseRec===base&&stillCurrent();
+  const input=JSON.stringify(readDraftRec());
+  pendingCardSave=base;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+  function failed(){
+    if(!active())return;
+    saveFormDraft();toast("尚未儲存","請確認其他視窗的編輯狀態，再按一次儲存。");
+  }
+  function clear(){clearTimeout(timer);if(pendingCardSave===base)pendingCardSave=null;}
+  try{
+    cardRequests?.postMessage('save');
+    navigator.locks.request(cardLock,{signal:controller.signal},()=>{
+      if(!active())return;
+      if(input!==JSON.stringify(readDraftRec())){failed();return;}
+      save();
+    }).catch(failed).finally(clear);
+  }catch(e){clear();failed();}
+}
 function saveForm(){
   if(!modalBg.classList.contains("open"))return;
   settlePendingNewDraft();
@@ -17121,7 +17247,7 @@ document.getElementById("expFocusBtn").addEventListener("click",()=>{
     if(lastAppliedPropertySignature===saved.before)lastAppliedPropertySignature=saved.after;
     window.queuePropertyRefresh?.();window.scheduleSync?.();
     toast(on?"展開聚焦：開":"展開聚焦：關");
-  }catch(error){toast(error.message||"聚焦設定儲存失敗，請再試一次。");window.queuePropertyRefresh?.();}
+  }catch(error){toast("聚焦設定未儲存",PropertyCore.storageReason(error));window.queuePropertyRefresh?.();}
 });
 applyExpFocus();
 
@@ -17390,8 +17516,14 @@ selDelete.addEventListener("click", () => {
 });
 for (const id of ["modalSave","modalCancel","modalClose"]) {
   document.getElementById(id).addEventListener("click", event => {
-    if (id === "modalSave") saveForm();
-    else closeForm();
+    if (id === "modalSave") {
+      withCardSaveLock(()=>{
+        saveForm();
+        if (!modalBg.classList.contains("open")) protectRepeatPress(event);
+      });
+      return;
+    }
+    closeForm();
     if (!modalBg.classList.contains("open")) protectRepeatPress(event);
   });
 }
@@ -17456,9 +17588,11 @@ function applyBackup(parsed){
   let next;
   try{
     next=PropertyCore.restore(PropertyCore.local().readLatest(),parsed,Date.now());
-    localStorage.setItem("community_table_v3_app_before_restore_v1",JSON.stringify(latestBackupData()));
+    const previousBackup=JSON.stringify(latestBackupData());
+    PropertyCore.checkImportRoom(next,previousBackup);
+    localStorage.setItem("community_table_v3_app_before_restore_v1",previousBackup);
     next=PropertyCore.local().commit(next,{track:false});
-  }catch(e){toast("匯入未完成", e.message);return false;}
+  }catch(e){toast("匯入未完成", PropertyCore.storageReason(e));return false;}
   window._pendingMerge=null;openNeedId=null;
   try{for(const key of Object.keys(sessionStorage)){if(key.startsWith(FORM_DRAFT_KEY+":")&&!key.endsWith(":retained")&&!key.endsWith(":legacy-fields"))sessionStorage.removeItem(key);}}catch(e){}
   if(typeof hideNeedHover==="function") hideNeedHover();
@@ -20012,6 +20146,9 @@ function paintPropertyState(state){
      if(!equal(members(sourceItems),members(latest.items)))throw Error('同社區的物件已在其他視窗變動，請重新開啟後再試。');
     }
     for(const key of changedSections){
+     // Two first-time card edits may derive the same location registry.
+     // Keep its existing clock and continue to the per-field conflict checks.
+     if(key==='locations'&&equal(feature.values[key],proposed[key]))continue;
      if(!equal(feature.values[key],baseFeatures[key]))throw Error('這項設定已在其他視窗更新，請關閉後重新開啟。');
      feature.values[key]=clone(proposed[key]);feature.clocks[key]=Math.max(Date.now(),(feature.clocks[key]||0)+1,(baseClocks[key]||0)+1);
     }
@@ -20041,7 +20178,7 @@ function paintPropertyState(state){
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);window.scheduleSync?.();
    return true;
-  }catch(error){lastError=error?.message||'尚未儲存成功，請稍後再試。';if(typeof toast==='function')toast(lastError);return false;}
+  }catch(error){lastError=core.storageReason(error);if(typeof toast==='function')toast(lastError);return false;}
  }
  function write(section,value,changes,options){if(!sections.includes(section)){lastError='未知的社區功能設定';return false;}return transaction(values=>{values[section]=clone(value);},changes||[],options||{});}
  window.CommunityData={read,write,transaction,snapshot,refresh,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},get resetAt(){return current().resetAt;},get lastError(){return lastError;}};
@@ -22358,7 +22495,12 @@ function paintPropertyState(state){
     const values=draftDefaults();if(!validateDraft(values))return;
     if(overlay.kind==='resolution'){
       if(recordSignature(items)!==overlay.plan.snapshot){error('資料已變動，請取消後重新選擇。');return;}
-      const plan=finalizePlan(overlay.plan,items,values);plan.context={...plan.context,catalogBase:overlay.catalogBase};finishPlan(plan);
+      const requested=overlay;
+      const finish=()=>{
+        const plan=finalizePlan(overlay.plan,items,values);plan.context={...plan.context,catalogBase:overlay.catalogBase};finishPlan(plan);
+      };
+      if(requested.plan.form&&requested.plan.isEdit)withCardSaveLock(finish,()=>overlay===requested&&JSON.stringify(values)===JSON.stringify(draftDefaults()));
+      else finish();
     }else{
       if(recordSignature(items)!==overlay.snapshot){error('資料已變動，請取消後重新開啟。');return;}
       const plan=planDefaults(state,items,overlay.community,values);plan.context={resetAt:overlay.resetAt,baseItems:copy(items),locationBase:overlay.locationBase,catalogBase:overlay.catalogBase};finishPlan(plan);
