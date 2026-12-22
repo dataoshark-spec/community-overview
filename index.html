@@ -7056,7 +7056,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.22B";
+const APP_VERSION = "2026.12.22C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9947,25 +9947,38 @@ function prepareJumpRows(body){
     if(fine){
       previous=y;
       if(dy<=400)return;
-    }else if(dy<112)return;
-    const table=body.querySelector('.ptable.windowed'),rows=table?.tBodies[0]?.rows;
+    }else if(dy<360)return;
+    const table=body.querySelector('.ptable.windowed'),rows=table?.tBodies[0]?.children;
     if(!rows?.length)return;
     previous=y;
-    const pad=fine?144:560;
+    // Cover a second fast move even when the previous one fell just
+    // below the 360px refresh threshold. Leave >=568px in either direction.
+    const pad=fine?144:928;
     const bounds=body.getBoundingClientRect(),top=bounds.top-pad,bottom=bounds.bottom+pad;
     let lo=0,hi=rows.length;
     while(lo<hi){
-      const mid=(lo+hi)>>>1,row=rows[mid];
-      if(row.getBoundingClientRect().bottom<=top)lo=mid+1;
+      // Pinned headings do not follow the scroll offset of their rows.
+      let mid=(lo+hi)>>>1;
+      while(mid>lo&&!rows[mid].hasAttribute('data-id'))mid--;
+      const row=rows[mid];
+      if(!row.hasAttribute('data-id')||row.getBoundingClientRect().bottom<=top)lo=mid+1;
+      else hi=mid;
+    }
+    // Read the two edges only. Interior records follow DOM order even
+    // when a group heading sticks or the open notes change row heights.
+    const start=lo;
+    hi=rows.length;
+    while(lo<hi){
+      let mid=(lo+hi)>>>1;
+      while(mid>lo&&!rows[mid].hasAttribute('data-id'))mid--;
+      const row=rows[mid];
+      if(!row.hasAttribute('data-id')||row.getBoundingClientRect().top<bottom)lo=mid+1;
       else hi=mid;
     }
     const next=new Set();
-    for(let i=lo;i<rows.length;i++){
+    for(let i=start;i<lo;i++){
       const row=rows[i];
-      if(!row.hasAttribute('data-id'))continue;
-      const rect=row.getBoundingClientRect();
-      if(rect.top>=bottom)break;
-      if(rect.bottom>top)next.add(row);
+      if(row.hasAttribute('data-id'))next.add(row);
     }
     for(const row of active)if(!next.has(row))row.style.removeProperty('content-visibility');
     for(const row of next)if(!active.has(row))row.style.contentVisibility='visible';
@@ -9984,10 +9997,13 @@ function observeTableEdges(body,previousLeft){
   const jump=prepareJumpRows(body);
   function onScroll(){
     lastTableScroll=performance.now();
+    // Read both scroll axes before changing any row's content visibility.
+    const left=body.scrollLeft;
+    if(left!==previousLeft){
+      previousLeft=left;
+      refresh();
+    }
     jump.update();
-    if(body.scrollLeft===previousLeft)return;
-    previousLeft=body.scrollLeft;
-    refresh();
   }
   const resize=new ResizeObserver(()=>{if(body.isConnected&&viewMode==="table"){syncTableChrome();refresh();}});
   resize.observe(body);
