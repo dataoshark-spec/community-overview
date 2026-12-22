@@ -1480,6 +1480,34 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .tbody-wrap::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:999px;border:3px solid transparent;background-clip:padding-box;}
   .tbody-wrap::-webkit-scrollbar-thumb:hover{background:var(--ink-soft);}
   .tbody-wrap::-webkit-scrollbar-corner{background:transparent;}
+  /* All records stay in the DOM. In a big table, skip offscreen layout on
+     fixed-height rows only. Headers, groups and editors must remain live. */
+  @media screen {
+    .ptable.windowed, .ptable.windowed > thead, .ptable.windowed > tbody,
+    .ptable.windowed > tbody > tr:not([data-id]),
+    .ptable.windowed > tbody > tr:not([data-id]) > td {display:block}
+    .ptable.windowed > colgroup {display:none}
+    .ptable.windowed > thead > tr,
+    .ptable.windowed > tbody > tr[data-id] {display:grid}
+    .ptable.windowed > thead > tr > th,.ptable.windowed > tbody > tr[data-id] > td {min-width:0}
+    .ptable.windowed:not(.ro) > tbody > tr[data-id] > td.tdel {display:grid;place-items:center}
+    #tableWrap .ptable.windowed > tbody > tr.exp-open > td:is(.tneedcell,.tlinks){
+      display:grid;align-items:center;grid-template-columns:minmax(0,1fr);
+    }
+    .ptable.windowed > tbody > tr[data-id]:not(:focus-within,.exp-open,.row-drag-ready,:has([data-quick-edit],[contenteditable=true])) {
+      contain:strict;content-visibility:auto;
+    }
+    /* A sticky cell in block flow cannot scroll past its own parent.
+       Pin the entire group row instead. Keep the exit animation on the cell. */
+    #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td:is(.cl-community-pinned,.cl-district-pinned)){
+      position:sticky;top:var(--cl-sticky-top,0px);z-index:10;
+    }
+    #tableWrap .windowed > tbody > tr.cl-plan-row:has(> td.cl-district-pinned){z-index:11}
+    #tableWrap .ptable.windowed > tbody > tr > td:is(.cl-community-pinned,.cl-district-pinned){position:relative;top:auto}
+    @media(max-width:819px){
+      #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td.cl-native-pin:is(.cl-community-pinned,.cl-district-pinned)){top:var(--bar-anchor)}
+    }
+  }
   .ptable{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;font-size:.85rem;}
   .ptable thead th{position:relative;background:var(--accent);color:#27353D;font-weight:700;font-size:.8rem;
     text-align:center;height:32px;padding:0 4px;white-space:nowrap;border-right:1px solid rgba(255,255,255,.08);}
@@ -3504,6 +3532,8 @@ body.column-moving,body.column-moving *{cursor:grabbing!important;user-select:no
 </style><style id="community-card-density">
 /* 略過畫面外整張卡片，預估高度含 body 上下內距。各模式共用實測高度，避免多選時跳位。 */
 @media screen{
+  #cards > article[aria-busy="true"]{contain:size}
+  #cards > .card.card-scroll-target{content-visibility:visible}
   #cards > .rd-card{content-visibility:auto;contain-intrinsic-block-size:auto calc(17rem + 28px)}
   #cards > .compact-card{content-visibility:auto;contain-intrinsic-block-size:auto calc(4rem + 24px)}
 }
@@ -7026,7 +7056,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.22A";
+const APP_VERSION = "2026.12.22B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7273,7 +7303,7 @@ function nameSegmentsHTML(name){
   return html || esc(s);
 }
 const websiteHitCheck = '<svg class="website-hit-check" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="m4.4 8.2 2.4 2.4 4.8-5.2" fill="none" stroke="white" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const cardParts=Symbol("cardParts");
+const cardParts=Symbol("cardParts"),splitCard=Symbol("splitCard");
 function cardHTML(d,sections=null){
   const visible=new Set(tableFields()),compact=density==="compact";
   const raw=key=>visible.has(key)?PropertyCore.areaValue(d,key):"";
@@ -7334,9 +7364,11 @@ function cardHTML(d,sections=null){
     const note=sg!=null?group("rd-note",'<i>備註</i><div class="cc-note-text">'+needToViewHTML(needDisplayText(needSeg(d,sg)).trim().split("\n",2).join("\n"))+'</div>'):group("rd-note",visible.has("note")?'<i>備註</i>'+missing("note"):"");
     html=group("rd-header rd-split-header",identity+group("rd-price-stack",price+prices))+address+metrics+parts+note+footer;
   }
-  return `<article class="card cp-card${compact?" compact-card":" rd-card rd-area-emphasis"}${selected.has(d.id)?" selected":""}" data-id="${esc(d.id)}"><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
+  const article=`<article class="card cp-card${compact?" compact-card":" rd-card rd-area-emphasis"}${selected.has(d.id)?" selected":""}" data-id="${esc(d.id)}"`;
+  const body=`<svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
     ${selMark(d)}
-<div class="body">${html||(compact?'<span class="cc-empty">—</span>':'')}</div></article>`;
+<div class="body">${html||(compact?'<span class="cc-empty">—</span>':'')}</div>`;
+  return sections===splitCard?{shell:article+' aria-busy="true"></article>',body}:article+'>'+body+'</article>';
 }
 
 // ---- Storage (auto-saves on your own device; degrades to memory in preview) ----
@@ -9232,10 +9264,28 @@ function tHeadHTML(){
   }).join("") + (editMode ? `<th></th>` : "");   // 只有編輯模式預留刪除欄。
 }
 // 同時把某欄寬度套到「表頭 table」與「表身 table」兩邊的 <col>,並同步兩表 min-width
+// Share one explicit track list between the sticky header and the body.
+ // Update the rule, not an inherited property on every cell. The native
+ // colgroup remains authoritative for resize, compact lists and printing.
+const canWindowRows=CSS.supports('content-visibility:auto')&&CSS.supports('selector(:has(*))')&&CSS.supports('grid-template-columns:subgrid');
+let rowTrackRule=null;
+function syncRowTracks(table,count){
+  if(!canWindowRows||!table)return;
+  if(count!==undefined)table.classList.toggle('windowed',count>=160);
+  if(!table.classList.contains('windowed'))return;
+  if(!rowTrackRule){
+    const style=document.createElement('style');
+    document.head.append(style);
+    style.sheet.insertRule('@media screen { #tableWrap .windowed > thead > tr, #tableWrap .windowed > tbody > tr[data-id] {} }');
+    rowTrackRule=style.sheet.cssRules[0].cssRules[0].style;
+  }
+  const tracks=Array.from(table.querySelector('colgroup').children,col=>col.style.width||'minmax(0px, 1fr)').join(' ');
+  if(rowTrackRule.gridTemplateColumns!==tracks)rowTrackRule.gridTemplateColumns=tracks;
+}
 function setColWidth(field, w){
   const mw = colSumMinWidth() + "px";
   tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = displayedColumnWidth(field, w) + "px");
-  tableWrap.querySelectorAll(".ptable").forEach(t => { t.style.minWidth = mw; });
+  tableWrap.querySelectorAll(".ptable").forEach(t => { t.style.minWidth = mw;syncRowTracks(t); });
   queueTableDueFit();
   if(!tableLinkObserver)queueTableLinkFit();
 }
@@ -9432,7 +9482,7 @@ function trowHTML(d, columns){
 function updateTableEditing(body,list){
   const head=tableWrap.querySelector("thead")?.closest(".ptable"),table=body.querySelector(".ptable");
   if(!head||!table||!list.length)return false;
-  const rows=table.querySelectorAll("tbody tr[data-id]");
+  const rows=gridRecords(table);
   if(rows.length!==list.length||list.some((item,i)=>item.id!==rows[i].dataset.id))return false;
   const previousWidth=parseFloat(head.style.minWidth);
   const previousEdit=!head.classList.contains("ro");
@@ -9447,6 +9497,7 @@ function updateTableEditing(body,list){
     if(editMode&&!del)cols.insertAdjacentHTML('beforeend',`<col data-field="_del" style="width:${DEL_W}px">`);
     else if(!editMode)del?.remove();
   }
+  syncRowTracks(table,list.length);
   const headerRow=head.tHead.rows[0];
   if(editMode)headerRow.append(document.createElement("th"));
   else headerRow.querySelector("th:last-child:not([data-col])")?.remove();
@@ -9462,6 +9513,13 @@ function updateTableEditing(body,list){
   }
   return true;
 }
+function gridBodyRows(host){
+  const grid=host.matches('table')?host:host.querySelector('.ptable');
+  return grid?.tBodies[0]?.rows||[];
+}
+function gridRecords(host){
+  return Array.from(gridBodyRows(host)).filter(r=>r.hasAttribute('data-id'));
+}
 function visibilitySnapshot(forVisibility=false){
   if(forVisibility&&viewMode==="card"){
     const snapshot=sortViewSnapshot();
@@ -9470,10 +9528,10 @@ function visibilitySnapshot(forVisibility=false){
   const body=tableWrap.querySelector(".tbody-wrap");
   if(viewMode!=="table"||!body||body!==lastTableBody||!lastModeTableKey||openNeedId||tselMode||
      tableWrap.querySelector('.row-drag-ready,[contenteditable="true"],.needexp')||tableWrap.classList.contains("bulk-on"))return null;
-  const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
+  const rows=gridRecords(body);
   const byId=new Map(items.map(item=>[item.id,item]));
   if(!rows.length||tableContentKey(rows.map(row=>byId.get(row.dataset.id)),"")!==lastModeTableKey)return null;
-  return {body,rows,fields:tableFields()};
+  return {body,rows,fields:tableFields(),visibilityOnly:forVisibility};
 }
 function sortViewSnapshot(){
   if(!listView.classList.contains('active'))return null;
@@ -9594,7 +9652,7 @@ function updateVisibleRows(list,prior){
     queueTableDueFit();
     scheduleColumnFit(table);
   }
-  observeTableRows();
+  if(kept.length!==prior.rows.length||kept.length!==list.length||addedFields.has("links")||prior.fields.includes("links")!==fields.includes("links"))observeTableRows();
   prior.retainedRows=new Set(kept);
   prior.addedFields=addedFields;
   return true;
@@ -9660,7 +9718,10 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
   discardFirstBody();
   hideNeedHover();
   if(modeBody&&updateTableEditing(modeBody,list))return;
-  if(updateVisibleRows(list,visibility))return;
+  if(updateVisibleRows(list,visibility)){
+    syncRowTracks(visibility.body.querySelector('.ptable'),list.length);
+    return;
+  }
   const fields = tableFields();
   if (!fields.includes("note")) openNeedId = null;
   if (!fields.length){
@@ -9688,6 +9749,7 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
   // One scrollport keeps the column headings and their data on the same frame.
   tableWrap.innerHTML = `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead class="thead-wrap"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
+  syncRowTracks(bodyWrap.querySelector('.ptable'),list.length);
   if(ready)bodyWrap.querySelector("tbody").replaceWith(staged.body);
   if(sTop)bodyWrap.scrollTop = sTop;
   if(sLeft)bodyWrap.scrollLeft = sLeft;
@@ -9866,6 +9928,51 @@ for(const type of ['pointerover','focusin']){
   });
 }
 let lastTableScroll=-Infinity;
+// A large jump can outrun content-visibility:auto by one paint. On a
+// scroll, locate only destination rows plus a short buffer before paint.
+// Never detach, clone or focus a record. Reuse the buffer on small moves.
+function prepareJumpRows(body){
+  const desktop=matchMedia('(min-width:820px) and (pointer:fine)');
+  // The first touch may move only a few pixels. Prime even that short scroll.
+  let previous=desktop.matches?0:-Infinity,active=new Set();
+  function clear(){
+    for(const row of active)row.style.removeProperty('content-visibility');
+    active.clear();
+  }
+  function update(){
+    const y=body.scrollTop,dy=Math.abs(y-previous);
+    // Desktop Chrome prepares nearby rows during ordinary wheel scrolling.
+    // Mobile may reach the next screen before its next scroll notification.
+    const fine=desktop.matches;
+    if(fine){
+      previous=y;
+      if(dy<=400)return;
+    }else if(dy<112)return;
+    const table=body.querySelector('.ptable.windowed'),rows=table?.tBodies[0]?.rows;
+    if(!rows?.length)return;
+    previous=y;
+    const pad=fine?144:560;
+    const bounds=body.getBoundingClientRect(),top=bounds.top-pad,bottom=bounds.bottom+pad;
+    let lo=0,hi=rows.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1,row=rows[mid];
+      if(row.getBoundingClientRect().bottom<=top)lo=mid+1;
+      else hi=mid;
+    }
+    const next=new Set();
+    for(let i=lo;i<rows.length;i++){
+      const row=rows[i];
+      if(!row.hasAttribute('data-id'))continue;
+      const rect=row.getBoundingClientRect();
+      if(rect.top>=bottom)break;
+      if(rect.bottom>top)next.add(row);
+    }
+    for(const row of active)if(!next.has(row))row.style.removeProperty('content-visibility');
+    for(const row of next)if(!active.has(row))row.style.contentVisibility='visible';
+    active=next;
+  }
+  return {update,clear};
+}
 function observeTableEdges(body,previousLeft){
   tableWrap._scrollUnbind?.();
   function refresh(){
@@ -9874,8 +9981,10 @@ function observeTableEdges(body,previousLeft){
     if(cell&&cell!==focused&&body.contains(cell)&&cell.matches(':hover'))updateCellEdges(cell,body);
     if(focused&&body.contains(focused))updateCellEdges(focused,body);
   }
+  const jump=prepareJumpRows(body);
   function onScroll(){
     lastTableScroll=performance.now();
+    jump.update();
     if(body.scrollLeft===previousLeft)return;
     previousLeft=body.scrollLeft;
     refresh();
@@ -9883,7 +9992,7 @@ function observeTableEdges(body,previousLeft){
   const resize=new ResizeObserver(()=>{if(body.isConnected&&viewMode==="table"){syncTableChrome();refresh();}});
   resize.observe(body);
   body.addEventListener("scroll",onScroll,{passive:true});
-  tableWrap._scrollUnbind=()=>{resize.disconnect();body.removeEventListener("scroll",onScroll);};
+  tableWrap._scrollUnbind=()=>{jump.clear();resize.disconnect();body.removeEventListener("scroll",onScroll);};
 }
 // 備註欄拖曳選字:關掉表頭/表身水平 overflow(勿用 scrollLeft 對拉,會震盪→標題狂晃)
 (function(){
@@ -10692,7 +10801,7 @@ function additionSnapshot(list,id,body,viewport){
   if(!body||body!==lastTableBody||!lastModeTableKey||list.length<2||body.querySelector(".needexp"))return null;
   const previous=list.filter(it=>it.id!==id);
   if(previous.length!==list.length-1||tableContentKey(previous,"",viewport)!==lastModeTableKey)return null;
-  const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
+  const rows=gridRecords(body);
   if(rows.length!==previous.length||rows.some((row,i)=>row.dataset.id!==previous[i].id))return null;
   if(body.querySelector(".ptable.ro")){
     if(!editMode||!updateTableEditing(body,previous))return null;
@@ -11170,7 +11279,10 @@ document.getElementById("viewBtn").addEventListener("click", () => {
     const body=tableWrap.querySelector(".tbody-wrap");
     if(body){body.scrollTop=viewPositions.table.top;body.scrollLeft=viewPositions.table.left;}
     window.scrollTo(0,0);
-  }else window.scrollTo(0,viewPositions.card);
+  }else{
+    window.scrollTo(0,viewPositions.card);
+    pendingCards?.resume();
+  }
 });
 function bindVisibilityButton(button,dialog,openDialog,toggle){
   let hold = null, suppressTap = false;
@@ -11332,12 +11444,22 @@ const discreetDialog = document.getElementById("discreetDialog");
       body.scrollLeft+=first.left-left-Math.max(0,(tableViewportWidth(body)-first.width)/2);
       head.scrollLeft=body.scrollLeft;
     }
-    const cells=headers.slice(),rows=body.querySelectorAll("tr[data-id]");
+    const cells=headers.slice(),rows=gridRecords(body);
     // Animate only rows in the current scrollport, never hundreds of offscreen cells.
-    const bounds=body.getBoundingClientRect(),onscreen=Array.from(rows).filter(row=>{
-      const r=row.getBoundingClientRect();
-      return r.bottom>bounds.top&&r.top<bounds.bottom;
-    });
+    const bounds=body.getBoundingClientRect(),onscreen=[];
+    // Normal rows remain in document order. An expanded or dragged row
+    // may instead be pinned above the list, so keep the full scan then.
+    const ordered=!openNeedId&&!body.querySelector('.row-drag-ready');
+    let lo=0,hi=rows.length;
+    if(ordered)while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(rows[mid].getBoundingClientRect().bottom<=bounds.top)lo=mid+1;else hi=mid;
+    }
+    for(let i=lo;i<rows.length;i++){
+      const r=rows[i].getBoundingClientRect();
+      if(ordered&&r.top>=bounds.bottom)break;
+      if(r.bottom>bounds.top&&r.top<bounds.bottom)onscreen.push(rows[i]);
+    }
     for(const header of headers){
       for(const row of onscreen){
         const cell=row.cells[header.cellIndex];
@@ -11364,6 +11486,7 @@ const discreetDialog = document.getElementById("discreetDialog");
       if (on){
         if (viewMode === "table"){
           if(cardPreparation)cancelIdleCallback(cardPreparation.task);
+          pendingCards?.stop();
           cardPreparation=lastCardKey=lastCardNode=null;
           cardsEl.replaceChildren();
         }
@@ -11689,6 +11812,7 @@ function patchVisibleCards(snapshot,list){
   const before=snapshot.fields,after=tableFields();
   const changed=[...before.filter(f=>!after.includes(f)),...after.filter(f=>!before.includes(f))];
   if(changed.length){
+    if(pendingCards)return false;
     if(cards.length!==list.length||cards.some((card,i)=>card.dataset.id!==list[i].id))return false;
     if(density==="compact")return !changed.some(f=>["name","status","price","addr","links"].includes(f));
     if(!after.includes("price")||!before.includes("price")||changed.some(f=>!["cost","floorPrice","agent","store","tel"].includes(f)))return false;
@@ -11722,10 +11846,114 @@ function patchVisibleCards(snapshot,list){
   }
   return true;
 }
-function renderCards(list,emptyText){
+// Keep the same articles, ordering and intrinsic heights on large view switches.
+// Only the parsing of offscreen card details is split across idle slices. The
+// original markup is captured now, never regenerated from later field values.
+let pendingCards=null;
+function nearbyCards(){
+  const nodes=cardsEl.children,height=innerHeight,result=[];
+  let low=0,high=nodes.length;
+  while(low<high){
+    const middle=(low+high)>>>1;
+    if(nodes[middle].getBoundingClientRect().bottom<-2*height)low=middle+1;
+    else high=middle;
+  }
+  for(let i=low;i<nodes.length&&nodes[i].getBoundingClientRect().top<3*height;i++)result.push(nodes[i]);
+  return result;
+}
+// A distant jump can reach the compositor one frame before the browser
+// notices the visible cards. Paint the destination now, then resume auto.
+(() => {
+  let lastY=0,forced=[],timer=0;
+  function release(){
+    for(const card of forced)card.classList.remove("card-scroll-target");
+    forced=[];
+  }
+  addEventListener("scroll",()=>{
+    const jump=Math.abs(scrollY-lastY)>innerHeight*.35;
+    lastY=scrollY;
+    if((!jump&&!pendingCards)||viewMode!=="card"||!listView.classList.contains("active")||document.hidden)return;
+    const next=nearbyCards();
+    pendingCards?.fillRange(next);
+    if(!jump)return;
+    clearTimeout(timer);
+    release();
+    forced=next;
+    for(const card of forced)card.classList.add("card-scroll-target");
+    timer=setTimeout(release,130);
+  },{passive:true});
+})();
+function stagedCards(list){
+  const records=list.map(row=>cardHTML(row,splitCard));
+  cardsEl.innerHTML=records.map(row=>row.shell).join("");
+  const pending=new Map(Array.from(cardsEl.children,(el,i)=>[el,records[i].body]));
+  const events=new AbortController(),signal=events.signal;
+  let task=0;
+  function stop(){
+    if(task)cancelIdleCallback(task);
+    events.abort();
+    pending.clear();
+    pendingCards=null;
+  }
+  function fill(card,html){
+    pending.delete(card);
+    if(card.parentNode!==cardsEl)return;
+    card.innerHTML=html;
+    card.removeAttribute("aria-busy");
+  }
+  function complete(){
+    for(const [card,html] of pending)fill(card,html);
+    stop();
+  }
+  function active(){
+    return !document.hidden&&viewMode==="card"&&listView.classList.contains("active");
+  }
+  function visible(){
+    if(active())fillRange(nearbyCards());
+  }
+  function fillRange(cards){
+    for(const card of cards){
+      const html=pending.get(card);
+      if(html)fill(card,html);
+    }
+    if(!pending.size)stop();
+  }
+  function slice(deadline){
+    task=0;
+    if(!active())return;
+    const stopAt=performance.now()+4;
+    for(const [card,html] of pending){
+      if(performance.now()>=stopAt||(!deadline.didTimeout&&deadline.timeRemaining()<1))break;
+      fill(card,html);
+    }
+    if(pending.size)task=requestIdleCallback(slice,{timeout:150});
+    else stop();
+  }
+  function resume(){
+    if(!active())return;
+    if(!task)task=requestIdleCallback(slice,{timeout:150});
+    visible();
+  }
+  pendingCards={stop,resume,complete,fillRange};
+  addEventListener("resize",visible,{passive:true,signal});
+  addEventListener("beforeprint",()=>{if(viewMode==="card")complete();},{signal});
+  addEventListener("keydown",e=>{
+    if(active()&&(e.key==="Tab"||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="f")))complete();
+  },{capture:true,signal});
+  document.addEventListener("visibilitychange",resume,{signal});
+}
+
+function renderCards(list,emptyText,switching=false){
+  pendingCards?.stop();
   const prepared=cardPreparation;
   cardPreparation=null;
   if(prepared)cancelIdleCallback(prepared.task);
+  if(switching && list.length>=160 && !selectMode && !editMode &&
+      window.requestIdleCallback && window.cancelIdleCallback &&
+      CSS.supports("contain-intrinsic-block-size","auto 1px") && CSS.supports("content-visibility","auto")){
+    stagedCards(list);
+    return;
+  }
   if(!list.length || !prepared?.nodes.size || prepared.context!==cardPreparationContext()){
     cardsEl.innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty">${emptyText}</p>`;
     return;
@@ -11807,7 +12035,7 @@ function recordsDelta(body,key,list,columnsChanged){
   }
   if(JSON.stringify(before)!==JSON.stringify(after))return null;
   collectChangedRows(rowEdits.takeRecords());
-  const rows=Array.from(body.querySelectorAll("tbody tr[data-id]"));
+  const rows=gridRecords(body);
   if(!rows.length||rows.length!==previous.length||rows.some((row,i)=>row.dataset.id!==previous[i].id))return null;
   const prior={body,rows,fields:tableFields()};
   const sameOrder=rows.length===next.length&&rows.every((row,i)=>row.dataset.id===next[i].id);
@@ -11955,10 +12183,11 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     const keyword=resumeTable===keywordRender;
     const reuseCardView=keyword||resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
     if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(keyword&&list.length?visibilitySnapshot(true):resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,insert)&&!updateEditedCards(list,key)){
-      renderCards(list,emptyText);
+      renderCards(list,emptyText,resumeTable===switchViewRender);
     }
     if (selectMode) alignCardSelectionMarks();
     lastCardNode=cardsEl.firstElementChild;lastCardKey=key;
+    if(resumeTable!==switchViewRender)pendingCards?.resume();
     if(resumeTable===keywordRender)discardFirstBody();
     else stageFirstBody(list);
   }
@@ -12021,6 +12250,7 @@ function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut
   if(!resume)applyFilter(navigationRender);
   cover.style.display = "none";
   listView.classList.add("active");
+  if(viewMode==="card")pendingCards?.resume();
   document.getElementById("app").classList.remove("returning-to-cover");
   syncTableMode();
   if(resume){
@@ -14514,6 +14744,7 @@ else window.addEventListener("resize", alignCardSelectionMarks);
 document.fonts?.addEventListener("loadingdone", alignCardSelectionMarks);
 
 function enterSelectMode(){
+  pendingCards?.complete();
   closeTableMoreLinks();
   selectMode = true;
   selected.clear();
@@ -20716,7 +20947,7 @@ function paintPropertyState(state){
     const fieldStyles=new Map(fields.map(field=>[field,new Map()]));
     const pickerCells=fields.map(field=>'.tcell[data-field="'+field+'"]').join(',');
     const byId=new Map(items.map((item,index)=>[item.id,{item,position:index+1}]));
-    tableWrap.querySelectorAll('.tbody-wrap tr[data-id]').forEach(row=>{
+    gridRecords(tableWrap).forEach(row=>{
       const retained=visibility?.retainedRows?.has(row);
       if(retained&&!fields.some(field=>visibility.addedFields.has(field)))return;
       const record=byId.get(row.dataset.id);if(!record)return;
@@ -22100,8 +22331,13 @@ function paintPropertyState(state){
   }
   function drawGroups(inserting=false){
     if(viewMode!=='table'){lastTableKey=null;lastModeTableKey=null;}
-    const old=new Set(tableWrap.querySelectorAll('.cl-plan-row,.cl-community-row'));
-    const boundaries=new Set(tableWrap.querySelectorAll('.before-group'));
+    const old=new Set(),boundaries=new Set(),rows=[];
+    for(const row of gridBodyRows(tableWrap)){
+      if(row.hasAttribute('data-id')){
+        rows.push(row);
+        if(row.classList.contains('before-group'))boundaries.add(row);
+      }else if(row.matches('.cl-plan-row,.cl-community-row'))old.add(row);
+    }
     const discard=()=>{
       for(const group of old)group.remove();
       for(const row of boundaries)row.classList.remove('before-group');
@@ -22111,7 +22347,7 @@ function paintPropertyState(state){
     namesButton.hidden=true;if(!showCommunity&&!showDistrict){if(inserting)discard();return;}
     const columns=tableColumnCount(),byId=new Map(items.map(item=>[item.id,item]));
     const groups=new Map(),records=[];
-    for(const row of tableWrap.querySelectorAll('.tbody-wrap tr[data-id]')){
+    for(const row of rows){
       const item=byId.get(row.dataset.id);if(!item)continue;
       const district=String(item.planUnit||'').trim(),community=communityOf(item);
       const key=showDistrict?district:'';
@@ -22172,7 +22408,7 @@ function paintPropertyState(state){
     const after=tableWrap.querySelector('.tbody-wrap');
     if(args[3]?.keepGroups&&after===args[3].body){
       const columns=tableColumnCount();
-      for(const row of after.querySelectorAll('.cl-plan-row,.cl-community-row'))if(row.cells[0].colSpan!==columns)row.cells[0].colSpan=columns;
+      for(const row of gridBodyRows(after))if(!row.hasAttribute('data-id')&&row.matches('.cl-plan-row,.cl-community-row')&&row.cells[0].colSpan!==columns)row.cells[0].colSpan=columns;
     }else if(fast&&after===before){
       // The records, sorting, group names and row heights were already checked.
       // Keep the pinned rows attached while replacing only their group controls.
@@ -22192,7 +22428,7 @@ function paintPropertyState(state){
         cell.replaceChildren(next);
       }
     }else{
-      drawGroups(!!args[3]?.adding&&!!args[3].retainedRows&&after===before);
+      drawGroups(!!(args[3]?.adding||args[3]?.visibilityOnly)&&!!args[3].retainedRows&&after===before);
       if(after&&previousTop)after.scrollTop=previousTop;
     }
   };
@@ -23688,11 +23924,11 @@ function paintPropertyState(state){
   function unpin(entry){
     if(!entry)return;
     entry.cell.classList.remove('cl-community-pinned','cl-district-pinned');
-    entry.cell.style.removeProperty('--cl-sticky-top');
+    entry.cell.style.removeProperty('--cl-sticky-top');entry.row.style.removeProperty('--cl-sticky-top');
   }
   function setOffset(entry,offset){
     const value=offset+'px';
-    if(entry.cell.style.getPropertyValue('--cl-sticky-top')!==value)entry.cell.style.setProperty('--cl-sticky-top',value);
+    for(const el of [entry.row,entry.cell])if(el.style.getPropertyValue('--cl-sticky-top')!==value)el.style.setProperty('--cl-sticky-top',value);
   }
   let pinnedTop=null,headerHeight=0;
   const mobilePins=matchMedia('(max-width:819px) and (prefers-reduced-motion:no-preference)');
@@ -23708,6 +23944,7 @@ function paintPropertyState(state){
       entry.cell.classList.toggle('cl-native-pin',eligible);
       if(!eligible){entry.cell.classList.remove('cl-native-exit');continue;}
       const inset=isDistrict?0:districtHeight;
+      entry.row.style.setProperty('--bar-anchor',(headerHeight+inset)+'px');
       entry.cell.style.setProperty('--bar-anchor',(headerHeight+inset)+'px');
       const next=isDistrict?districts[districtIndex+1]:groups[index+1];
       entry.cell.classList.toggle('cl-native-exit',Boolean(next));
@@ -23772,13 +24009,26 @@ function paintPropertyState(state){
     if(!body||!table||viewMode!=='table'){clearNeedPin();return;}
     headerHeight=table.tHead?.offsetHeight||0;
     const scroll=body.scrollTop, viewportHeight=body.clientHeight;
-    const groupRows=table.querySelectorAll('tbody > .cl-community-row,tbody > .cl-plan-row');
+    const groupRows=Array.from(gridBodyRows(table)).filter(row=>!row.hasAttribute('data-id')&&row.matches('.cl-community-row,.cl-plan-row'));
     if(groupRows.length){
       const origin=body.getBoundingClientRect().top+body.clientTop+headerHeight;
+      // A pinned row's painted top can differ from its position in the
+      // list. Measure its natural bottom from the next ordinary row instead.
+      const windowed=table.classList.contains('windowed');
       groups=Array.from(groupRows,row=>{
         const cell=row.firstElementChild,rect=row.getBoundingClientRect();
         return {row,cell,top:rect.top-origin+scroll,height:rect.height};
       });
+      if(windowed){
+        for(let i=groups.length-1;i>=0;i--){
+          const entry=groups[i],next=entry.row.nextElementSibling;
+          if(!next)continue;
+          const detail=next.classList.contains('exp-open')&&next.nextElementSibling;
+          const bottom=next===groups[i+1]?.row?groups[i+1].top:
+            (detail?.classList?.contains('needexp')?detail.getBoundingClientRect().top-next.getBoundingClientRect().height:next.getBoundingClientRect().top)-origin+scroll;
+          entry.top=bottom-entry.height;
+        }
+      }
       districts=groups.filter(entry=>entry.row.classList.contains('cl-plan-row'));
 
     }
@@ -25612,7 +25862,7 @@ function layout(){
  // Hidden mark buttons need no geometry until drag or selection mode closes.
  if(gutter.classList.contains('mark-disabled'))return;
  const bounds=grid.getBoundingClientRect(),positions=[];
- for(const row of grid.querySelectorAll('tbody > tr[data-id]')){
+ for(const row of gridRecords(grid)){
    const rect=row.getBoundingClientRect();
    // 置頂中的標記和物件列共用位移，原點不可再疊一次位移。
    const detail=row.classList.contains("exp-open")?row.nextElementSibling:null;
