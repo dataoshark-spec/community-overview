@@ -1615,11 +1615,8 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .ptable tbody tr.exp-open td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
   tr.needexp > td{padding:0;height:auto;background:var(--accent-tint) !important;border-bottom:1px solid var(--accent-tint-bd);border-right:none;border-radius:0 0 13px 13px;box-shadow:inset 3px 0 0 var(--accent), 0 18px 26px -12px rgba(22,34,42,.24);}
   /* 編輯模式:展開區(父列+展開列)背景改灰、左側邊線改中性色,與正常(唯讀)淺藍一眼可辨 */
-  .table-wrap.edit-mode .ptable tbody tr.exp-open td,
   .ptable tbody tr.exp-open.exp-editing td{background:var(--surface-3) !important;border-bottom:none;}
-  .table-wrap.edit-mode .ptable tbody tr.exp-open td:first-child,
   .ptable tbody tr.exp-open.exp-editing td:first-child{box-shadow:inset 3px 0 0 var(--border-2);}
-  .table-wrap.edit-mode tr.needexp > td,
   tr.needexp.editing > td{background:var(--surface-3) !important;border-bottom-color:var(--line) !important;box-shadow:inset 3px 0 0 var(--border-2), 0 18px 26px -12px rgba(22,34,42,.1) !important;}
   .needexp-wrap{position:sticky;left:0;box-sizing:border-box;padding:13px 16px 15px;container-type:inline-size;}
   @container (max-width:828px){.needexp-wrap .nseg-grid{grid-template-columns:minmax(0,1fr);}}
@@ -1659,7 +1656,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
-  .exp-focus-on .tbody-wrap table.note-open > tbody > tr[data-id]:not(.exp-open) > td{opacity:.32;transition:opacity .2s;}
+  .tbody-wrap table.note-open.dim-others > tbody > tr[data-id]:not(.exp-open) > td{opacity:.32;transition:opacity .2s;}
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
   :is(.discreet-toggle,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
   :is(#discreetDialog,#statusHideDialog){position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
@@ -2156,7 +2153,6 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   border:1px solid var(--note-frame);border-bottom:none;border-radius:14px 14px 0 0;
   box-shadow:0 0 0 12px var(--accent-tint);clip-path:inset(0 -1px);
 }
-#tableWrap.edit-mode tr.needexp .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before,
 #tableWrap tr.needexp.editing .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before{
   box-shadow:0 0 0 12px var(--surface-3);
 }
@@ -5807,6 +5803,13 @@ function mergeColumnText(a={},b={}){
  }
  return columnTextEntries(result);
 }
+// A button has independent clocks for its switch and list. An empty list is an explicit change.
+function visibilityEntry(key,value){
+ if(!obj(value)||![value.time,value.toggleTime].every(t=>Number.isSafeInteger(t)&&t>=0&&t<=8640000000000000)||typeof value.on!=="boolean"||
+    !Array.isArray(value.choices)||value.choices.some(x=>typeof x!=="string"||!x.length||
+      (key==="discreet"&&!textColumns.has(x)))||new Set(value.choices).size!==value.choices.length)fail("顯示設定格式不正確");
+ return {time:value.time,toggleTime:value.toggleTime,on:value.on,choices:value.choices.slice()};
+}
 function settings(value){
  if(!obj(value)) fail("設定格式不正確");
  const s={};
@@ -5814,6 +5817,7 @@ function settings(value){
  for(const [key,allowed] of [["theme",["light","dark"]],["density",["normal","compact"]],["sort",["default","price_desc","price_asc","due_asc","due_desc"]]]){
   if(value[key]!=null){if(!allowed.includes(value[key])) fail("設定 "+key+" 不正確");s[key]=value[key];}
  }
+ for(const key of ["hiddenStatus","discreet"])if(own(value,key))s[key]=visibilityEntry(key,value[key]);
  if(value.expfocus!=null){if(typeof value.expfocus!=="boolean") fail("聚焦設定不正確");s.expfocus=value.expfocus;}
  if(own(value,"communityGrouping")){
   if(!["none","planUnit","community"].includes(value.communityGrouping))fail("社區排序設定不正確");
@@ -6070,13 +6074,21 @@ function merge(local,remote,legacySource=false){
  const pick=(a,b,at,bt)=>at>bt?a:bt>at?b:JSON.stringify(a)>=JSON.stringify(b)?a:b;
  // Column appearance has independent clocks; it must not break ties between other preferences.
  let preferred;
- if(l.settingsTs===r.settingsTs&&(l.settings.columnText||r.settings.columnText)){
-  const {columnText:ignoredLeft,...leftPrefs}=l.settings,{columnText:ignoredRight,...rightPrefs}=r.settings;
+ if(l.settingsTs===r.settingsTs){
+  const {columnText:cl,hiddenStatus:hl,discreet:dl,...leftPrefs}=l.settings;
+  const {columnText:cr,hiddenStatus:hr,discreet:dr,...rightPrefs}=r.settings;
   preferred=pick(leftPrefs,rightPrefs,l.settingsTs,r.settingsTs)===leftPrefs?l.settings:r.settings;
  }else preferred=pick(l.settings,r.settings,l.settingsTs,r.settingsTs);
  const left=preferred===l.settings;
  const mergedSettings=mergeLinkSettings(preferred,left?r.settings:l.settings,left?l.settingsTs:r.settingsTs,left?r.settingsTs:l.settingsTs);
  const otherSettings=left?r.settings:l.settings;
+ // A change to one button must not override other settings or clear a newer choice.
+ for(const key of ["hiddenStatus","discreet"]){
+  const a=l.settings[key],b=r.settings[key];
+  if(a&&b)mergedSettings[key]={time:Math.max(a.time,b.time),toggleTime:Math.max(a.toggleTime,b.toggleTime),
+    on:pick(a.on,b.on,a.toggleTime,b.toggleTime),choices:pick(a.choices,b.choices,a.time,b.time)};
+  else if(a||b)mergedSettings[key]=a||b;
+ }
  if(l.settings.columnText||r.settings.columnText)mergedSettings.columnText=mergeColumnText(l.settings.columnText,r.settings.columnText);
  const features=mergeCommunityFeatures(l.settings.communityFeatures,r.settings.communityFeatures);
  if(features)mergedSettings.communityFeatures=features;
@@ -6360,6 +6372,18 @@ function createStore(storage){
  let textBase=null;
  // Cache only a clean, validated pair of heads. Never cache a pending journal,
  // recovery read, or an empty v6 store. History remains private to each read.
+ // Only this store's own button-only writes may share a validated row set.
+ // A different head, old-generation write, or even one unknown journal
+ // falls back to the full read/validation/merge under the same storage lock.
+ let buttons=null;
+ function buttonSnapshot(){
+  const batch=buttons;
+  if(!batch)return null;
+  const entries=rawEntries();
+  if(entries.length===batch.entries.size&&entries.every(e=>batch.entries.get(e.key)===e.raw)&&
+     rawEntries(PREVIOUS_KEY).length===0)return batch;
+  buttons=null;return null;
+ }
  let cleanHeads=null;
  // Reuse a validated snapshot only while both generations have identical durable heads and no pending journals.
  function headValue(entries,headKey){
@@ -6521,21 +6545,30 @@ function createStore(storage){
   if(!locks||typeof locks.request!=="function")return false;
   compacting=locks.request("community-table-v3-storage-compact-v1",async()=>{
    if(blocked)return false;
-   const snap=capture();if(!snap.state)return true;
+   const batch=buttonSnapshot();
+   const snap=batch?{state:batch.next,entries:Array.from(batch.entries,([key,raw])=>({key,raw})),
+      eventKeys:[],oldHead:null,stableHead:true,bad:[]}:capture();
+   if(batch)history=clone(batch.history);
+   if(!snap.state)return true;
    const journals=snap.entries.filter(e=>e.key!==KEY);if(!journals.length)return true;
    const previous=snap.entries.find(e=>e.key===KEY);
-   if(previous){
+   if(batch){
+    storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),
+      state:{...batch.original,items:batch.packed}}));
+   }else if(previous){
     let old=null;try{old=validateState(JSON.parse(previous.raw))}catch(e){}
     if(old&&(old.items.length!==snap.state.items.length||content(old)!==content(snap.state)))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:storageState(old)}));
    }
-   const head=JSON.stringify({...storageState(snap.state),localHistory:history,appliedLocalEvents:snap.eventKeys});
+   const packed=batch?{...snap.state,items:batch.packed}:storageState(snap.state);
+   const head=JSON.stringify({...packed,localHistory:history,appliedLocalEvents:snap.eventKeys});
    storage.setItem(KEY,head);
+   buttons=null;
    if(snap.oldHead!==undefined)textBase={head,oldHead:snap.oldHead,state:snap.state};
    // With no older generation, the freshly written head is exactly the
    // validated journal merge. A remaining or concurrent journal prevents
    // reuse because capture() checks both generations again on every read.
    cleanHeads=snap.oldHead===null&&snap.stableHead&&!snap.bad.length
-     ?{head,oldHead:null,state:snap.state,primaryState:snap.state,history:clone(history)}:null;
+     ?{head,oldHead:null,state:snap.state,primaryState:snap.state,history:clone(history),packed:packed.items}:null;
    // Keys are unique and never reused. Only the immutable entries included in
    // this head are removed; a concurrent commit remains in its own journal.
    for(const e of journals)if(storage.getItem(e.key)===e.raw)storage.removeItem(e.key);
@@ -6718,7 +6751,7 @@ function createStore(storage){
   const next={...latest,revision:latest.revision+1,items:latest.items.slice()};
   next.items[index]=after;
   const oldRow={...latest,items:[before]},newRow={...next,items:[after]};
-  writeJournal(next,historyChange(oldRow,newRow,oldRow,newRow,group,history.order));
+  writePartial(next,historyChange(oldRow,newRow,oldRow,newRow,group,history.order),null,after);
   return {before:JSON.stringify(mainFrom(latest)),after:JSON.stringify(mainFrom(next)),row:clone(after)};
  }
  // The focus toggle changes a single preference. Keep other tabs' latest
@@ -6740,23 +6773,80 @@ function createStore(storage){
   }
   if(changed){
    const next={...latest,revision:latest.revision+1,settings:{...latest.settings,columnText:columnTextEntries(entries)}};
-   writeJournal(next,null,null,true);
+   writePartial(next,null,null);
    return clone(next.settings.columnText);
   }
   return clone(entries);
  }
- function setFocusPreference(on,epoch){
-  const latest=readLatest();
+ function latestButtonState(epoch){
+  if(blocked)fail("資料需要先還原，已停止覆寫");
+  const oldKey=previousBatches[0].key;
+  const cached=textBase&&headValue(rawEntries(oldKey),oldKey)===textBase.oldHead&&headValue(rawEntries(),KEY)===textBase.head;
+  const latest=buttonSnapshot()?.next||(cached?textBase.state:readLatest());
   if(latest.resetAt!==epoch)fail("資料已還原，請重新開啟列表。");
-  const before=JSON.stringify(mainFrom(latest));
+  return latest;
+ }
+ function writeButton(latest,next){
+  next.settings=settings({...next.settings,_updatedAt:next.settingsTs});
+  let batch=buttons;
+  if(!batch&&cleanHeads?.oldHead===null&&latest===cleanHeads.state&&latest===cleanHeads.primaryState&&
+     (!latest.settings.linkSlots||latest.settings.linkSlotMeta&&latest.settings.deletedLinkSlots)){
+   batch={original:latest,packed:cleanHeads.packed||storageState(latest).items,
+     entries:new Map([[KEY,cleanHeads.head]]),history:cleanHeads.history};
+  }
+  writePartial(next,null,batch);
+ }
+ // The journal contains all current edits. Until the screen refreshes, only
+ // rebase what the user actually sees. Otherwise the next sync can mistake a
+ // stale row for a local edit and undo another tab's correction or deletion.
+ function writePartial(next,event,batch,mark){
+  const screen=current;
+  writeJournal(next,event,null,!mark,batch);
+  if(!screen||screen.resetAt!==next.resetAt)return;
+  const items=mark?screen.items.map(row=>{
+   if(row.id!==mark.id)return row;
+   const updatedAt=Math.max(row.updatedAt||0,mark.updatedAt);
+   return {...row,priorityMark:mark.priorityMark,updatedAt,_metaAt:updatedAt,
+     _fieldUpdatedAt:{...row._fieldUpdatedAt,priorityMark:mark._fieldUpdatedAt.priorityMark}};
+  }):screen.items;
+  current={...screen,items,settings:next.settings,settingsTs:next.settingsTs,revision:next.revision};
+ }
+ // Button-only revisions share private, validated rows. Reuse just the
+ // unchanged part of the display comparison, never a journal or cloud payload.
+ const buttonPrefixes=new WeakMap();
+ function buttonSignature(state){
+  const {app,data,...rest}=mainFrom(state);
+  let prefix=buttonPrefixes.get(state.items);
+  if(!prefix){
+   prefix=JSON.stringify({app,data}).slice(0,-1)+",";
+   buttonPrefixes.set(state.items,prefix);
+  }
+  return prefix+JSON.stringify(rest).slice(1);
+ }
+ function setVisibilityPreference(key,on,choices,epoch,displayed,applied=true){
+  if(key!=="hiddenStatus"&&key!=="discreet")fail("不支援的顯示設定");
+  const latest=latestButtonState(epoch),prior=latest.settings[key];
+  const now=Math.max(Date.now(),(prior?.time||0)+1,(prior?.toggleTime||0)+1);
+  const time=applied?now:prior?.time||0;
+  const toggleTime=!applied||key==="hiddenStatus"||!choices.length||(prior&&prior.on!==on)?now:prior?.toggleTime||0;
+  const value=visibilityEntry(key,{time,toggleTime,on,choices});
+  if(prior&&prior.on===on&&same(prior.choices,choices))return {value:clone(prior)};
+  if(!same(prior,displayed))fail("其他視窗已變更這項設定，請關閉後再試");
+  const next={...latest,settings:{...latest.settings,[key]:value},revision:latest.revision+1};
+  writeButton(latest,next);
+  return {value:clone(value),changed:true,before:buttonSignature(latest),after:buttonSignature(next)};
+ }
+ function setFocusPreference(on,epoch){
+  const latest=latestButtonState(epoch);
+  const before=buttonSignature(latest);
   if(latest.settings.expfocus===on)return {before,after:before,time:latest.settingsTs};
   const time=Math.max(Date.now(),latest.settingsTs+1);
   const next={...latest,settings:{...latest.settings,expfocus:on},settingsTs:time,revision:latest.revision+1};
   if(next.settings.linkSlots)trackSlotSettings(next.settings,latest.settings,latest.settingsTs,time);
-  writeJournal(next,null);
-  return {before,after:JSON.stringify(mainFrom(next)),time};
+  writeButton(latest,next);
+  return {before,after:buttonSignature(next),time};
  }
- function writeJournal(next,event,bad,afterPaint=false){
+ function writeJournal(next,event,bad,afterPaint=false,batch=null){
   const packet={app:"community-table-v3-pending",version:1,state:next};
   if(bad?.length)packet.recovery={replaced:bad.map(({key,raw})=>({key,raw}))};
   let key;
@@ -6764,8 +6854,10 @@ function createStore(storage){
   // Success is reported only after this window's immutable write is durable.
   // Concurrent windows cannot replace one another's pending writes.
   if(event){if(!event.move)event.id=key;packet.localEvent=event;}
-  const serialized=JSON.stringify({...packet,state:storageState(next)});
+  const serialized=JSON.stringify({...packet,state:batch?{...next,items:batch.packed}:storageState(next)});
   storage.setItem(key,serialized);
+  if(batch){batch.entries.set(key,serialized);batch.next=next;}
+  buttons=batch;
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
   current=next;blocked=false;
@@ -6789,7 +6881,7 @@ function createStore(storage){
   }
   return out;
  }
- return {load,commit,commitMark,setFocusPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
+ return {load,commit,commitMark,setFocusPreference,setVisibilityPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
   get historyHeads(){return clone({undo:history.undo.slice(-1),redo:history.redo.slice(-1)})},
   readFeature(key){
    const values=current?.settings.communityFeatures?.values;
@@ -6934,7 +7026,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.21F";
+const APP_VERSION = "2026.12.22A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11197,6 +11289,27 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     }
   });
 }
+// Old device-only choices remain local until explicitly changed. The journal
+// is authoritative once a preference is set, including when offline.
+const paintedVisibility={};
+function saveVisibility(key,on,choices,applied){
+  if(window._saveBlocked||!PropertyCore.ready)return false;
+  try{
+    const saved=PropertyCore.local().setVisibilityPreference(key,on,choices,window._resetAt||0,paintedVisibility[key],applied);
+    paintedVisibility[key]=saved.value;
+    if(visiblePreferences)visiblePreferences[key]=saved.value;
+    if(saved.changed){
+      if(lastAppliedPropertySignature===saved.before)lastAppliedPropertySignature=saved.after;
+      window.scheduleSync?.();
+    }
+    window.queuePropertyRefresh?.();
+    return true;
+  }catch(error){
+    toast("顯示設定未儲存",PropertyCore.storageReason(error));
+    window.queuePropertyRefresh?.();return false;
+  }
+}
+let receiveDiscreet,receiveHiddenStatus;
 const statusHideDialog=document.getElementById("statusHideDialog");
 const discreetDialog = document.getElementById("discreetDialog");
 (function(){
@@ -11246,7 +11359,44 @@ const discreetDialog = document.getElementById("discreetDialog");
     }
     return null;
   }
-  function setDiscreet(on,fields){
+  function purgeDiscreetTargets(on){
+      // The inactive view may still contain old copy targets or telephone links.
+      if (on){
+        if (viewMode === "table"){
+          if(cardPreparation)cancelIdleCallback(cardPreparation.task);
+          cardPreparation=lastCardKey=lastCardNode=null;
+          cardsEl.replaceChildren();
+        }
+        else if (tableWrap.childElementCount){
+          tableWrap._scrollUnbind?.();
+          tableWrap._scrollUnbind = null;
+          pendingColumnFit=null;
+          rowEdits.disconnect();
+          trackedBody=trackedIds=lastTableBody=lastModeTableKey=lastTableKey=null;
+          tableWrap.replaceChildren();
+          observeTableRows();
+        }
+      }
+  }
+  receiveDiscreet=function(entry){
+    paintedVisibility.discreet=entry;
+    if(!entry)return;
+    const fields=T_FIELDS.filter(f=>entry.choices.includes(f));
+    const on=entry.on&&fields.length>0;
+    if(on===discreet.on&&JSON.stringify(fields)===JSON.stringify(discreet.fields))return;
+    discreet={on,fields};
+    if(discreet.on){
+      closeNeedOrderUI();hideNeedHover();needHover.replaceChildren();
+      if(!fltBg.classList.contains("open"))document.getElementById("fltBody").replaceChildren();
+      if(toastEl.textContent.startsWith("已複製")){
+        clearTimeout(toastTimer);toastEl.classList.remove("show");toastEl.textContent="";
+      }
+      purgeDiscreetTargets(true);
+    }
+    syncButton();refreshFormCaption();
+    try{localStorage.setItem(DISCREET_KEY,JSON.stringify(discreet));}catch{}
+  };
+  function setDiscreet(on,fields,applied=false){
     const redraw = on || discreet.on;
     if (redraw){
       if (viewMode === "table"){
@@ -11272,27 +11422,12 @@ const discreetDialog = document.getElementById("discreetDialog");
     const toggled = discreet.on !== on;
     const previous=redraw?visibilitySnapshot(true):null;
     const anchor=redraw?readingCard():null;
+    if(!saveVisibility("discreet",on,fields,applied))return false;
     discreet = {on,fields};
     refreshFormCaption();
     syncButton();
     if (redraw){
-      // The inactive view may still contain old copy targets or telephone links.
-      if (on){
-        if (viewMode === "table"){
-          if(cardPreparation)cancelIdleCallback(cardPreparation.task);
-          cardPreparation=lastCardKey=lastCardNode=null;
-          cardsEl.replaceChildren();
-        }
-        else if (tableWrap.childElementCount){
-          tableWrap._scrollUnbind?.();
-          tableWrap._scrollUnbind = null;
-          pendingColumnFit=null;
-          rowEdits.disconnect();
-          trackedBody=trackedIds=lastTableBody=lastModeTableKey=lastTableKey=null;
-          tableWrap.replaceChildren();
-          observeTableRows();
-        }
-      }
+      purgeDiscreetTargets(on);
       applyFilter(previous);
       // Changing the footer height above the current card must not move the reader.
       if(anchor){
@@ -11307,7 +11442,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     }
     const message = toggled ? (on ? "低調模式：開" : "低調模式：關") : "";
     try { localStorage.setItem(DISCREET_KEY, JSON.stringify(discreet)); }
-    catch(e){ toast((message ? message + "。" : "") + "設定只套用於這次使用"); return true; }
+    catch(e){ /* The journal already holds the choice. */ }
     if (message) toast(message);
     return true;
   }
@@ -11331,7 +11466,7 @@ const discreetDialog = document.getElementById("discreetDialog");
 
   document.getElementById("discreetApply").onclick = () => {
     const fields = Array.from(choices.querySelectorAll(":checked"), x => x.value);
-    if (setDiscreet(discreet.on && fields.length > 0,fields)) discreetDialog.close();
+    if (setDiscreet(discreet.on && fields.length > 0,fields,true)) discreetDialog.close();
   };
   syncButton();
 })();
@@ -11350,15 +11485,25 @@ const discreetDialog = document.getElementById("discreetDialog");
     button.classList.toggle("on",hiddenStatus.on);
     button.setAttribute("aria-pressed",String(hiddenStatus.on));
   }
-  function apply(on,values){
+  receiveHiddenStatus=function(entry){
+    paintedVisibility.hiddenStatus=entry;
+    if(!entry)return;
+    if(selectMode&&(entry.on||hiddenStatus.on)&&
+       (entry.on!==hiddenStatus.on||entry.choices.length!==hiddenStatus.values.size||entry.choices.some(v=>!hiddenStatus.values.has(v))))exitSelectMode();
+    hiddenStatus={on:entry.on&&entry.choices.length>0,values:new Set(entry.choices)};
+    refresh();
+    try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:entry.choices}));}catch{}
+  };
+  function apply(on,values,applied=false){
     if(!prepareStatusChange())return false;
+    if(!saveVisibility("hiddenStatus",on&&values.size>0,[...values],applied))return false;
     exitSelectMode();
     const previous=visibilitySnapshot(true);
     hiddenStatus={on:on&&values.size>0,values};
     refresh();applyFilter(previous);
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
-    catch{message+="。設定只套用於這次使用";}
+    catch{ /* The journal already holds the choice. */ }
     toast(message);return true;
   }
   function open(){
@@ -11375,7 +11520,7 @@ const discreetDialog = document.getElementById("discreetDialog");
 
   document.getElementById("statusHideApply").onclick=()=>{
     const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
-    if(apply(values.size>0,values))statusHideDialog.close();
+    if(apply(values.size>0,values,true))statusHideDialog.close();
   };
   refresh();
 })();
@@ -11611,7 +11756,7 @@ function releaseReturnTable(){
 function tableContentKey(list,emptyText,viewport=[innerWidth,innerHeight],cardsOnly=false){
   const filters=JSON.stringify(listFilters(),(_key,value)=>value instanceof Set?[...value]:value);
   // Focus only toggles a class on the table wrapper. Changing it does not invalidate any rows.
-  const {expfocus, _updatedAt, ...renderSettings} = PropertyCore.local().currentSettings || {};
+  const {expfocus, hiddenStatus:statusPref, discreet:discreetPref, _updatedAt, ...renderSettings} = PropertyCore.local().currentSettings || {};
   // The store returns detached settings. Location defaults, picker options
   // and ranks do not draw these cards. Their final order and values are included.
   const prefs=cardsOnly&&renderSettings.communityFeatures;
@@ -15760,7 +15905,10 @@ function openNeedExp(tr, doFocus){
     const v = needSeg(it, sg);
     ed.innerHTML = v ? (editMode ? needToEditHTML(v) : needToViewHTML(v)) : (editMode ? "<div><br></div>" : '<div class="tneed-ph">（無內容）</div>');
     });
-  tr.after(exp); tr.closest("table").classList.add("note-open"); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
+  tr.after(exp); const parentTable=tr.closest("table");
+  parentTable.classList.add("note-open");
+  parentTable.classList.toggle("dim-others",expFocus);
+  tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
   if (editMode){
     exp.querySelectorAll(".nseg-ed").forEach(ed=>rememberTableNeedEditor(ed,needSeg(it,+ed.dataset.seg)));
     exp.querySelectorAll(".nseg-t[contenteditable=true]").forEach(el => tableNeedTitles.set(el, el.textContent));
@@ -16359,7 +16507,7 @@ function closeNeedExp(){
   if (tr){
     tr.classList.remove("exp-open","exp-editing","need-pan");
     tr.style.removeProperty("--need-delete");tr.style.removeProperty("--need-fold-width");
-    tr.closest("table").classList.remove("note-open");
+    tr.closest("table").classList.remove("note-open","dim-others");
     if(pane)pane.scrollTop+=tr.getBoundingClientRect().top-anchor;
   }
   openNeedId = null;
@@ -17234,6 +17382,7 @@ let expFocus = loadExpFocus();
 function saveExpFocus(){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_expfocus_v1", expFocus ? "1" : "0"); } catch(e){} } }
 function applyExpFocus(){
   tableWrap.classList.toggle("exp-focus-on", expFocus);
+  if(openNeedId)tableWrap.querySelector("table.note-open")?.classList.toggle("dim-others",expFocus);
   const b = document.getElementById("expFocusBtn");
   if (b){ b.classList.toggle("on", expFocus); b.setAttribute("aria-pressed", expFocus ? "true" : "false"); }
 }
@@ -18036,11 +18185,12 @@ function renderLinkSettings(){
 function collectSettings(){
   const fs = serializeColFilterState();
   const stored=PropertyCore.local().currentSettings,communityFeatures=stored.communityFeatures;
-  return { ...(stored.columnText?{columnText:stored.columnText}:{}), ...(communityFeatures?{communityFeatures}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(stored,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
+  return { ...(stored.hiddenStatus?{hiddenStatus:stored.hiddenStatus}:{}), ...(stored.discreet?{discreet:stored.discreet}:{}), ...(stored.columnText?{columnText:stored.columnText}:{}), ...(communityFeatures?{communityFeatures}:{}), ...(hasCustomOrder(customOrder)||Object.hasOwn(stored,"customOrder")?{customOrder:PropertyCore.clone(customOrder)}:{}), density: density, sort: legacySort(), communityGrouping:sortGrouping(currentSort), theme: theme, colw: colW, tableColwVersion:1, fltorder: ensureFltOrder(), expfocus: expFocus, ...fs, ...PropertyCore.clone(linkPreferences) };
 }
 function applySettings(s,renderList=true){
   if (!s || typeof s !== "object") return;
   s=PropertyCore.settings(s);
+  receiveHiddenStatus(s.hiddenStatus);receiveDiscreet(s.discreet);
   window.applyColumnText?.(s.columnText);
   districtTabs=s.communityFeatures?.values.districtTabs||{order:[],initial:''};
   columnOrder=resolveColumnOrder(s.communityFeatures?.values.columnOrder);
@@ -19596,7 +19746,13 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     }catch(_){return false;}
   }
 
+  let manualUntil=0,manualTimer=null;
   function setLed(cls){   // 同時更新列表 + 封面兩顆同步燈(封面那顆保留 cover-led 容器樣式)
+    clearTimeout(manualTimer);
+    if(cls==="ok"&&manualUntil>performance.now()){
+      cls="busy";
+      manualTimer=setTimeout(refreshLed,Math.ceil(manualUntil-performance.now()));
+    }else if(cls!=="busy")manualUntil=0;
     ["listLed","coverLed"].forEach(function(id){
       const el = document.getElementById(id); if (!el) return;
       el.className = (id === "coverLed" ? "sync-led cover-led" : "sync-led") + (cls ? " " + cls : "");
@@ -19622,7 +19778,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     setLed(cls);
   }
   window.refreshLed = refreshLed;
-  window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(); };
+  window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(false,true); };
   function fmtSyncTime(ts){ const d=new Date(ts); const p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
   window.renderLastSync = function(){ const el=document.getElementById("gLastSync"); if(!el) return; let ts=0; try{ ts=parseInt(localStorage.getItem("community_table_v3_app_lastsync_v2_36377152787")||"0",10);}catch(e){} el.textContent = ts ? fmtSyncTime(ts) : "尚未同步"; };
   window.renderSyncCard = function(){
@@ -19684,19 +19840,19 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     });
   }
   // ---- core two-way sync ----
-  async function syncNow(force){
+  async function syncNow(force,manual=false){
     const locks=navigator.locks;
-    if(!locks || typeof locks.request!=="function")return syncNowUnlocked(force);
+    if(!locks || typeof locks.request!=="function")return syncNowUnlocked(force,manual);
     // Coordinate only the network operation. Every window remains usable.
     let entered=false;
     try{return await locks.request("community-table-v3-cloud-sync-v1",{ifAvailable:true},lock=>{
       entered=true;
-      if(lock)return syncNowUnlocked(force);
+      if(lock)return syncNowUnlocked(force,manual);
       clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(force),2000);
       return {ok:false,reason:"busy"};
-    });}catch(e){if(!entered)return syncNowUnlocked(force);throw e;}
+    });}catch(e){if(!entered)return syncNowUnlocked(force,manual);throw e;}
   }
-  async function syncNowUnlocked(force){
+  async function syncNowUnlocked(force,manual){
     if(connecting)return {ok:false,reason:"busy"};
     if (!syncConnected || window._saveBlocked || !PropertyCore.ready) return { ok: false, reason: "not_ready" };
     if(needReauth || !sameAccount()){markNeedReauth();return {ok:false,reason:"reauth"};}
@@ -19737,6 +19893,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       assertRun();
       return version===await readVersion();
     }
+    if(manual)manualUntil=performance.now()+350;
     inFlight = true; setStatus("同步中…", "busy");
     let __wd = setTimeout(function(){ if (inFlight && thisRun === syncGen){ runAbort.abort(); dirty = true; inFlight = false; setStatus("同步逾時，稍後重試", "warn"); if (window.refreshLed) window.refreshLed(); } }, SYNC_WATCHDOG_MS);
     let syncComplete = false;
