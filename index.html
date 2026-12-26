@@ -7060,7 +7060,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.26C";
+const APP_VERSION = "2026.12.26D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -26023,7 +26023,7 @@ function cellAt(node){
  return field==null?null:token(r.dataset.id,field);
 }
 function hideMenu(focus=false){menu.hidden=true;badge.setAttribute('aria-expanded','false');fillBase=null;fillFeatures=null;fillKeys=null;if(focus)table.focus({preventScroll:true});}
-function clear(){stopSweep();tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
+function clear(){if(touchSelecting)clearTableTextSelection();stopSweep();tapCell=null;copiedRange=false;selection.clear();anchor=null;lastSingle=null;gesture=null;touchSelecting=false;hideMenu();paint();}
 // The quick-edit handler calls this only for a real mouse context click.
 function endForModeChange(){
  if(touchSelecting||selection.size||gesture||lastSingle)clear();
@@ -26059,8 +26059,13 @@ function paintControls(){
  table.classList.toggle('bulk-on',active);
  if(table.classList.contains('bulk-touch-selecting')!==touchSelecting){
   table.classList.toggle('bulk-touch-selecting',touchSelecting);
-  if(touchSelecting)table.addEventListener('touchmove',preventSweepScroll,{capture:true,passive:false});
-  else table.removeEventListener('touchmove',preventSweepScroll,true);
+  if(touchSelecting){
+   table.addEventListener('touchmove',preventSweepScroll,{capture:true,passive:false});
+   document.addEventListener('selectionchange',clearTableTextSelection);
+  }else{
+   table.removeEventListener('touchmove',preventSweepScroll,true);
+   document.removeEventListener('selectionchange',clearTableTextSelection);
+  }
  }
  counter.classList.toggle('bulk-counting',!!selection.size);
  if(badge.hidden===!!selection.size)badge.hidden=!selection.size;
@@ -26100,7 +26105,25 @@ new MutationObserver(()=>{
  lastSweepMode=editMode;
  endForModeChange();
 }).observe(document.getElementById('modeBtn'),{attributes:true,attributeFilter:['aria-pressed']});
-touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
+// A hidden text highlight can still own native selection handles. Discard the
+// table range on entry and when a touch browser restores it asynchronously.
+function clearTableTextSelection(){
+ if(!touchSelecting)return;
+ const sel=window.getSelection();
+ if(!sel || sel.isCollapsed || !sel.rangeCount)return;
+ // An expanded note may still own a stale range after its editor lost focus.
+ // Leave current editing and copy operations alone.
+ const active=document.activeElement;
+ if(active?.matches('input,textarea')||active?.isContentEditable)return;
+ if(sel.getRangeAt(0).intersectsNode(table))sel.removeAllRanges();
+}
+touch.onclick=()=>{
+ if(touchSelecting)return clear();
+ if(!available())return;
+ touchSelecting=true;
+ clearTableTextSelection();
+ paint();
+};
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
 table.addEventListener('selectstart',e=>{
  if((gesture||sweep||on())&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault();
