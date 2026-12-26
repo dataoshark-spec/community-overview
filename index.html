@@ -2124,9 +2124,16 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   outline:none;box-shadow:none;background:none;border:none
 }
 .note-compact{display:flex;flex-direction:column;gap:7px;position:relative;flex:none;user-select:none;-webkit-user-select:none;cursor:grabbing;box-sizing:border-box}
-.note-compact>.lifted{opacity:0}
-.note-compact>[data-need-font-seg]:not(.lifted){transition:transform .18s cubic-bezier(.2,.7,.3,1)}
-@media(prefers-reduced-motion:reduce){.note-compact>[data-need-font-seg]:not(.lifted){transition:none}}
+/* 完整三段維持原高，只有浮起的段落離開原來位置。 */
+.ordering-vertical{position:relative;cursor:grabbing;user-select:none;-webkit-user-select:none}
+.ordering-vertical>.lifted{opacity:0}
+#modalBg.card-edit .ordering-vertical .fneed-head,#detailBody .ordering-vertical .dtl-need-head{position:static}
+.need-order-float.note-full{display:flex;flex-direction:column;gap:5px;border:0}
+.need-order-float.note-full .dtl-need-head{margin-bottom:3px}
+.need-order-float.note-full .nseg-head{margin:0}
+.need-order-float.note-full :is(.needexp-ed,.fneed-ed){flex:none}
+.ordering-vertical>[data-need-font-seg]:not(.lifted){transition:transform .18s cubic-bezier(.2,.7,.3,1)}
+@media(prefers-reduced-motion:reduce){.ordering-vertical>[data-need-font-seg]:not(.lifted){transition:none}}
 .ordering.order-reset>[data-need-font-seg]:not(.lifted){transition:none}
 .note-compact>[data-need-font-seg],.need-order-float.note-preview{
   display:flex;flex-direction:column;gap:5px;box-sizing:border-box;flex:none;padding:6px 5px;min-width:0;border:0;border-radius:15px
@@ -2178,7 +2185,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   background:var(--card);border-radius:14px 14px 0 0;box-shadow:none;
 }
 /* 長文捲到中段後，讓上框和圓角跟著工具列，遮掉底下的直線。 */
-#tableWrap tr.needexp .nseg-grid.ordering-vertical:not(.note-compact) > .nseg:not(.lifted) > .nseg-head{position:relative}
+#tableWrap tr.needexp .nseg-grid.ordering-vertical:not(.note-compact) > .nseg:not(.lifted) > .nseg-head{position:relative;top:auto}
 #tableWrap tr.needexp .nseg-grid.ordering:not(.note-compact) > .nseg:not(.lifted) > .nseg-head::before{
   content:"";position:absolute;inset:0 -3px;z-index:-1;pointer-events:none;background:var(--card);
   border:1px solid var(--note-frame);border-bottom:none;border-radius:14px 14px 0 0;
@@ -7189,7 +7196,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27E";
+const APP_VERSION = "2026.12.27F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15633,7 +15640,10 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     if(d.leading)scope.style.removeProperty("--lift-leading");
     for(const seg of segments)seg.style.removeProperty("--note-preview-count");
     scope.style.removeProperty("min-height");scope.style.removeProperty("padding-top");
-    d.pane.scrollTop=d.returnTop;d.pane.scrollLeft=d.returnLeft;
+    // 取消時復位。完成換位時保留使用者在邊緣捲到的位置。
+    d.pane.scrollTop=d.next && d.index!==d.original.indexOf(d.sg) && d.dropped ? d.dropTop : d.returnTop;
+    d.pane.scrollLeft=d.returnLeft;
+    d.pane.style.overflowAnchor=d.anchor;
    }
    for(const el of segments){el.classList.remove("lifted");el.style.removeProperty("transform");}
   }
@@ -15664,15 +15674,13 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(focus)handles.get(sg).focus({preventScroll:true});
   pane.scrollTop=scrollTop;pane.scrollLeft=scrollLeft;
   if(drop?.compact){
+   // 不吸附到手指。完整高度還原後，只補足被遮住的標題和第一行。
    const p=bounds(pane),section=sections.get(sg),top=rect(section).top;
-   // The narrow table can wrap the header onto a second line. Leave space for the text too.
-   const editor=!cardMenu && section.querySelector(".nseg-ed");
-   const room=editor?Math.max(92,rect(editor).top-top+52):92;
-   const pos=clamp(drop.y-drop.grabY,p.top+1,Math.max(p.top+1,p.bottom-room));
-   // Avoid a clipped strip of controls from the preceding section above a wrapped header.
-   const inset=editor && room>92 ? parseFloat(section.closest("tr.needexp")?.style.getPropertyValue("--need-head-top")) || 0 : 0;
-   const pin=inset?Math.max(p.top,rect(pane).top+pane.clientTop+inset):p.top;
-   pane.scrollTop+=top-(inset && pos-pin<40?pin+1:pos);
+   const body=section.querySelector(".needexp-ed,.fneed-ed"),style=getComputedStyle(body);
+   const firstLine=rect(body).top+parseFloat(style.paddingTop)+parseFloat(style.lineHeight)+3;
+   const reveal=Math.min(rect(section).bottom,firstLine);
+   if(top<p.top-1)pane.scrollTop+=top-p.top-1;
+   else if(reveal>p.bottom+1)pane.scrollTop+=Math.min(top-p.top,reveal-p.bottom+1);
   }
  }
  // 主畫面和小窗共用指標生命週期，取消、失焦或第二指均不提交排序。
@@ -15696,6 +15704,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    if(d.moved||Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)>=5){
     d.moved=true;move(d,ev);
    }
+   if(d.compact&&d.layer){d.dropped=true;d.dropTop=d.pane.scrollTop;}
    endDrag();finish(d);
   },options);
   for(const name of ["lostpointercapture","pointercancel"])grip.addEventListener(name,ev=>{
@@ -15707,6 +15716,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  function compactNotes(d){
   const pane=d.pane,initial=rect(scope);
   d.returnTop=pane.scrollTop;d.returnLeft=pane.scrollLeft;
+  d.anchor=pane.style.overflowAnchor;pane.style.overflowAnchor="none";
   scope.style.minHeight=initial.height+"px";
   scope.classList.add("note-compact","ordering","ordering-vertical");
   if(d.keyboardWidth!==undefined){
@@ -15729,16 +15739,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const last=d.boxes.get(d.original[d.original.length-1]);
   d.total=last.dy+last.height;
   const grip=rect(d.grip),grab=grip.top-r.top+d.gripRatio*grip.height;
-  // 原註欄若從畫面下半部展開，先盡量把三個落點帶進可視範圍。
-  let p=bounds(pane);
-  if(r.top>p.top&&r.top+d.total>p.bottom){
-   pane.scrollTop+=Math.min(r.top-p.top,r.top+d.total-p.bottom);
-   r=rect(scope);p=bounds(pane);
-  }
-  const start=Math.max(p.top,r.top);
-  const top=clamp(d.y0-grab,start-Math.max(0,d.total-(p.bottom-start)),Math.max(start,p.bottom-d.total));
-  if(top<r.top){pane.scrollTop+=r.top-top;r=rect(scope);}
-  d.offset=Math.max(0,top-r.top);
+  // 只分配原高度內的留白，不為了塞下預覽捲動整張表或卡片。
+  d.offset=clamp(d.y0-r.top-grab,0,Math.max(0,initial.height-d.total));
   if(d.offset)scope.style.paddingTop=d.offset+"px";
   for(const b of d.boxes.values())b.dy+=d.offset;
  }
@@ -15777,14 +15779,20 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  }
  function lift(d){
   const src=sections.get(d.sg);
-  if(d.compact)compactNotes(d);
-  // 依另外兩段實際尺寸排出三個可插入的起點，不讀取讓位動畫中的座標。
+  if(d.vertical){
+   const r=rect(scope),p=bounds(d.pane);
+   d.compact=r.top<p.top-1||r.bottom>p.bottom+1;
+   if(d.compact)compactNotes(d);
+   d.startTop=rect(scope).top;
+  }
+  // 直排以起拖時的三段位置為準，不把下面兩段的高度當作被拖段的高度。
+  // 第一段較高時也能準確放到第二段。讓位動畫及空位仍用每一段的實際高度。
   const first=d.boxes.get(d.original[0]);
-  d.stops=[d.vertical?first.dy:first.dx];
-  for(const sg of d.original){
-   if(sg===d.sg)continue;
-   const b=d.boxes.get(sg);
-   d.stops.push(d.stops[d.stops.length-1]+(d.vertical?b.height:b.width)+d.gap);
+  if(d.vertical)d.stops=d.original.map(sg=>d.boxes.get(sg).dy);
+  else{
+   d.stops=[first.dx];
+   for(const sg of d.original)if(sg!==d.sg)
+    d.stops.push(d.stops[d.stops.length-1]+d.boxes.get(sg).width+d.gap);
   }
   const box=d.boxes.get(d.sg);
   const content=".needexp-ed,.fneed-ed",style=getComputedStyle(src.querySelector(content));
@@ -15792,7 +15800,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.layer=node(document.body,"div","need-order-layer");
   d.layer.inert=true;d.layer.setAttribute("aria-hidden","true");
   const ghost=d.ghost=src.cloneNode(true);
-  ghost.className=d.compact?"need-order-float note-preview":"need-order-float";
+  ghost.className="need-order-float"+(d.compact?" note-preview":d.vertical?" note-full":"");
   if(d.compact)ghost.style.setProperty("--note-preview-lines",d.previewLines);
   if(d.leading)ghost.style.setProperty("--lift-leading",d.leading);
   ghost.removeAttribute("data-need-font-seg");
@@ -15840,12 +15848,13 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    :d.x>=Math.max(r.left,p.left)&&d.x<Math.min(r.right,p.right)
    &&d.y>=Math.max(r.top-6,p.top)&&d.y<Math.min(r.bottom,p.bottom);
   const handle=v?null:rect(d.grip);
-  const left=v?r.left:clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
+  const left=v?r.left-(d.compact?0:8):clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
   // 只限制把手所在列。長段的下緣交給可見範圍裁切，避免預覽跳離原標題。
   const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
            :clamp(handle.top+d.gripRatio*handle.height-d.grabY,p.top-d.gripTop,p.bottom-d.gripBottom-1);
   // 用浮動段的實際起點決定最近的空位。橫排的浮層左右各多 8px。
-  const axis=v?y-r.top:left+8-r.left;
+  // 從原槽計算垂直位移，預覽縮排、把手置頂、浮層裁切不算使用者移動。
+  const axis=v?box.dy+(d.y-d.y0)+(d.startTop-r.top):left+8-r.left;
   let index=-1;
   if(inside){
    index=d.index>=0?d.index:d.original.indexOf(d.sg);
@@ -15886,14 +15895,14 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   else d.ghost.style.transform="translate3d("+left+"px,"+y+"px,0) scale(.98)";
   // 三段直排時，手指停在可見邊緣也持續往下一段捲，不跨到其他物件。
   d.speed=0;
-  if(v&&inside){
+  if(d.compact&&inside){
    // 靠邊時把手會被限制在可見區。浮層真正往回移動後才反轉自動捲動。
    const dy=d.dragTop===undefined?d.y-d.y0:y-d.dragTop;
    if(Math.abs(dy)>1){d.direction=Math.sign(dy);d.dragTop=y;}
    const edge=Math.min(48,(p.bottom-p.top)/4);
-   const first=r.top+(d.offset||0),last=d.compact?first+d.total:r.bottom;
-   if(d.direction>0&&d.y>p.bottom-edge)d.speed=Math.min(13,(d.y-p.bottom+edge)*.27,Math.max(0,last-p.bottom+4));
-   else if(d.direction<0&&d.y<p.top+edge)d.speed=-Math.min(13,(p.top+edge-d.y)*.27,Math.max(0,p.top-first+4));
+   const first=r.top+d.offset,last=first+d.total;
+   if(d.direction>0&&d.y>p.bottom-edge)d.speed=Math.min(8,(d.y-p.bottom+edge)*.18,Math.max(0,last-p.bottom));
+   else if(d.direction<0&&d.y<p.top+edge)d.speed=-Math.min(8,(p.top+edge-d.y)*.18,Math.max(0,p.top-first));
   }
   if(Math.abs(d.speed)>=.5&&!d.frame)d.frame=requestAnimationFrame(()=>{
    d.frame=0;
@@ -15908,7 +15917,12 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   if(document.activeElement?.matches(".need-order-handle"))document.activeElement.blur();
   begin();suppressClick=false;if(cardMenu||phoneTextLayout.matches)btn.classList.add("note-pressed");
   const d=capture(e,btn,(d,ev)=>{
-   if(!d.layer){releaseFormSelection(d,ev);lift(d);}
+   if(!d.layer){
+    const dy=Math.abs(ev.clientY-d.y0);
+    // 橫向輕觸仍吃掉後續 click，直排須有明確上下動作才進入排序。
+    if(d.vertical&&(dy<8||dy<Math.abs(ev.clientX-d.x0)))return;
+    releaseFormSelection(d,ev);lift(d);
+   }
    d.x=ev.clientX;d.y=ev.clientY;draw(d);
   },d=>{
    suppressClick=!!dismiss||d.moved;cleanup();
@@ -15921,7 +15935,6 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   }));
   const [a,b]=d.boxes.values();
   d.vertical=b.dy>a.dy+20;d.gap=d.vertical?b.dy-a.dy-a.height:b.dx-a.dx-a.width;
-  d.compact=d.vertical&&(!!cardMenu||phoneTextLayout.matches);
   const grip=rect(btn);
   d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);
   d.gripRatioX=clamp((d.x0-grip.left)/grip.width,0,1);
@@ -19760,7 +19773,7 @@ bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').
   }
 
   document.addEventListener("touchstart", function(e){
-    if (e.touches.length !== 1 || customOrderOpen() || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open") || e.target.closest(".discreet-toggle,#statusHideBtn")){ track = false; return; }
+    if (e.touches.length !== 1 || customOrderOpen() || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open") || e.target.closest(".need-order-handle,.discreet-toggle,#statusHideBtn")){ track = false; return; }
     const t = e.touches[0];
     sx = t.clientX; sy = t.clientY; st = Date.now(); track = true;
     detailWasOpen = detailBg.classList.contains("open");
