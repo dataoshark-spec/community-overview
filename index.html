@@ -7119,7 +7119,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27C";
+const APP_VERSION = "2026.12.27D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12173,10 +12173,19 @@ function refreshFilterHead(body){
   }
 }
 
-let _searchDeb=null;
+const searchClearButton=document.getElementById("searchClear");
+let _searchDeb=null, lastFilteredKeyword=null, pendingKeyword=null, keywordFrame=0;
+function cancelSearchUpdate(){
+  if(keywordFrame)cancelAnimationFrame(keywordFrame);
+  clearTimeout(_searchDeb);
+  keywordFrame=0;_searchDeb=null;pendingKeyword=null;
+}
+function syncSearchClear(){
+  searchClearButton.classList.toggle("show",!!searchEl.value);
+}
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   // This render will already consume the current value, e.g. on an immediate mode change.
-  clearTimeout(_searchDeb);_searchDeb=null;
+  cancelSearchUpdate();
   closeTableMoreLinks();
   // 先提交連結，再算結果；避免分類/搜尋切換用到提交前的篩選清單。
   if (lpTableTarget || (lpNeed && tableWrap.contains(lpNeed.ed))) commitLink(false);
@@ -12185,7 +12194,8 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   syncToggleUI();
   updateListSearchHelp();
   refreshVisibleSort();
-  { const sc = document.getElementById("searchClear"); if (sc) sc.classList.toggle("show", !!searchEl.value); }   // 清除鈕:有字才顯示
+  lastFilteredKeyword=searchEl.value;
+  syncSearchClear();
   syncSearchHint();
   if (currentCat && !activeCommunity()){
     currentCat = "";
@@ -12500,19 +12510,60 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
 function refreshSearchResults(){
   applyFilter(websiteLookup||lookupWebUrl(searchEl.value)?navigationRender:keywordRender);
 }
-function scheduleSearch(){
-  clearTimeout(_searchDeb);
+// Read the input itself so an unfinished phrase keeps its prefix, suffix and caret.
+// Deduplicate the final input/compositionend pair and any intervening view refresh.
+let composingKeyword=false, clearedKeyword=false, keywordSelection=null;
+function scheduleSearch(event){
+  if(keywordFrame){cancelAnimationFrame(keywordFrame);keywordFrame=0;}
+  syncSearchClear();
+  const value=searchEl.value;
+  const immediate=!composingKeyword&&!event?.isComposing&&(websiteLookup||lookupWebUrl(value));
+  if(value===pendingKeyword&&!immediate)return;
+  cancelSearchUpdate();
+  if(value===lastFilteredKeyword)return;
+  if(immediate){refreshSearchResults();return;}
+  pendingKeyword=value;
   _searchDeb=setTimeout(refreshSearchResults,150);
 }
-searchEl.addEventListener("compositionstart",()=>clearTimeout(_searchDeb));
-searchEl.addEventListener("compositionend",scheduleSearch);
-searchEl.addEventListener("input",event=>{
-  if(event.isComposing){clearTimeout(_searchDeb);return;}
-  if(websiteLookup||lookupWebUrl(searchEl.value))refreshSearchResults();
-  else scheduleSearch();
+searchEl.addEventListener("focus",()=>{clearedKeyword=false;});
+searchEl.addEventListener("compositionstart",()=>{
+  composingKeyword=true;clearedKeyword=false;
+  const {value,selectionStart:start,selectionEnd:end}=searchEl;
+  keywordSelection=start<end?{value,start,end}:null;
 });
-// 自訂搜尋清除鈕:有字就顯示(不受聚焦影響);點了清空並更新列表
-document.getElementById("searchClear").addEventListener("click", () => { clearTimeout(_searchDeb); searchEl.value = ""; refreshSearchResults(); });
+// On keyboards without a matching input event, read the value after compositionupdate.
+searchEl.addEventListener("compositionupdate",()=>{
+  if(!clearedKeyword&&!keywordFrame)keywordFrame=requestAnimationFrame(()=>{keywordFrame=0;scheduleSearch();});
+});
+searchEl.addEventListener("compositionend",event=>{
+  composingKeyword=false;
+  const old=keywordSelection;keywordSelection=null;
+  if(clearedKeyword)searchEl.value="";
+  // An IME can leave a gap on cancellation of a replacement. Restore only that exact gap.
+  else if(event.data===""&&old&&searchEl.value===old.value.slice(0,old.start)+old.value.slice(old.end)){
+    searchEl.value=old.value;
+    searchEl.setSelectionRange(old.start,old.end);
+  }
+  scheduleSearch(event);
+});
+searchEl.addEventListener("input",event=>{
+  // Some mobile keyboards deliver the last character after the clear button took focus.
+  const lateCommit=event.data&&!event.inputType&&document.activeElement!==searchEl;
+  if(clearedKeyword&&(lateCommit||event.isComposing||event.inputType==="insertCompositionText"||event.inputType==="insertFromComposition"))searchEl.value="";
+  else clearedKeyword=false;
+  scheduleSearch(event);
+});
+searchEl.addEventListener("keydown",event=>{
+  if((composingKeyword||event.isComposing||event.keyCode===229)&&(event.key==="Enter"||event.key==="Escape"))event.stopPropagation();
+});
+searchClearButton.addEventListener("click",()=>{
+  if(composingKeyword)searchEl.blur();
+  composingKeyword=false;clearedKeyword=true;keywordSelection=null;
+  cancelSearchUpdate();
+  searchEl.value="";syncSearchClear();
+  if(lastFilteredKeyword!=="")refreshSearchResults();
+  else syncSearchHint();
+});
 // 搜尋提示:點進搜尋框就點亮可搜尋欄位;離開時若沒有文字才熄滅
 function syncSearchHint(){ tableWrap.classList.toggle("search-hint", !websiteLookup && (!!searchEl.value || document.activeElement === searchEl)); }
 searchEl.addEventListener("focus", syncSearchHint);
