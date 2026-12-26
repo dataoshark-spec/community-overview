@@ -4145,9 +4145,10 @@ const protectRepeatPress=(()=>{
     -webkit-text-fill-color: var(--ink);
   }
 }
-@media(pointer:coarse){
- #tableWrap.bulk-touch-selecting{user-select:none;-webkit-user-select:none}
- #tableWrap.bulk-touch-selecting .tbody-wrap{touch-action:manipulation;-webkit-touch-callout:none}
+#tableWrap.bulk-touch-selecting .tbody-wrap{touch-action:manipulation}
+#tableWrap.bulk-touch-selecting .tbody-wrap tr[data-id]>td,
+#tableWrap.bulk-touch-selecting .tbody-wrap tr[data-id]>td *{
+ user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none
 }
 #tableWrap:focus{outline:none}
 #tableWrap:focus-visible:not(.bulk-on){border-color:var(--ink-soft)}
@@ -7059,7 +7060,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.26B";
+const APP_VERSION = "2026.12.26C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10459,7 +10460,8 @@ tableWrap.addEventListener("pointerdown", e => {
   handleTableCellPress(e);
 }, true);
 tableWrap.addEventListener("dblclick", e => {
-  if (e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents) return;
+  if (e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents ||
+      e.ctrlKey || e.metaKey || e.shiftKey || tableWrap.classList.contains('bulk-on')) return;
   if (!editMode) return;
   const cell = e.target.closest(".tcell[data-field]");
   if (!cell) return;
@@ -26028,7 +26030,7 @@ function endForModeChange(){
 }
 window.CommunityBulkSelection={
  endForModeChange,
- dragging:()=>!!(gesture||tapCell||sweep),
+ dragging:()=>!!(gesture||sweep||(tapCell&&!tapCell.awaitClick)),
  releaseForNote(target){
   const key=cellAt(target);
   if(!copiedRange || !key || selection.has(key) || !target.closest('td.tneedcell') ||
@@ -26100,7 +26102,9 @@ new MutationObserver(()=>{
 }).observe(document.getElementById('modeBtn'),{attributes:true,attributeFilter:['aria-pressed']});
 touch.onclick=()=>{if(touchSelecting)clear();else{touchSelecting=true;paint();}};
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
-table.addEventListener('selectstart',e=>{if(on()&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault()});
+table.addEventListener('selectstart',e=>{
+ if((gesture||sweep||on())&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault();
+},true);
 function choose(first,last,base,toggle){
  const current=rows(),ids=current.map(r=>r.dataset.id),fs=keys(),[a,b]=JSON.parse(first),[c,d]=JSON.parse(last);
  const y=ids.indexOf(a),z=ids.indexOf(c),x=fs.indexOf(b),w=fs.indexOf(d);if(Math.min(y,z,x,w)<0)return;
@@ -26112,13 +26116,15 @@ function choose(first,last,base,toggle){
 // Track the press as well as the click: finishing a range drag over the margin must keep the range.
 const backgroundSurfaces='html,body,#app,#list,.list-header,.topbar,.tabs-row,.tabs,.search,.controls,.sort-controls,.sort-primary,.table-setup-tools,.ctrl-right,#listCountSpace,#tableWrap,.tbody-wrap';
 let backgroundPress=null,tapCell=null,handledTouch=false;
-// 手機多選只在長按後接管捲動，以起始格為錨點向四周框選。
+// 觸控長按、桌機跨格後共用框選。一般滑動仍交給瀏覽器。
 const rangeHoldMs=330;
 let rangeTimer=0,sweep=null;
 function stopSweep(){
  clearTimeout(rangeTimer);rangeTimer=0;
- if(sweep)cancelAnimationFrame(sweep.raf);
- sweep=null;
+ const d=sweep;sweep=null;
+ if(!d)return;
+ cancelAnimationFrame(d.raf);
+ if(d.mouse&&table.hasPointerCapture(d.id))table.releasePointerCapture(d.id);
 }
 function interruptSweep(){
  if(!sweep&&!rangeTimer)return;
@@ -26126,10 +26132,23 @@ function interruptSweep(){
  stopSweep();tapCell=null;swallowClick=true;
  // 系統中斷與第二指接觸均撤回本次框選，原有選取和桌機錨點保留。
  if(d){
-  for(const k of d.added)selection.delete(k);
+  if(d.mouse){selection=d.base;lastSingle=null}
+  else for(const k of d.added)selection.delete(k);
   anchor=d.previousAnchor;
   if(available())paint();
  }
+}
+function makeSweep(press,pane,visible,start,col,fields){
+ const cells=visible[start].cells;
+ const origin=pane.getBoundingClientRect().left+pane.clientLeft-pane.scrollLeft;
+ const bounds=fields.map((_,i)=>{
+  const b=cells[i].getBoundingClientRect();
+  return {left:b.left-origin,right:b.right-origin};
+ });
+ return {pane,rows:visible,anchor:start,previousAnchor:anchor,cur:start,col,end:col,fields,bounds,
+  id:press.id,startX:press.x,x:press.x,startY:press.y,y:press.y,added:new Set(),
+  raf:0,moved:false,lastTime:0,edit:editMode,
+  horizontal:{lo:press.x,hi:press.x},vertical:{lo:press.y,hi:press.y}};
 }
 function armSweep(tap){
  const pane=tap.td.closest('.tbody-wrap'),top=pane.scrollTop,left=pane.scrollLeft;
@@ -26143,16 +26162,8 @@ function armSweep(tap){
   const visible=rows(),start=visible.indexOf(tap.td.parentElement);
   if(start<0)return;
   // 依目前欄序與實際欄寬記錄內容座標，僅計資料欄，排除垃圾桶。
-  const col=tap.td.cellIndex,fields=keys(),cells=visible[start].cells;
-  const origin=pane.getBoundingClientRect().left+pane.clientLeft-left;
-  const bounds=fields.map((_,i)=>{
-   const b=cells[i].getBoundingClientRect();
-   return {left:b.left-origin,right:b.right-origin};
-  });
-  const previousAnchor=anchor;
+  sweep=makeSweep(tap,pane,visible,start,tap.td.cellIndex,keys());
   tapCell=null;swallowClick=true;anchor=tap.key;
-  sweep={pane,rows:visible,anchor:start,previousAnchor,cur:start,col,end:col,fields,bounds,id:tap.id,startX:tap.x,x:tap.x,startY:tap.y,y:tap.y,
-   added:new Set(),raf:0,moved:false,lastTime:0,edit:editMode};
   if(!selection.has(tap.key)){
    sweep.added.add(tap.key);
    toggleCell(tap.key,tap.td);
@@ -26163,7 +26174,7 @@ function armSweep(tap){
 function sweepColumn(d,x){
  let c=d.bounds.findIndex(b=>x<b.right);
  if(c<0)c=d.bounds.length-1;
- if(c===d.end)return c;
+ if(c===d.end||d.mouse)return c;
  const shrinking=(c-d.col)*(d.end-d.col)>=0&&Math.abs(c-d.col)<Math.abs(d.end-d.col);
  const gap=shrinking?5:16,b=d.bounds[c];
  if(c>d.end)return x>=b.left+gap?c:c-1;
@@ -26199,31 +26210,42 @@ function extendSweep(d,row,col){
  d.cur=row;d.end=col;
  countText.data='已選 '+selection.size+' 格';
 }
+// 只對有意移動的軸捲動。分數留到下一幀，不把慢速一律進位為 1px。
+function panStep(axis,value,min,max,limit,dt,scale,position,extent){
+ const band=Math.min(40/scale,(max-min)/4);
+ axis.lo=Math.min(axis.lo,value);axis.hi=Math.max(axis.hi,value);
+ const side=value<min+band&&axis.hi-value>7/scale&&position>0?-1:
+            value>max-band&&value-axis.lo>7/scale&&position<extent?1:0;
+ if(side!==axis.side){axis.side=side;axis.rest=0;axis.age=0}
+ if(!side)return 0;
+ const distance=side<0?value-min:max-value;
+ const depth=Math.min(1,1-distance/band);
+ axis.age=Math.min(100,axis.age+dt);
+ axis.rest+=side*limit*depth*(axis.age/100)*dt/(1000*scale);
+ const pixels=Math.trunc(axis.rest);
+ axis.rest-=pixels;
+ return pixels;
+}
 function sweepFrame(time,finish=false){
  const d=sweep;
  if(!d)return;
  d.raf=0;
  const sc=d.pane;
- if(!touchSelecting||!available()||editMode!==d.edit||!table.contains(sc)||
+ if((!d.mouse&&!touchSelecting)||!available()||editMode!==d.edit||!table.contains(sc)||
    !sc.contains(d.rows[d.anchor])||keys()[d.col]!==d.fields[d.col]){interruptSweep();return;}
  const {top,bottom,scale}=tableRangeBounds(sc),vv=window.visualViewport;
  const origin=sc.getBoundingClientRect().left+sc.clientLeft;
- const left=Math.max(origin,vv?.offsetLeft||0),right=Math.min(origin+sc.clientWidth,vv?vv.offsetLeft+vv.width:innerWidth);
+ const left=Math.max(origin+d.bounds[0].left,vv?.offsetLeft||0),right=Math.min(origin+sc.clientWidth,vv?vv.offsetLeft+vv.width:innerWidth);
  if(bottom<=top||right<=left)return;
- function direction(v,start,lo,hi){
-  const band=Math.min(26/scale,(hi-lo)/4);
-  return v<lo+band&&v<start-7?-1:v>hi-band&&v>start+7?1:0;
- }
- const dx=direction(d.x,d.startX,left,right),dy=direction(d.y,d.startY,top,bottom);
- if(!finish&&(dx||dy)){
-  const dt=d.lastTime?Math.max(1,Math.min(32,time-d.lastTime)):16;
-  const x=sc.scrollLeft,y=sc.scrollTop;
-  if(dx)sc.scrollLeft=x+dx*Math.max(1,Math.round(dt*.31/scale));
-  if(dy)sc.scrollTop=y+dy*Math.max(1,Math.round(dt*.37/scale));
-  if(sc.scrollLeft!==x||sc.scrollTop!==y){
+ if(!finish){
+  const dt=d.lastTime?Math.max(0,Math.min(32,time-d.lastTime)):16;
+  const dx=panStep(d.horizontal,d.x,left,right,300,dt,scale,sc.scrollLeft,sc.scrollWidth-sc.clientWidth);
+  const dy=panStep(d.vertical,d.y,top,bottom,240,dt,scale,sc.scrollTop,sc.scrollHeight-sc.clientHeight);
+  if(d.horizontal.side||d.vertical.side){
+   if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
    d.lastTime=time;d.raf=requestAnimationFrame(sweepFrame);
   }else d.lastTime=0;
- }else d.lastTime=0;
+ }
  const x=Math.max(left+.5,Math.min(right-.5,d.x))-origin+sc.scrollLeft;
  const y=Math.max(top+.5,Math.min(bottom-.5,d.y));
  extendSweep(d,tableRangeIndex(d,y),sweepColumn(d,x));
@@ -26244,8 +26266,20 @@ function preventSweepScroll(e){
  }
  if(sweep&&e.cancelable)e.preventDefault();
 }
-window.addEventListener('pagehide',interruptSweep);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptSweep()});
+function suspendSelection(){
+ if(gesture){
+  lastSingle=null;
+  if(gesture.base){
+   selection=gesture.base;anchor=gesture.previousAnchor||null;paint();
+  }
+ }
+ gesture=null;tapCell=null;interruptSweep();
+}
+window.addEventListener('pagehide',suspendSelection);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendSelection()});
+table.addEventListener('lostpointercapture',e=>{
+ if(e.target===table&&sweep?.mouse&&e.pointerId===sweep.id)interruptSweep();
+});
 table.addEventListener('touchcancel',interruptSweep,true);
 table.addEventListener('touchstart',e=>{if(e.touches.length>1)interruptSweep()},{capture:true,passive:true});
 table.addEventListener('touchend',e=>{
@@ -26285,38 +26319,71 @@ window.addEventListener('pointerdown',e=>{
  if(!add&&!e.shiftKey){
   if(selection.size&&copiedRange){
    halt(e);if(document.activeElement!==table)table.focus({preventScroll:true});anchor=k;lastSingle=k;
-   gesture={first:k,start:k,base:new Set(),id:e.pointerId,last:k};
+   gesture={first:k,start:k,base:new Set(),id:e.pointerId,x:e.clientX,y:e.clientY};
    choose(k,k,gesture.base,false);return;
   }
   if(selection.size)clear();lastSingle=k;
-  gesture={pending:true,first:k,id:e.pointerId,x:e.clientX,y:e.clientY};return;
+  gesture={pending:true,first:k,id:e.pointerId,x:e.clientX,y:e.clientY};
+  const text=target.closest('.tcell[data-field]');
+  if(editMode&&text&&_tCellTap.cell===text&&Date.now()-_tCellTap.t<400){
+   gesture.editCell=text;_tCellTap.cell=null;halt(e);
+  }
+  return;
  }
  halt(e);if(document.activeElement!==table)table.focus({preventScroll:true});
  const base=add?new Set(selection):new Set();
  if(add&&!selection.size&&lastSingle)base.add(lastSingle);
- anchor=e.shiftKey?(anchor||lastSingle||k):k;
- gesture={first:k,start:anchor,base,id:e.pointerId,last:k};
+ const previousAnchor=anchor||lastSingle;
+ anchor=e.shiftKey?(previousAnchor||k):k;
+ gesture={first:k,start:anchor,previousAnchor,base,id:e.pointerId,x:e.clientX,y:e.clientY};
  if(add&&!e.shiftKey&&base.size===selection.size)toggleCell(k,e.target.closest('td'));
  else choose(anchor,k,base,add&&!e.shiftKey);
 },true);
+function startMouseRange(e){
+ const g=gesture;
+ if(!g||e.pointerId!==g.id||!available())return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(Math.hypot(dx,dy)<4)return;
+ const pane=table.querySelector('.tbody-wrap');if(!pane)return;
+ const k=cellAt(document.elementFromPoint(e.clientX,e.clientY));
+ if(k===g.first){
+  // 起始格很寬或位於最後一列時，仍能往外沿拉選。
+  const r=pane.getBoundingClientRect(),v=tableRangeBounds(pane);
+  const edge=(dx>7&&e.clientX>r.left+pane.clientWidth-40)||(dx< -7&&e.clientX<table.getBoundingClientRect().left+40)||
+             (dy>7&&e.clientY>v.bottom-40)||(dy< -7&&e.clientY<v.top+40);
+  if(!edge)return;
+ }
+ const visible=rows(),fields=keys(),[id,f]=JSON.parse(g.start||g.first),[fromId,fromField]=JSON.parse(g.first);
+ const start=visible.findIndex(r=>r.dataset.id===id),col=fields.indexOf(f);
+ const cur=visible.findIndex(r=>r.dataset.id===fromId),end=fields.indexOf(fromField);
+ if(Math.min(start,col,cur,end)<0){gesture=null;return;}
+ const d=makeSweep(g,pane,visible,start,col,fields);
+ d.mouse=true;d.cur=cur;d.end=end;d.base=g.base||new Set();
+ d.previousAnchor=g.previousAnchor||null;
+ gesture=null;sweep=d;anchor=g.start||g.first;_tCellTap.cell=null;
+ if(!selection.has(g.first))toggleCell(g.first,visible[cur].cells[end]);
+ for(const key of selection)if(!d.base.has(key))d.added.add(key);
+ table.focus({preventScroll:true});window.getSelection()?.removeAllRanges();
+ if((e.buttons&1)&&e.isTrusted)table.setPointerCapture(e.pointerId);
+}
 window.addEventListener('pointermove',e=>{
- if(sweep?.id===e.pointerId){moveSweep(e,false);return;}
+ if(sweep?.id===e.pointerId){
+  if(sweep.mouse&&!(e.buttons&1)){interruptSweep();return;}
+  moveSweep(e,false);return;
+ }
  if(tapCell?.id===e.pointerId&&Math.hypot(e.clientX-tapCell.x,e.clientY-tapCell.y)>8){
   interruptSweep();tapCell=null;swallowClick=true;
  }
- if(!gesture||e.pointerId!==gesture.id||!e.buttons)return;
- const k=cellAt(document.elementFromPoint(e.clientX,e.clientY));if(!k||k===gesture.last)return;
- if(gesture.pending){
-  if(k===gesture.first||Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<4)return;
-  if(!available()){gesture=null;return;}
-  gesture.pending=false;anchor=gesture.first;gesture.start=anchor;gesture.base=new Set();
-  table.focus({preventScroll:true});window.getSelection()?.removeAllRanges();
- }
- gesture.last=k;choose(gesture.start,k,gesture.base,false);
+ if(gesture?.id!==e.pointerId)return;
+ if(!(e.buttons&1)){lastSingle=null;gesture=null;return;}
+ startMouseRange(e);
+ if(sweep)moveSweep(e,false);
 },true);
 window.addEventListener('pointerup',e=>{
+ if(gesture?.id===e.pointerId)startMouseRange(e);
  if(sweep?.id===e.pointerId){
-  moveSweep(e,true);stopSweep();handledTouch=true;swallowClick=true;return;
+  const mouse=sweep.mouse;
+  moveSweep(e,true);stopSweep();handledTouch=!mouse;swallowClick=true;return;
  }
  if(tapCell?.id===e.pointerId){
   stopSweep();
@@ -26324,17 +26391,24 @@ window.addEventListener('pointerup',e=>{
   tapCell=null;swallowClick=true;
   if(touchSelecting&&available()&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8&&cellAt(tap.td)===tap.key){
    // During a fling Chrome can send pointerup without click just to stop scrolling.
-   if(tap.recentScroll||performance.now()-lastTableScroll<180){tapCell=tap;tap.awaitClick=true;return;}
+   if(tap.recentScroll||performance.now()-lastTableScroll<180){
+    tapCell=tap;tap.awaitClick=true;
+    setTimeout(()=>{if(tapCell===tap)tapCell=null},500);return;
+   }
    handledTouch=true;
    if(document.activeElement!==table)table.focus({preventScroll:true});
    anchor=tap.key;toggleCell(tap.key,tap.td);
   }
  }
- if(gesture?.id===e.pointerId){swallowClick=!gesture.pending;gesture=null;}
+ if(gesture?.id===e.pointerId){
+  const cell=gesture.editCell;
+  swallowClick=!gesture.pending;gesture=null;
+  if(cell&&editMode&&available()&&table.contains(cell)&&cell.contains(e.target))tCellEnterEdit(cell,e.clientX,e.clientY,{syncCaret:true});
+ }
 },true);
-window.addEventListener('pointercancel',()=>{interruptSweep();handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;swallowClick=false},true);
-window.addEventListener('blur',()=>{swallowClick=!!(tapCell||sweep);interruptSweep();handledTouch=false;tapCell=null;backgroundPress=null;gesture=null;if(!bulkPicker.open||!nameDraft)hideMenu()});
-window.addEventListener('dragstart',e=>{if(gesture&&cellAt(e.target))e.preventDefault()},true);
+window.addEventListener('pointercancel',()=>{suspendSelection();handledTouch=false;backgroundPress=null;swallowClick=false},true);
+window.addEventListener('blur',()=>{swallowClick=!!(tapCell||sweep);suspendSelection();handledTouch=false;backgroundPress=null;if(!bulkPicker.open||!nameDraft)hideMenu()});
+window.addEventListener('dragstart',e=>{if((gesture||sweep)&&cellAt(e.target))e.preventDefault()},true);
 window.addEventListener('click',e=>{
  const dismiss=backgroundPress===e.target&&e.button===0&&on()&&selectionBackground(e);
  backgroundPress=null;
