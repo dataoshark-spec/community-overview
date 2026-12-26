@@ -1136,11 +1136,12 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .th-flt .fmk.sorted{width:auto;height:auto;top:0;right:2px;font:700 9px/1 sans-serif;clip-path:none;background:none;}
   .th-flt.on .fmk.sorted{right:auto;left:2px;}
   .thead-wrap th:last-child .th-flt.on .fmk:not(.sorted){top:5px;right:5px;}
-  /* 關鍵字搜尋中(聚焦或已有文字):點亮「會被比對」的欄位標題,讓使用者知道搜尋範圍(到期日/連結/電話不在搜尋範圍故不亮) */
+  /* 搜尋中的整排共用深底，黃色標題只對應一般關鍵字比對的欄位。 */
   .thead-wrap th .th-label{transition:color .15s;}
-  [data-theme="light"] #tableWrap.search-hint:has(thead.thead-wrap){--head-fill:#44545E;}
-  [data-theme="light"] .table-wrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]){background-color:#44545E;color:#F2F5F7;}
-  #tableWrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]) .th-label{color:#FFE08A!important;}
+  #tableWrap.search-hint:has(thead.thead-wrap){--head-fill:#44545E;}
+  #tableWrap.search-hint .thead-wrap th{background-color:#44545E;color:#F2F5F7;}
+  #tableWrap.search-hint th[data-col] .th-label{color:#F2F5F7!important;}
+  #tableWrap.search-hint th[data-keyword] .th-label{color:#FFE08A!important;}
   .fpanel{background:var(--card);width:100%;max-width:390px;max-height:80dvh;border-radius:20px;padding:15px 16px 16px;box-shadow:0 18px 50px rgba(22,34,42,.3);display:flex;flex-direction:column;}
   .fpanel-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:1.02rem;color:var(--ink);margin-bottom:8px;}
   .fpanel-head{gap:8px;}
@@ -1165,7 +1166,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
 #fltSearch{position:relative;flex:none;margin:1px 0 9px}
 #fltSearch input{width:100%;min-width:0;height:44px;font:inherit;font-size:16px;border:1px solid var(--border-2);color:var(--ink);background:var(--card);padding:0 42px 0 10px;border-radius:10px}
 #fltSearch input:focus{outline:2px solid var(--accent-deep);outline-offset:-1px}
-#fltSearch .filter-reset{position:absolute;inset:0 0 0 auto;width:42px;border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:22px;cursor:pointer}
+#fltSearch .filter-reset{position:absolute;inset:0 0 0 auto;width:42px;border:0;background:transparent;display:grid;place-items:center;padding:0;cursor:pointer}
 #fltSearch .filter-query{position:relative}
 #fltSearch .filter-stats{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 0;border-bottom:1px solid var(--line);font-size:.8rem}
 #fltSearch [data-filter-summary]{padding-inline-start:8px;color:var(--ink-soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -2526,7 +2527,7 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
 .fo-name-entry{position:relative;flex:1;min-width:0;}
 .fo-full-name-row .fo-name-entry input{width:100%;padding-inline-end:40px;}
 .fo-name-clear{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;width:38px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--text-faint);cursor:pointer;}
-.fo-name-clear svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;}
+#fltSearch .filter-reset,.fo-name-clear,#catNewClear{font-family:inherit;font-size:.95rem;font-weight:400;line-height:1;color:var(--text-faint);}
 #fieldOptionMenu [hidden]{display:none;}
 #fieldOptionMenu:has([data-option-query]){width:min(318px,calc(100vw - 24px));}
 #fieldOptionMenu [data-save-option]:disabled{opacity:.5;cursor:default;}
@@ -3725,6 +3726,45 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 .ptable .cl-plan-row .cl-district-bar{position:sticky;left:0;width:min(100%,var(--table-viewport-width,100%));}
 </style>
 <script>
+// Keep the input focused until the clear click actually lands. If blur
+// commits an IME on pointerdown, a newly visible footer can move the button.
+function bindPickerSearch(input,clear){
+  let selection=null,composing=false,clearing=false,frame=0,seen=input.value;
+  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
+  function refresh(){
+    if(input.isConnected&&seen!==input.value)input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  input.addEventListener('compositionstart',()=>{
+    stop();composing=true;clearing=false;
+    const {value,selectionStart:start,selectionEnd:end}=input;seen=value;
+    selection=start<end?{value,start,end}:null;
+  });
+  input.addEventListener('compositionupdate',()=>{
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(composing&&!clearing)refresh();});
+  });
+  input.addEventListener('input',e=>{
+    stop();
+    if(clearing&&(e.isComposing||e.inputType==='insertCompositionText'||e.inputType==='insertFromComposition'))input.value='';
+    else if(e.isTrusted)clearing=false;
+    seen=input.value;
+  },true);
+  input.addEventListener('compositionend',e=>{
+    stop();composing=false;
+    const prior=selection;selection=null;
+    if(clearing)input.value='';
+    else if(e.data===''&&prior&&input.value===prior.value.slice(0,prior.start)+prior.value.slice(prior.end)){
+      input.value=prior.value;
+      input.setSelectionRange(prior.start,prior.end);
+    }
+    if(!clearing)refresh();
+  },true);
+  clear.addEventListener('pointerdown',e=>{if(e.button===0)e.preventDefault();});
+  clear.addEventListener('click',()=>{
+    stop();clearing=composing;selection=null;
+    if(composing){input.blur();composing=false;}
+    seen='';
+  },true);
+}
 // 排序或表單關閉後，攔截同位置連點，避免操作到下層。
 const protectRepeatPress=(()=>{
   let last=null,blocked=null;
@@ -3806,8 +3846,9 @@ const protectRepeatPress=(()=>{
     const wrap=document.createElement('div');wrap.className='query-wrap';
     const clear=document.createElement('button');clear.type='button';clear.className='fo-name-clear';
     clear.setAttribute('aria-label','清除'+fieldLabel+'搜尋');clear.title='清除搜尋';
-    clear.innerHTML='<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg>';
+    clear.textContent='✕';
     wrap.append(query,clear);menu.append(wrap,results);
+    bindPickerSearch(query,clear);
     clear.addEventListener('pointerdown',e=>e.preventDefault());
     clear.addEventListener('click',()=>{
       query.value='';filterSearchOptions(true);query.focus({preventScroll:true});
@@ -4736,6 +4777,35 @@ dialog#dataSafetyPanel.recovery-window .rescue-buttons button:focus-visible { ou
   dialog#dataSafetyPanel.recovery-window p { margin-top:6px }
   dialog#dataSafetyPanel.recovery-window .rescue-buttons { margin-top:10px; padding-top:9px }
 }
+</style>
+<style>
+/* Keep the preview outside the table flow. A short viewport can share a row
+   between title and text, without capturing the mouse or clipping the panel. */
+#needHover.show {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(0,1fr);
+  box-sizing:border-box; min-height:min(156px,var(--peek-room)); overflow:hidden;
+  pointer-events:none; overflow-wrap:anywhere;
+}
+#needHover.show .nh-seg {min-height:0; min-width:0;}
+#needHover.show .nh-tt {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:none;}
+#needHover.show .nh-tt .nh-excerpt {display:block; width:max-content;}
+#needHover.show .nh-bd {min-width:0; min-height:0; max-height:none; flex:1 1 auto;}
+#needHover.show.stacked {grid-template-columns:minmax(0,1fr);}
+#needHover.show.peek-inline {padding:8px 12px; gap:6px;}
+#needHover.show.peek-inline .nh-seg {
+  display:grid; grid-template-columns:minmax(0,min(25%,7rem)) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr); gap:6px;
+}
+#needHover.show.peek-inline .nh-tt {margin:0; align-self:center;}
+#needHover.show.peek-inline .nh-bd {padding:5px 9px; border-radius:9px;}
+#needHover.show.peek-one {grid-template-columns:minmax(0,1fr); min-height:0;}
+#needHover.show.peek-one .nh-seg:not(.peek-primary) {display:none;}
+#needHover.show.peek-tight {padding:4px 8px; gap:5px;}
+#needHover.show.peek-tight .nh-tt {margin-bottom:2px; padding:0;}
+#needHover.show.peek-tight .nh-bd {padding:3px 6px; border-radius:7px;}
+mark.need-hit{background:#ffe08a;color:#302600;border-radius:2px;font:inherit;letter-spacing:inherit;pointer-events:none}
+[data-theme="dark"] mark.need-hit{background:#efc75b;color:#261c00}
+.need-hit-title{min-width:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -7119,7 +7189,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27D";
+const APP_VERSION = "2026.12.27E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8519,19 +8589,30 @@ function queueCheckRefresh(){
 }
 window.addEventListener("pagehide",flushCheckRefresh,true);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushCheckRefresh();},true);
+let notePreviewTimer=0, noteSearchPreview=null;
+function displayedNoteQuery(){
+  return noteSearchPreview??listFilters().tableNoteQuery;
+}
+function endNoteSearchPreview(){
+  clearTimeout(notePreviewTimer);notePreviewTimer=0;
+  const changed=noteSearchPreview!==null&&noteSearchPreview!==listFilters().tableNoteQuery;
+  noteSearchPreview=null;
+  return changed;
+}
 function renderFilterSearch(body,field,query=''){
   const host=document.getElementById('fltSearch');
   const note=field==='note';
   if(!note&&(field==='due'||fixedFilters[field]))return;
   let box,clear;
   if(showOptionSearch||note){
-    host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">×</button></div>';
+    host.innerHTML='<div class="filter-query"><input type="text" maxlength="500" autocomplete="off"><button type="button" class="filter-reset" aria-label="清除搜尋">✕</button></div>';
     box=host.querySelector('input');
     clear=host.querySelector('.filter-reset');
     box.dataset.filterSearch=field;
     box.placeholder=note?'搜尋三段註欄內容':'搜尋'+choiceFieldTitle(field);
     box.setAttribute('aria-label',box.placeholder);
     box.value=note?listFilters().tableNoteQuery:query;
+    bindPickerSearch(box,clear);
   }
   host.hidden=false;
   const index=new Map();
@@ -8592,10 +8673,28 @@ function renderFilterSearch(body,field,query=''){
     clear.hidden=!box.value;
     if(note){
       const filters=listFilters();
-      if(!composing&&filters.tableNoteQuery!==box.value){
+      if(composing){
+        clearTimeout(notePreviewTimer);
+        notePreviewTimer=setTimeout(()=>{
+          notePreviewTimer=0;
+          if(!valid()||!composing||filters!==listFilters()||viewMode!=='table')return;
+          if(displayedNoteQuery()!==box.value){
+            noteSearchPreview=box.value;
+            applyFilter(filterRender);
+          }
+          noteCounts();
+        },150);
+        return;
+      }
+      const restore=endNoteSearchPreview();
+      if(filters.tableNoteQuery!==box.value){
         filters.tableNoteQuery=box.value;
         queueCheckRefresh();
-      }
+      }else if(restore)applyFilter(filterRender);
+      noteCounts();
+      return;
+    }
+    function noteCounts(){
       if(lastTerm===box.value)return;
       lastTerm=box.value;
       const counts=columnOptionCounts('note',box.value);
@@ -8631,7 +8730,7 @@ function renderFilterSearch(body,field,query=''){
     if(e.key==='ArrowDown'){e.preventDefault();body.querySelector('.fopt:not([hidden]) input')?.focus();}
     if(e.key==='Enter'){e.preventDefault();if(note)closeColFlt();else body.querySelector('.fopt:not([hidden]) input')?.focus();}
   });
-  clear.onclick=()=>{if(!composing){box.value='';update();box.focus({preventScroll:true});}};
+  clear.onclick=()=>{composing=false;box.value='';update();box.focus({preventScroll:true});};
   update();
   return summary;
 }
@@ -8658,6 +8757,7 @@ function openColFlt(f,trigger,fromPointer=false){
   document.getElementById("fltX").focus({preventScroll:true});
 }
 function closeColFlt(){
+  if(endNoteSearchPreview())applyFilter(filterRender);
   flushCheckRefresh();
   const field = fltField;
   document.getElementById("fltDone").disabled=false;
@@ -8743,6 +8843,7 @@ function renderFloorRangeBody(body){
 }
 
 function renderFltBody(query=""){
+  endNoteSearchPreview();
   const search=document.getElementById("fltSearch");search.hidden=true;search.replaceChildren();
   const colFilter=currentColumns(),fltP=currentRange();
   const dueFilter=listFilters().due;
@@ -9342,7 +9443,7 @@ function tHeadHTML(){
     const lab = (f && FILTERABLE[f])
       ? `<button type="button" class="th-flt${filtered ? " on" : ""}" data-flt="${f}" aria-haspopup="dialog" aria-controls="fltBg"${filtered?' aria-description="已套用篩選"':""}><span class="th-label">${h}</span>${marker}${arrow}</button>`
       : `<span class="th-label">${h}</span>`;
-    return `<th data-col="${f}">${lab}${rz}</th>`;
+    return `<th data-col="${f}"${TABLE_SEARCH_FIELDS.includes(f)?' data-keyword':''}>${lab}${rz}</th>`;
   }).join("") + (editMode ? `<th></th>` : "");   // 只有編輯模式預留刪除欄。
 }
 // 同時把某欄寬度套到「表頭 table」與「表身 table」兩邊的 <col>,並同步兩表 min-width
@@ -12210,7 +12311,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     for (const id of selected) if (!eligible.has(id)) selected.delete(id);
     if (selected.size !== before) updateSelbar();
   }
-  let list = getFilteredItems(scope);
+  let list = getFilteredItems(scope,undefined,displayedNoteQuery());
   const status = document.getElementById("urlSearchStatus");
   const message = websiteLookup ? (list.length ? "網址查詢，找到 " + list.length + " 筆物件" : "找不到這個網址") : "";
   if (status.textContent !== message) status.textContent = message;
@@ -12508,6 +12609,7 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
 });
 // Plain search changes row membership. Only URL lookup also changes individual cells.
 function refreshSearchResults(){
+  if (needHoverCell) hideNeedHover();
   applyFilter(websiteLookup||lookupWebUrl(searchEl.value)?navigationRender:keywordRender);
 }
 // Read the input itself so an unfinished phrase keeps its prefix, suffix and caret.
@@ -14077,7 +14179,7 @@ function openFormChoice(button){
   const prompt="輸入或搜尋"+label;
   choiceMenu.innerHTML=`<div class="fo-full-name-row choice-search"><span class="fo-name-entry">
     <input class="fo-input" data-card-query maxlength="80" autocomplete="off">
-    <button type="button" class="fo-name-clear" data-card-clear aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button>
+    <button type="button" class="fo-name-clear" data-card-clear aria-label="清空輸入" title="清空輸入">✕</button>
     </span></div>
     <div class="choice-list" role="listbox" aria-label="選項"></div>
     <div class="choice-custom"><p class="choice-feedback" role="status" data-card-hint></p><button type="button" class="fo-use-query" hidden></button>
@@ -14134,6 +14236,7 @@ function openFormChoice(button){
   choiceMenu.setAttribute("aria-labelledby",button.labels[0].id);
   button.setAttribute("aria-expanded","true");
   button.parentElement.append(choiceMenu);
+  bindPickerSearch(d.input,d.clear);
   renderFormChoice("",true);
   window.OptionScrollHints?.watch(choiceMenu);window.OptionScrollHints?.watch(d.list);
   if(matchMedia("(pointer:fine)").matches){
@@ -14174,6 +14277,7 @@ choiceMenu.addEventListener("click",e=>{
   const target=e.target.closest("button");
   if(!target)return;
   if(target.hasAttribute("data-close-choice")){closeFormChoice(true);return;}
+  if(target===d.clear){d.composing=false;renderFormChoice("",true);d.input.focus({preventScroll:true});return;}
   if(d.composing)return;
   if(target.hasAttribute("data-card-color")){
     const row=d.rows.find(r=>r.color===target);
@@ -14192,7 +14296,6 @@ choiceMenu.addEventListener("click",e=>{
   if(target.matches("[data-draft-rename],[data-draft-delete]")){manageDraftChoice(d,target);return;}
   if(target.hasAttribute("data-delete-choice")){deleteCardChoice(activeChoice,target.dataset.deleteChoice);return;}
   if(target.hasAttribute("data-rename")){manageChoice(activeChoice,target.dataset.rename);return;}
-  if(target===d.clear){renderFormChoice("",true);d.input.focus({preventScroll:true});return;}
   if(target===d.save){saveFormChoice();return;}
   if(target===d.use){
     const name=cardChoiceName(d.field,d.input,d.message);
@@ -14475,6 +14578,7 @@ function renderDetailBody(d, areaExpanded=false){
   body.innerHTML = basic + location + measurements + parking + agent + links + segHTML;
   alignDetailInk();
   if (segHTML){
+    paintReadonlyNotes(body.querySelector(".dtl-notes"),d);
     const id = d.id;
     initNeedFontControls(body,()=>items.find(x=>x.id===id),(sg,size)=>commitNeedFontSize(id,sg,size));
     initNeedOrderControls(body.querySelector(".dtl-notes"),()=>items.find(x=>x.id===id),order=>commitNeedOrder(id,order));
@@ -16296,6 +16400,7 @@ function openNeedExp(tr, doFocus){
     const v = needSeg(it, sg);
     ed.innerHTML = v ? (editMode ? needToEditHTML(v) : needToViewHTML(v)) : (editMode ? "<div><br></div>" : '<div class="tneed-ph">（無內容）</div>');
     });
+  if (!editMode) paintReadonlyNotes(exp,it);
   tr.after(exp); const parentTable=tr.closest("table");
   parentTable.classList.add("note-open");
   parentTable.classList.toggle("dim-others",expFocus);
@@ -17919,12 +18024,209 @@ function deleteNeedAdjacentChip(ed, e){
   });
 });
 
+// Paint only the read-only projection of one record. Never modify a field or editor.
+function markNeedMatches(root,terms){
+  const hits=[];
+  if(!root||root.nodeType!==1||root.isContentEditable||root.closest('.needexp.editing,.need-editor,textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]'))return hits;
+  const prior=root.querySelectorAll("mark.need-hit,.need-hit-title");
+  if(prior.length){
+    for(const element of prior)element.replaceWith(...element.childNodes);
+    root.normalize();
+  }
+  if(!terms?.length)return hits;
+  const fold=s=>s.normalize("NFKC").toLowerCase().replace(/\u200B/g,"");
+  const words=[...new Set(terms.map(t=>fold(String(t).trim())).filter(Boolean))];
+  if(!words.length)return hits;
+  const skip='a,[role="link"],[data-url],.need-link,.need-link-chip,.nh-empty,.tneed-ph,button,svg,script,style,textarea,input,select,[hidden],[aria-hidden="true"],[contenteditable="true"],[contenteditable="plaintext-only"]';
+  if(root.matches(skip))return hits;
+  const doc=root.ownerDocument;
+  // Keep contiguous inline text together even when bold and strikethrough split the match.
+  let line="",pieces=[],urlPrefix="";
+  function paint(){
+    const prefix=urlPrefix;
+    urlPrefix="";
+    if(!line)return;
+    const text=line,parts=pieces;
+    line="";pieces=[];
+    let visible=text;
+    if(prefix||/https?:\/\//i.test(text)){
+      const omit=url=>"\x00".repeat(url.length);
+      if(typeof SEARCH_URL_RE!=="undefined")visible=(prefix+text).replace(new RegExp(SEARCH_URL_RE.source,"gi"),omit).slice(prefix.length);
+      else if(typeof needTokens==="function")visible=needTokens(text).map(t=>t.t==="url"?omit(t.v):t.v).join("");
+      else visible=text.replace(/https?:\/\/[^\s]+/gi,omit);
+    }
+    let key=fold(visible),from,to;
+    // Map compatibility characters and invisible separators back to UTF-16 text offsets.
+    if(key.length!==visible.length||visible.includes("\u200B")){
+      key="";from=[];to=[];
+      let offset=0;
+      for(const ch of visible){
+        const f=fold(ch);
+        key+=f;
+        for(let i=0;i<f.length;i++){from.push(offset);to.push(offset+ch.length);}
+        offset+=ch.length;
+      }
+    }
+    let used;
+    for(const word of words){
+      let at=key.indexOf(word),last=0;
+      while(at>=0){
+        if(!used)used=new Uint8Array(text.length);
+        const end=at+word.length;
+        used.fill(1,Math.max(last,from?from[at]:at),to?to[end-1]:end);
+        last=to?to[end-1]:end;
+        at=key.indexOf(word,at+1);
+      }
+    }
+    if(!used)return;
+    for(const {node,start} of parts){
+      const s=node.data;
+      let fragment=null,tail=0;
+      for(let i=0;i<s.length;){
+        if(!used[start+i]){i++;continue;}
+        if(!fragment)fragment=doc.createDocumentFragment();
+        if(i>tail)fragment.append(s.slice(tail,i));
+        const begin=i;
+        while(i<s.length&&used[start+i])i++;
+        const mark=doc.createElement("mark");
+        mark.className="need-hit";
+        mark.textContent=s.slice(begin,i);
+        fragment.append(mark);hits.push(mark);tail=i;
+      }
+      if(!fragment)continue;
+      if(tail<s.length)fragment.append(s.slice(tail));
+      // The detail heading is flex with a gap between the icon and its text.
+      if(node.parentElement.classList.contains("dtl-h")){
+        const label=doc.createElement("span");
+        label.className="need-hit-title";label.append(fragment);node.replaceWith(label);
+      }else node.replaceWith(fragment);
+    }
+  }
+  function walk(element){
+    for(const child of Array.from(element.childNodes)){
+      if(child.nodeType===3){
+        if(child.length){pieces.push({node:child,start:line.length});line+=child.data;}
+      }else if(child.nodeType===1){
+        if(child.matches(skip)||child.tagName==="BR"){
+          paint();
+          // The customer renderer can leave a non-ASCII URL path beside its link chip.
+          // Apply the same boundary as keyword search, without marking the chip or its path.
+          if(typeof SEARCH_URL_RE!=="undefined"&&child.dataset.url)urlPrefix=child.dataset.url;
+          continue;
+        }
+        const block=/^(DIV|P|LI|H[1-6])$/.test(child.tagName);
+        if(block)paint();
+        walk(child);
+        if(block)paint();
+      }
+    }
+  }
+  walk(root);paint();
+  return hits;
+}
+function markNeedPanel(root,item,terms,titleTerms=terms){
+  const hits=[];
+  if(!root||!item||root.matches(".needexp.editing"))return hits;
+  const order=needOrder(item);
+  root.querySelectorAll(".nh-seg,.nseg,.dtl-sec[data-need-font-seg]").forEach((part,i)=>{
+    const title=part.querySelector(".nh-tt,.nseg-t,.dtl-h"),body=part.querySelector(".nh-bd,.needexp-view");
+    const sg=Number(part.dataset.needHoverSeg||part.dataset.needFontSeg||title?.dataset.seg||order[i]);
+    const value=item["t"+sg];
+    const custom=value&&value===needTitle(item,sg)&&value!==needDefTitle(sg);
+    for(const el of markNeedMatches(title,custom?titleTerms:[]))hits.push(el);
+    for(const el of markNeedMatches(body,String(needSeg(item,sg)||"").trim()?terms:[]))hits.push(el);
+  });
+  return hits;
+}
+function paintReadonlyNotes(root, item){
+  const words = websiteLookup ? [] : searchEl.value.toLowerCase().split(/[\/／]/).map(t=>t.trim()).filter(Boolean);
+  const note = viewMode==="table" ? displayedNoteQuery().trim() : "";
+  if (!words.length && !note) return;
+  markNeedPanel(root, item, note ? [...words,note] : words, words);
+}
+
+// Measure once per newly hovered row. Never scroll the table or the preview.
+function placeNeedPreview(panel, cell) {
+  const row = cell.closest("tr"), table = cell.closest("#tableWrap");
+  if (!row || !table || !cell.isConnected) return false;
+  const rect = row.getBoundingClientRect(), box = table.getBoundingClientRect();
+  const vp = window.visualViewport;
+  const vx = vp?.offsetLeft || 0, vy = vp?.offsetTop || 0;
+  const vw = vp?.width || document.documentElement.clientWidth, vh = vp?.height || innerHeight;
+  let ceiling = Math.max(vy + 8, box.top);
+  for (const bar of table.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned")) {
+    const b = bar.getBoundingClientRect();
+    if (b.top <= ceiling + 2) ceiling = Math.max(ceiling, b.bottom);
+  }
+  const floor = vy + vh - 8;
+  if (!rect.height || !box.width || rect.bottom <= ceiling || rect.top >= Math.min(box.bottom, floor)) return false;
+  const above = Math.floor(rect.top - ceiling - 4), below = Math.floor(floor - rect.bottom);
+  const width = Math.floor(Math.min(box.width, vw - 16));
+  const stacked = width < 860 || vw <= 860;
+  // Keep long previews readable without covering the rest of a tall table.
+  const room = Math.min(Math.max(above, below), stacked ? 450 : 320);
+  if (room < 48 || width < 140) return false;
+  const single = room < (stacked ? 136 : 88);
+  if (single) {
+    const choice = panel.querySelector("mark.need-hit") || panel.querySelector(".nh-bd div") || panel.firstElementChild;
+    choice?.closest(".nh-seg")?.classList.add("peek-primary");
+  }
+  // Translate only the matching excerpt. Setting scrollTop would trigger the
+  // existing capture-phase scroll handler, immediately closing the preview.
+  const fields = [...panel.querySelectorAll(".nh-tt,.nh-bd")].map(el => {
+    const hit = el.querySelector("mark.need-hit");
+    if (hit) {
+      const inner = document.createElement(el.classList.contains("nh-tt") ? "span" : "div");
+      inner.className = "nh-excerpt";
+      while (el.firstChild) inner.append(el.firstChild);
+      el.append(inner);
+    }
+    return {el,hit};
+  });
+  panel.classList.remove("above");
+  panel.classList.toggle("stacked", stacked);
+  panel.classList.toggle("peek-inline", single || (stacked && room < 390));
+  panel.classList.toggle("peek-one", single);
+  panel.classList.toggle("peek-tight", room < 174);
+  panel.style.width = width + "px";
+  panel.style.left = Math.max(vx + 8, Math.min(box.left, vx + vw - width - 8)) + "px";
+  panel.style.maxHeight = room + "px";
+  panel.style.setProperty("--peek-room", room + "px");
+  panel.classList.add("show");
+  const height = panel.getBoundingClientRect().height;
+  const up = height > below;
+  // Complete geometry reads before changing transforms or the final position.
+  for (const f of fields) {
+    const {el, hit} = f;
+    const title = el.classList.contains("nh-tt");
+    if (!hit && title) continue;
+    const size = title ? el.clientWidth : el.clientHeight;
+    const extra = (title ? el.scrollWidth : el.scrollHeight) - size;
+    if (extra <= 1 || !size) continue;
+    let offset = 0;
+    const m = hit?.getClientRects()[0];
+    if (m) {
+      const bounds = el.getBoundingClientRect();
+      const center = title ? m.left - bounds.left + Math.min(m.width, size)/2 : m.top - bounds.top + m.height/2;
+      offset = Math.min(extra, Math.max(0, Math.round(center - size/2)));
+    }
+    f.shift = offset ? (title ? "translateX(-" : "translateY(-") + offset + "px)" : "";
+    f.fade = "linear-gradient(to " + (title ? "right" : "bottom") + "," +
+      (offset ? "transparent,#000 10px" : "#000") + "," +
+      (offset < extra ? "#000 calc(100% - 12px),transparent" : "#000") + ")";
+  }
+  for (const {el, shift, fade} of fields) {
+    if (fade) el.style.maskImage = fade;
+    if (shift) el.firstElementChild.style.transform = shift;
+  }
+  panel.classList.toggle("above", up);
+  panel.style.top = (up ? rect.top - height : rect.bottom) + "px";
+  panel.style.visibility = "";
+  return true;
+}
 function showNeedHover(cell, it){
   const tr = cell.closest("tr");
   if (!tr || !tableWrap.contains(tr)) return;
-  const rowR = tr.getBoundingClientRect();
-  const twR = tableWrap.getBoundingClientRect();
-  if (!rowR.height || !twR.width || rowR.bottom <= twR.top || rowR.top >= twR.bottom) return;
   const seg = (sg, def) => {
     const title = needTitle(it, sg) || def;
     const content = needSeg(it, sg);
@@ -17932,20 +18234,8 @@ function showNeedHover(cell, it){
     return `<div class="nh-seg" style="--need-font-scale:${needFontPercent(it,sg)/100}"><div class="nh-tt">${esc(title)}</div><div class="nh-bd">${bd}</div></div>`;
   };
   needHover.innerHTML = needOrder(it).map(sg=>seg(sg,needDefTitle(sg))).join("");
-  needHover.style.visibility = "hidden";
-  needHover.classList.add("show");
-  // 位置:永遠貼該列正下方(跟展開一致)。內容再高也不翻到列上方,避免遮住觸發列／表頭
-  needHover.style.width = Math.max(320, twR.width) + "px";
-  needHover.style.maxHeight = "";
-  needHover.style.overflow = "";
-  const narrow = (window.matchMedia && window.matchMedia("(max-width:860px)").matches) || twR.width < 860;
-  needHover.classList.toggle("stacked", narrow);
-  let left = Math.max(8, twR.left);
-  let top = rowR.bottom;
-  needHover.classList.remove("above");         // 內容再高也不翻上,避免遮住觸發列／表頭
-  needHover.style.left = left + "px";
-  needHover.style.top = top + "px";
-  needHover.style.visibility = "";
+  paintReadonlyNotes(needHover, it);
+  if (!placeNeedPreview(needHover, cell)) return;
   needHoverCell = cell;
 }
 function hideNeedHover(){
@@ -18659,6 +18949,7 @@ if(PropertyCore.local().currentSettings.tableColwVersion!==1)persistLocal({track
 const catBg = document.getElementById("catBg");
 const catListEl = document.getElementById("catList");
 const catNewEl = document.getElementById("catNew");
+bindPickerSearch(catNewEl,document.getElementById("catNewClear"));
 
 function managerCommunityList(source){
   const list=new Map();
@@ -21395,7 +21686,7 @@ function paintPropertyState(state){
     const attrs=active.field==='parkingCount'?'inputmode="numeric" maxlength="5000"':'maxlength="80"';
     return `<div class="fo-full-name"><div class="fo-full-name-row"><span class="fo-name-entry">
       <input class="fo-input" data-option-query autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" ${attrs}>
-      <button type="button" class="fo-name-clear" data-reset-query aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button>
+      <button type="button" class="fo-name-clear" data-reset-query aria-label="清空輸入" title="清空輸入">✕</button>
     </span></div></div>`;
   }
   function filterOptions(){
@@ -21530,11 +21821,13 @@ function paintPropertyState(state){
     const caseName=(active.cardOwner||tableFields().includes('name'))?(String(item.name||'').trim()||'未填案名'):'';
     menu.setAttribute('aria-label',caseName?label+' '+caseName:label);
     if(active.field!=='name' && !active.optionDraft)active.optionDraft={initiallyEmpty:current==='',raw:'',filter:false,picked:null,composing:false};
-    menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
+    menu.innerHTML=head(label,caseName)+(active.field==='name'?`<div class="fo-full-name"><label for="fieldFullName">編輯完整案名／戶別</label><div class="fo-full-name-row"><span class="fo-name-entry"><input id="fieldFullName" class="fo-input" data-full-name aria-label="編輯完整案名／戶別" value="${esc(active.fullNameDraft??String(item.name||''))}" placeholder="社區名稱／戶別" autocomplete="off"><button type="button" class="fo-name-clear" data-clear-name aria-label="清空輸入" title="清空輸入">✕</button></span></div></div>`:optionEntry(label))+`<div class="fo-values"><button type="button" class="fo-clear" data-clear aria-pressed="${!current}" aria-label="清空這筆${labels[active.field]}">—</button>`+
       active.options.map((opt,i)=>`<div class="fo-line"><button type="button" class="fo-option field-choice-ring" title="長按或按滑鼠右鍵調整順序" aria-keyshortcuts="Alt+ArrowDown" data-select="${i}" aria-pressed="${opt.name===current}"><span>${esc(opt.name)}</span></button>${colored.has(active.field)?`<button type="button" class="fo-color" data-color="${i}" title="${esc(appearanceTitle(opt.name))}" aria-label="${esc(appearanceTitle(opt.name))}"><span class="fo-dot${opt.hex&&opt.alpha?'':' none'}" style="--dot:${opt.hex||'#64748b'}"></span></button>`:''}<button type="button" class="fo-rename" data-rename="${i}" aria-label="重新命名 ${esc(opt.name)}"><span>重新命名</span></button><button type="button" class="fo-delete" data-delete-option="${i}" aria-label="刪除${labels[active.field]}選項「${esc(opt.name)}」"><span>刪除</span></button></div>`).join('')+
       '<p class="fo-name-empty" role="status" hidden></p></div><div class="fo-add"><div class="choice-footer-actions"><button type="button" class="fo-secondary" data-close-options>關閉</button>'+
       (active.field==='name'?'<button type="button" class="fo-primary" data-save-full-name>儲存</button>':'<button type="button" class="fo-primary" data-save-option>儲存</button>')+'</div></div><p class="fo-error" role="alert"></p>';
     window.CommunityShared?.decorateMenu(menu,item,active.field);
+    const query=menu.querySelector('[data-full-name],[data-option-query]');
+    bindPickerSearch(query,query.nextElementSibling);
     if(active.field==='name'){
       if(active.cardOwner)menu.querySelector('[data-save-full-name]').textContent='選擇';
       active.nameRows=null;filterNameOptions();
@@ -22095,12 +22388,13 @@ function paintPropertyState(state){
     event.stopPropagation();const b=event.target.closest('button');if(!b||!active)return;
     if(b.hasAttribute('data-close')||b.hasAttribute('data-close-options')){if(mobileFields.matches)dismissFieldLayer();else close();}
 
-    else if(b.hasAttribute('data-reset-query')){setOptionQuery('',true);menu.querySelector('[data-option-query]').focus({preventScroll:true});}
+    else if(b.hasAttribute('data-reset-query')){active.optionDraft.composing=false;setOptionQuery('',true);menu.querySelector('[data-option-query]').focus({preventScroll:true});}
     else if(b.hasAttribute('data-use-query')){
       setOptionQuery(active.optionDraft.raw.trim(),false);
       menu.querySelector('[data-save-option]').focus({preventScroll:true});
     }
     else if(b.hasAttribute('data-clear-name')){
+      active.nameComposing=false;
       const input=menu.querySelector('[data-full-name]');
       active.nameSuffix=active.nameSuffix??suffixOf(active.fullNameDraft);
       input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));active.clearedSearch=true;menu.querySelector('[data-save-full-name]').disabled=true;input.focus({preventScroll:true});
@@ -24633,6 +24927,8 @@ function paintPropertyState(state){
     const el = section?.querySelector(title ? '.nseg-t' : '.nseg-ed');
     const record = items.find(item => item.id === id);
     if (!el || !record) return null;
+    // The desktop temporary editor reuses the read-only heading and its siblings.
+    if (expansion.querySelector("mark.need-hit")) markNeedPanel(expansion, record, []);
     const original = title ? needTitle(record, sg) : needSeg(record, sg);
     if (!title) {
       el.classList.remove('needexp-view');
@@ -24673,6 +24969,7 @@ function paintPropertyState(state){
     }
     state.exp.classList.remove('editing');state.row?.classList.remove('exp-editing');
     state.el.blur();refreshNeedSummary(item, true);
+    if (state.exp.isConnected && !editMode) paintReadonlyNotes(state.exp, item);
     return true;
   }
   // Hook this before original commitLink() ONLY when lpNeed.ed === state.el.
@@ -26975,7 +27272,7 @@ bulkPicker.id='bulkFillPicker';
 bulkPicker.setAttribute('aria-labelledby','bulkFillTitle');
 bulkPicker.innerHTML=`<form><div class="fo-head"><span id="bulkFillTitle"></span><button data-dialog-close type="button" class="fo-close" data-dismiss aria-label="關閉" autofocus>×</button></div>
  <p class="fo-note" data-scope id="bulkFillScope"></p>
- <div class="bulk-name-search" hidden><button type="button" class="fo-name-clear" hidden aria-label="清空輸入" title="清空輸入"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2L14 14M14 2L2 14"/></svg></button></div>
+ <div class="bulk-name-search" hidden><button type="button" class="fo-name-clear" hidden aria-label="清空輸入" title="清空輸入">✕</button></div>
  <div class="bulk-list-frame"><div class="bulk-values" role="radiogroup" aria-labelledby="bulkFillTitle"></div>
  <span class="bulk-scroll-hint up bulk-scroll-up" aria-hidden="true" hidden></span><span class="bulk-scroll-hint down bulk-scroll-down" aria-hidden="true" hidden></span></div>
  <p class="bulk-name-hint" role="status" hidden></p>
@@ -27006,6 +27303,7 @@ function placeBulkPicker(){
 window.visualViewport?.addEventListener('resize',placeBulkPicker);
 window.visualViewport?.addEventListener('scroll',placeBulkPicker);
 const nameSearch=bulkPicker.querySelector('.bulk-name-search'),clearSearch=nameSearch.querySelector('button');
+bindPickerSearch(custom,clearSearch);
 const nameHint=bulkPicker.querySelector('.bulk-name-hint'),choiceFooter=choiceError.parentElement;
 const foldName=CommunityFields.foldOption;
 let nameDraft=null,bulkInitial=null;
@@ -27161,7 +27459,7 @@ function searchBulkNames(){
 custom.addEventListener('compositionstart',()=>{if(nameDraft){nameDraft.composing=true;applyChoice.disabled=true;}});
 custom.addEventListener('compositionend',()=>{if(nameDraft){nameDraft.composing=false;searchBulkNames();}});
 clearSearch.onclick=()=>{
- custom.value='';searchBulkNames();custom.focus({preventScroll:true});
+ nameDraft.composing=false;bulkComposing=false;custom.value='';searchBulkNames();custom.focus({preventScroll:true});
 };
 ChoiceOrder.bind(choices,'label.bulk-value:has(input[aria-keyshortcuts])',(line,block)=>{
   const d=nameDraft;
