@@ -6088,7 +6088,20 @@ function mergeLinkSettings(preferred,other,preferredTime,otherTime){
 function merge(local,remote,legacySource=false){
  const l=stateFromMain(local);
  if(!remote) return mainFrom(l);
- const r=stateFromMain(remote);
+ return mergeStates(l,stateFromMain(remote),legacySource);
+}
+// Scope the validated download to one read, one revision check and one merge.
+// Preserve the original bytes' values separately for the upload comparison.
+function prepareSyncMerge(remote){
+ const checked=stateFromMain(remote);
+ let available=remote.data.properties.every(row=>row?.id);
+ return local=>{
+  if(!available)return merge(local,remote);
+  available=false;
+  return mergeStates(stateFromMain(local),checked,false);
+ };
+}
+function mergeStates(l,r,legacySource){
  if(l.resetAt!==r.resetAt) return mainFrom(l.resetAt>r.resetAt?l:r);
  const del={...l.deleted};for(const k of Object.keys(r.deleted)) del[k]=Math.max(del[k]||0,r.deleted[k]);
  const map=new Map(l.items.map(x=>[x.id,x]));
@@ -6918,10 +6931,24 @@ function createStore(storage){
   readFeature(key){
    const values=current?.settings.communityFeatures?.values;
    return values&&Object.hasOwn(values,key)?clone(values[key]):undefined;
-  },get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked},unchangedOnFailure,get unknownFormat(){return unknownFormat}};
+  },
+  // Keep the validated store private. Opening a view should not copy the entire
+  // table just to inspect the preferences, deletion list or a revision number.
+  get currentDeleted(){return clone(current.deleted)},
+  get currentCats(){return clone(current.cats)},
+  get currentCatsTs(){return current.catsTs},
+  get currentSettingsTs(){return current.settingsTs},
+  get currentSignature(){return JSON.stringify(mainFrom(current))},
+  validatedHead(raw){
+   // Only a single, fully decoded head with stable IDs. Do not reuse a
+   // compaction result, a merged legacy generation or a pending journal.
+   return !blocked && raw && cleanHeads && !cleanHeads.packed && cleanHeads.oldHead===null &&
+    cleanHeads.head===raw && cleanHeads.state===cleanHeads.primaryState ? clone(cleanHeads.state) : null;
+  },
+  get naturalOrderIds(){return history.order.slice()},get current(){return current?clone(current):null},get currentSettings(){return current?clone(current.settings):null},get currentResetAt(){return current?.resetAt||0},get blocked(){return blocked},unchangedOnFailure,get unknownFormat(){return unknownFormat}};
 }
 
-const api={KEY,FIELDS,storageReason,checkImportRoom,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
+const api={KEY,FIELDS,storageReason,checkImportRoom,naturalOrder,emptyDistrictBars:defaultDistrictBars,communityFeatures,mergeCommunityFeatures,areaRangeFields,areaRanges,numericOrderFields,numericOrder,compareAreaDecimals,parkingCount,UNKNOWN_DUE,dueValue,setDueValue,recordFields,linkSlots,rebaseLinkSlots,price,tableDecimal,mainAreaSum,areaTrio,dependentArea,linkedArea,clearAreaSubtotal,areaValue,fontSize,noteOrder,draftValues,mergeDraft,deleteStamp,record,records,categories,settings,validateState,backup,fieldMerge,track,merge,prepareSyncMerge,mergeLegacy:(main,previous)=>merge(main,previous,true),stateWriteKey,restore,mainFrom,stateFromMain,createStore,clone,defaults,ready:false};
 if(typeof module==="object"&&module.exports) module.exports=api;
 root.PropertyCore=api;
 if(!root.document) return;
@@ -7060,7 +7087,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27A";
+const APP_VERSION = "2026.12.27B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7408,7 +7435,10 @@ function persistLocal(opts){
   opts=opts||{};
   if(!PropertyCore.ready || (window._saveBlocked && !opts.retry)) return false;
   try{
-    const previous=PropertyCore.local().current,shown=collectSettings();
+    const store=PropertyCore.local();
+    const verifySync=opts.verifyOnly && !opts.edit;
+    const previous=verifySync ? {settings:store.currentSettings,catsTs:store.currentCatsTs,settingsTs:store.currentSettingsTs} : store.current;
+    const shown=collectSettings();
     // Keep unpainted remote preferences; only changes made in this view count as local edits.
     const effective={...previous.settings};
     for(const [key,value] of Object.entries(shown)){
@@ -7443,7 +7473,7 @@ function persistLocal(opts){
     // view. Reuse only an exact match to both the visible and durable revisions.
     if(opts.verifyOnly && visiblePreferences && !window._pendingMerge && !PropertyCore.local().blocked &&
        JSON.stringify(shown)===JSON.stringify(visiblePreferences)){
-      const signature=propertySignature(previous);
+      const signature=verifySync ? store.currentSignature : propertySignature(previous);
       if(signature===propertySignature(proposed)){
         const heads=syncStorageSnapshot();
         if(heads.size===1 && heads.get(PropertyCore.KEY) &&
@@ -7476,7 +7506,7 @@ function saveTableEdit(id,field,finishedCell=false){
 }
 
 // 墓碑：被刪的 id → 刪除時間（雲端同步用，避免某台刪掉的資料被另一台又同步回來）
-function loadDeleted(){ return PropertyCore.local().current.deleted; }
+function loadDeleted(){ return PropertyCore.local().currentDeleted; }
 function saveDeleted(){return persistLocal()}
 function markDeleted(ids){
  const stored=PropertyCore.local().readLatest();
@@ -7499,7 +7529,7 @@ const DEFAULT_CATS = [
 ];
 const CAT_PALETTE = ["#0F7A5F","#2C68A6","#C2790B","#7A4F9E","#B4472E","#0E8A8A","#4A6B2A","#B03060"];
 const CATS_KEY = "community_table_v3_app_cats_v4";
-function loadCats(){ return PropertyCore.local().current.cats; }
+function loadCats(){ return PropertyCore.local().currentCats; }
 function saveCats(){ return persistLocal(); }
 let cats=loadCats();
 const LEGACY_PROPERTY_GROUPS = new Set(["大樓","商辦","店面","電梯別墅"]);
@@ -19432,8 +19462,8 @@ let syncConnected = false, syncEmail = null;
   // ---- persistence for auth flag + change timestamps ----
   function saveTs(kind, v){ if (storageOK){ try { localStorage.setItem("community_table_v3_app_"+kind+"_ts_v1", String(v)); } catch(e){} } }
   function loadTs(kind){ if (storageOK){ try { const v = parseInt(localStorage.getItem("community_table_v3_app_"+kind+"_ts_v1"),10); if (!isNaN(v)) return v; } catch(e){} } return 0; }
-  window.__catsTs = PropertyCore.local().current.catsTs || loadTs("cats");
-  window.__settingsTs = PropertyCore.local().current.settingsTs || loadTs("settings");
+  window.__catsTs = PropertyCore.local().currentCatsTs || loadTs("cats");
+  window.__settingsTs = PropertyCore.local().currentSettingsTs || loadTs("settings");
 
   const PROJECT="36377152787", AUTH_KEY="community_table_v3_app_gauth_v2_"+PROJECT,
         TOKEN_KEY="community_table_v3_app_gtoken_v2_"+PROJECT, OLD_AUTH="community_table_v3_app_gauth_v1";
@@ -19513,7 +19543,22 @@ let syncConnected = false, syncEmail = null;
   function gisReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
   function whenGis(cb){
     if (gisReady()){ cb(); return; }
-    let n = 0; const t = setInterval(function(){ if (gisReady()){ clearInterval(t); cb(); } else if (++n > 120){ clearInterval(t); } }, 100);
+    const script=document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    let timer,n=0,finished=false;
+    function check(){
+      if(finished)return;
+      clearTimeout(timer);
+      const ready=gisReady();
+      if(!ready && n<125){
+        timer=setTimeout(check,n++<5?20:100);
+        return;
+      }
+      finished=true;
+      script?.removeEventListener("load",check);
+      if(ready)cb();
+    }
+    script?.addEventListener("load",check);
+    check();
   }
   function requestToken(interactive){
     const session=snapshotSession.signal, account=syncEmail;
@@ -19693,10 +19738,10 @@ let syncConnected = false, syncEmail = null;
     const res=await dfetch("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media");
     const text=await res.text(); assertSyncSignal(signal);
     if(!text) throw new Error("雲端資料為空，已停止覆寫");
-    let data;
-    try{data=JSON.parse(text);PropertyCore.stateFromMain(data)}
-    catch(e){throw new Error("雲端資料格式不正確，已停止覆寫："+e.message)}
-    return data;
+    try{
+      const data=JSON.parse(text);
+      return {remote:data,mergeDownloaded:PropertyCore.prepareSyncMerge(data)};
+    }catch(e){throw new Error("雲端資料格式不正確，已停止覆寫："+e.message)}
   }
   async function upload(id,obj,signal = syncAbort?.signal){
     const res=await dfetch("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=version",{
@@ -19958,7 +20003,8 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     const before=syncStorageSnapshot();
     if(verifiedStorage && verifiedStorage.content===completedCheckContent && sameSyncSnapshot(verifiedStorage.entries,before))return true;
     verifiedStorage=null;
-    const saved=PropertyCore.createStore(localStorage).readLatest();
+    const known=before.size===1 && PropertyCore.local().validatedHead(before.get(PropertyCore.KEY));
+    const saved=known || PropertyCore.createStore(localStorage).readLatest();
     if(canonical(PropertyCore.mainFrom(saved))!==completedCheckContent || !sameSyncSnapshot(before,syncStorageSnapshot()))return false;
     verifiedStorage={content:completedCheckContent,entries:before};
     return true;
@@ -20203,7 +20249,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       while (tries < 3){
         tries++;
         const versionBefore=await readVersion();
-        const remote = await download(); assertRun();
+        const {remote,mergeDownloaded} = await download(); assertRun();
         if(!await stillCurrent(versionBefore)) continue;
         if(window.isTableBusy()){
           // A panel or selection may open while a verified, unchanged file is being read.
@@ -20227,7 +20273,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         }
         const local = buildLocal(!wasDirty && !dirty && !remoteChangePending && !window._saveBlocked);
         dirty = false;
-        const merged=mergeMain(local,remote);
+        const merged=mergeDownloaded(local);
         const localCanon = canonical(local);
         const mergedCanon = canonical(merged);
         if (mergedCanon !== localCanon){
@@ -20606,7 +20652,7 @@ function sameSyncSnapshot(a,b){
   return true;
 }
 function propertySignature(state){return JSON.stringify(PropertyCore.mainFrom(state));}
-let lastAppliedPropertySignature=propertySignature(PropertyCore.local().current);
+let lastAppliedPropertySignature=PropertyCore.local().currentSignature;
 function paintPropertyState(state){
  const signature=propertySignature(state);
  // Compare with the last visible state, not the store, which may already have received a remote edit.
@@ -20691,7 +20737,9 @@ function paintPropertyState(state){
  window.addEventListener("focus",queue);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)queue();});
  document.addEventListener("focusout",()=>{if(pending)queue(cardBase);});
- if(persistLocal())queue();
+ // Keep the initial cross-tab refresh. Reconcile edits as usual unless
+ // the visible and stored data match a single verified, stable revision.
+ if(persistLocal({verifyOnly:true}))queue();
 })();
 
 </script>
@@ -20708,7 +20756,7 @@ function paintPropertyState(state){
  const empty=()=>({version:1,values:{},clocks:{}});
  let lastError='',lastSignature='',scheduled=false,pending=null;
  function current(){return core.local().current;}
- function snapshot(){return clone(current().settings.communityFeatures?.values||{});}
+ function snapshot(){return core.local().currentSettings.communityFeatures?.values||{};}
  function read(section,fallback){if(!sections.includes(section))throw Error('未知的社區功能設定');const value=core.local().readFeature(section);return value===undefined?clone(fallback):value;}
  function refresh(reason='apply',orderTable=null,committed=null,painted=false){
   const state=committed||current(),signature=JSON.stringify([state.resetAt,state.settings.communityFeatures]);
@@ -20846,8 +20894,8 @@ function paintPropertyState(state){
   }catch(error){lastError=core.storageReason(error);if(typeof toast==='function')toast(lastError);return false;}
  }
  function write(section,value,changes,options){if(!sections.includes(section)){lastError='未知的社區功能設定';return false;}return transaction(values=>{values[section]=clone(value);},changes||[],options||{});}
- window.CommunityData={read,write,transaction,snapshot,refresh,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},get resetAt(){return current().resetAt;},get lastError(){return lastError;}};
- lastSignature=JSON.stringify([current().resetAt,current().settings.communityFeatures]);
+ window.CommunityData={read,write,transaction,snapshot,refresh,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},get resetAt(){return core.local().currentResetAt;},get lastError(){return lastError;}};
+ lastSignature=JSON.stringify([core.local().currentResetAt,core.local().currentSettings.communityFeatures]);
 })();
 
 </script>
