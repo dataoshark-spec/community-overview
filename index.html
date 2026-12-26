@@ -1138,7 +1138,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
   .thead-wrap th:last-child .th-flt.on .fmk:not(.sorted){top:5px;right:5px;}
   /* 關鍵字搜尋中(聚焦或已有文字):點亮「會被比對」的欄位標題,讓使用者知道搜尋範圍(到期日/連結/電話不在搜尋範圍故不亮) */
   .thead-wrap th .th-label{transition:color .15s;}
-  .table-wrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]) .th-label{color:var(--baseline-header-emphasis,#FFE08A);}
+  [data-theme="light"] #tableWrap.search-hint:has(thead.thead-wrap){--head-fill:#44545E;}
+  [data-theme="light"] .table-wrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]){background-color:#44545E;color:#F2F5F7;}
+  #tableWrap.search-hint th[data-col]:not([data-col="tel"]):not([data-col="del"]) .th-label{color:#FFE08A!important;}
   .fpanel{background:var(--card);width:100%;max-width:390px;max-height:80dvh;border-radius:20px;padding:15px 16px 16px;box-shadow:0 18px 50px rgba(22,34,42,.3);display:flex;flex-direction:column;}
   .fpanel-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:1.02rem;color:var(--ink);margin-bottom:8px;}
   .fpanel-head{gap:8px;}
@@ -2344,7 +2346,6 @@ dialog.need-order-mini{box-sizing:border-box;width:min(352px,100% - 24px);max-wi
   .ptable .duewrap [data-full-due="不確定"]{font-size:.75rem;font-weight:500;letter-spacing:normal;padding-inline:3px;}
 
   /* Silver surfaces use dark ink; the original control sizes and positions are untouched. */
-  [data-theme="light"]{--baseline-header-emphasis:#5D3900;}
   .add-obj:hover,.btn-primary:hover{background:#A4B2BA;color:#1B2930;}
   [data-theme="light"] .need-link,[data-theme="light"] .need-link-chip{color:var(--accent-deep);}
   .sort-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;}
@@ -7058,7 +7059,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.26A";
+const APP_VERSION = "2026.12.26B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
