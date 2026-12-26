@@ -7060,7 +7060,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.26D";
+const APP_VERSION = "2026.12.27A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7435,10 +7435,23 @@ function persistLocal(opts){
     if(visiblePreferences && effective.linkSlots===shown.linkSlots){
       effective.linkSlots=PropertyCore.rebaseLinkSlots(visiblePreferences.linkSlots,shown.linkSlots,previous.settings);
     }
-    const state=PropertyCore.local().commit({
+    const proposed={
       items,cats,deleted,settings:effective,resetAt:window._resetAt||0,
       catsTs:window.__catsTs||previous.catsTs,settingsTs:window.__settingsTs||previous.settingsTs
-    },{track:opts.track!==false,history:opts.track!==false,group:window.propertyUndo?.group(),edit:opts.edit});
+    };
+    // A sync-only read must not manufacture another history entry for a settled
+    // view. Reuse only an exact match to both the visible and durable revisions.
+    if(opts.verifyOnly && visiblePreferences && !window._pendingMerge && !PropertyCore.local().blocked &&
+       JSON.stringify(shown)===JSON.stringify(visiblePreferences)){
+      const signature=propertySignature(previous);
+      if(signature===propertySignature(proposed)){
+        const heads=syncStorageSnapshot();
+        if(heads.size===1 && heads.get(PropertyCore.KEY) &&
+           PropertyCore.local().readLatest("display",signature)===null &&
+           sameSyncSnapshot(heads,syncStorageSnapshot()))return true;
+      }
+    }
+    const state=PropertyCore.local().commit(proposed,{track:opts.track!==false,history:opts.track!==false,group:window.propertyUndo?.group(),edit:opts.edit});
     window.propertyUndo?.refresh();
     items=state.items;cats=state.cats;deleted=state.deleted;window._resetAt=state.resetAt;
     window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
@@ -19864,8 +19877,8 @@ let syncConnected = false, syncEmail = null;
   }
 
   // ---- main-file model + merge ----
-  function buildLocal(){
-    if(!persistLocal())throw new Error("本機資料尚未安全保存");
+  function buildLocal(verifyOnly=false){
+    if(!persistLocal({verifyOnly}))throw new Error("本機資料尚未安全保存");
     return localForSync();
   }
   function localForSync(){
@@ -19960,10 +19973,10 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function clearSyncCheck(){
     for(const id of ["listLed","coverLed","gDot"]){try{document.getElementById(id)?.classList.remove("sync-complete");}catch(_){}}
   }
-  function confirmSyncCheck(main){
+  function confirmSyncCheck(main,verifiedContent){
     remoteChangePending=false;
     checkedMainId=fileId;
-    try{completedCheckContent=canonical(main);completedCheckEmail=syncEmail;}
+    try{completedCheckContent=verifiedContent??canonical(main);completedCheckEmail=syncEmail;}
     catch(_){completedCheckContent=null;completedCheckEmail=null;clearSyncCheck();}
   }
   function updateSyncCheck(cls){
@@ -20212,7 +20225,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           setStatus("雲端資料損壞，請從快照還原", "warn");
           break;
         }
-        const local = buildLocal();
+        const local = buildLocal(!wasDirty && !dirty && !remoteChangePending && !window._saveBlocked);
         dirty = false;
         const merged=mergeMain(local,remote);
         const localCanon = canonical(local);
@@ -20222,7 +20235,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           else applyMerged(merged);
         }
         const needPush = !remote || mergedCanon !== canonical(remote);
-        if (!needPush){ lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged); break; }
+        if (!needPush){ lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged,mergedCanon); break; }
         merged.rev = ((remote && remote.rev) || 0) + 1; merged.lastWriteBy = deviceId; merged.updatedAt = Date.now();
         if(window.isTableBusy({includeRecentScroll:false})) throw new Error("editing_busy");
         if(!await stillCurrent(versionBefore)) continue;
