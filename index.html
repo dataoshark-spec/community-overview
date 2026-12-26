@@ -4871,6 +4871,7 @@ dialog#dataSafetyPanel.recovery-window .rescue-buttons button:focus-visible { ou
           <div class="sync-row"><span class="sync-k">帳號</span><span class="sync-v" id="gEmail">—</span></div>
           <div class="sync-row"><span class="sync-k">狀態</span><span class="sync-v"><span class="sync-dot" id="gDot"></span><span id="gStatus">—</span></span></div>
           <div class="sync-row"><span class="sync-k">上次同步</span><span class="sync-v" id="gLastSync">—</span></div>
+          <div hidden id="gRawProblem"><button type="button" class="s-btn" id="gRawExport">匯出雲端原始資料</button></div>
           <div class="set-actions">
             <button class="s-btn s-btn-primary" id="gSyncNow">立即同步</button>
             <button class="s-btn s-btn-danger" id="gDisconnect">解除連結</button>
@@ -5587,12 +5588,16 @@ function deleteStamp(updatedAt,prior,now){
  return Math.max(now==null?Date.now():now,(updatedAt||0)+1,(prior||0)+1);
 }
 
+function invalidIdentity(message){
+ throw Object.assign(new Error(message),{code:"ROW_ID"});
+}
 function record(r,index){
  if(!obj(r)) fail("第 "+(index+1)+" 筆物件格式不正確");
  if(own(r,"cust") || (!own(r,"name") && !own(r,"addr"))) fail("第 "+(index+1)+" 筆無法辨識為物件資料");
  const d={};
- d.id = r.id || ("import-"+(root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : Date.now().toString(36)+"-"+index+"-"+Math.random().toString(36).slice(2)));
- if(!safeId(d.id)) fail("第 "+(index+1)+" 筆物件識別碼不合法");
+ // Only the new-property actions issue IDs. A read must never create a new identity.
+ if(!own(r,"id")||!safeId(r.id))invalidIdentity("第 "+(index+1)+" 筆物件識別碼缺漏或格式不正確");
+ d.id=r.id;
  const fields=recordFields(r);
  for(const f of fields) d[f]= f==="noteOrder" ? noteOrder(r[f]) : f.startsWith("linkNone") ? linkNone(r[f]) : f==="price" ? price(r[f]) : f==="parkingCount" ? parkingCount(r[f]) : TABLE_DECIMALS.has(f) ? tableDecimal(r[f],f==="mainPlus"?10002:5000) : f.startsWith("noteFont") ? fontSize(r[f]) : text(r[f],f);
  if(r.dueUnknown!=null && typeof r.dueUnknown!=="boolean")fail("到期日不確定狀態不正確");
@@ -5617,7 +5622,11 @@ function records(list){
  if(!Array.isArray(list)) fail("物件清單格式不正確");
  if(list.length>5000) fail("物件超過 5000 筆上限");
  const seen=new Set();
- return list.map((r,i)=>{const d=record(r,i);if(seen.has(d.id)) fail("物件識別碼重複："+d.id);seen.add(d.id);return d});
+ return list.map((r,i)=>{
+  const d=record(r,i);
+  if(seen.has(d.id))invalidIdentity("第 "+(i+1)+" 筆物件識別碼重複");
+  seen.add(d.id);return d;
+ });
 }
 function categories(list){
  if(!Array.isArray(list) || list.length>200) fail("類別清單格式不正確");
@@ -6094,7 +6103,7 @@ function merge(local,remote,legacySource=false){
 // Preserve the original bytes' values separately for the upload comparison.
 function prepareSyncMerge(remote){
  const checked=stateFromMain(remote);
- let available=remote.data.properties.every(row=>row?.id);
+ let available=true;
  return local=>{
   if(!available)return merge(local,remote);
   available=false;
@@ -6479,9 +6488,6 @@ function createStore(storage){
   }
   let stableHead=true;
   function readState(value){
-   // Legacy imports without an id receive a fresh id in record(). Always
-   // run the normal importer on both generations for that case.
-   if(!Array.isArray(value?.items)||!value.items.every(row=>row?.id))stableHead=false;
    if(!source)return validateState(value);
    if(!obj(value)||value.app!==source.app)fail("先前版本的資料類型不正確");
    return validateState({...value,app:"community-table-v3"});
@@ -6490,7 +6496,17 @@ function createStore(storage){
    try{
     const p=JSON.parse(e.raw);
     if(startup&&(e.key===headKey?unknownVersion(p,6):unknownVersion(p,1)||unknownVersion(p?.state,6)))unknownFormat=true;
-    if(e.key===headKey){valid.push(readState(p));if(!source){headHistory=p.localHistory||null;seen=new Set(Array.isArray(p.appliedLocalEvents)?p.appliedLocalEvents:[]);}}
+    if(e.key===headKey){
+     valid.push(readState(p));
+     if(!source){
+      headHistory=p.localHistory||null;
+      seen=new Set(Array.isArray(p.appliedLocalEvents)?p.appliedLocalEvents:[]);
+      if(Array.isArray(p.recoveredLegacy)){
+       for(const r of p.recoveredLegacy)if(r&&typeof r.key==="string"&&typeof r.raw==="string"&&
+        (r.key===PREVIOUS_KEY||r.key.startsWith(PREVIOUS_KEY+":pending:")))replaced.push(r);
+      }
+     }
+    }
     else{
      if(!p||p.app!==pendingApp||p.version!==1||!p.state)fail("待合併資料格式不正確");
      valid.push(readState(p.state));
@@ -6503,13 +6519,23 @@ function createStore(storage){
   }
   if(startup&&unknownFormat)fail("無法確認本機資料版本");
   const unresolved=bad.filter(e=>!replaced.some(r=>r.key===e.key&&r.raw===e.raw));
-  if(unresolved.length&&!allowCorrupt)throw new Error("本機資料無法安全讀取："+unresolved[0].error.message);
+  if(unresolved.length&&!allowCorrupt)throw (unresolved.find(e=>e.error.code==="ROW_ID")||unresolved[0]).error;
+  let recoveredLegacy;
   let state=null;for(const s of valid)state=join(state,s);
   const primaryState=state;
   let oldHead;
   if(!source){
    // 只讀取舊主檔與尚未整併的修改。舊分頁無法覆寫 v6 的主檔或日誌。
    const prior=capture(allowCorrupt || !!primaryState,previousBatches[0],startup);
+   // v5 still contributes live edits. Never silently discard a batch with bad IDs.
+   // After a confirmed restore, ignore only the exact legacy bytes it superseded.
+   for(const e of prior.bad){
+    if(e.error.code!=="ROW_ID")continue;
+    const match=replaced.find(r=>r.key===e.key&&r.raw===e.raw);
+    if(match)(recoveredLegacy??=[]).push({key:e.key,raw:e.raw});
+    else if(allowCorrupt)unresolved.push(e);
+    else throw e.error;
+   }
    const previous=prior.state;
    stableHead=stableHead&&prior.stableHead&&!prior.bad.length;
    oldHead=headValue(prior.entries,previousBatches[0].key);
@@ -6533,7 +6559,7 @@ function createStore(storage){
    cleanHeads=textBase&&head&&primaryState&&stableHead&&!unresolved.length
      ?{head,oldHead,state,primaryState,history:clone(history)}:null;
   }
-  return {state,primaryState,entries,oldHead,stableHead,bad:unresolved,eventKeys:events.map(e=>e.key)};
+  return {state,primaryState,entries,oldHead,stableHead,recoveredLegacy,bad:unresolved,eventKeys:events.map(e=>e.key)};
  }
  function load(){
   if(current)return clone(current);
@@ -6558,7 +6584,7 @@ function createStore(storage){
    }
    current=capture(false,null,true).state||validateState({items:[],cats:defaults,deleted:{},settings:{}});
    return clone(current);
-  }catch(e){blocked=true;throw new Error("本機資料無法安全讀取："+e.message)}
+  }catch(e){blocked=true;if(e.code==="ROW_ID")throw e;throw new Error("本機資料無法安全讀取："+e.message)}
   finally{if(!blocked)failedReads=null}
  }
  function unchangedOnFailure(){
@@ -6605,7 +6631,7 @@ function createStore(storage){
     if(old&&(old.items.length!==snap.state.items.length||content(old)!==content(snap.state)))storage.setItem(KEY+":before-merge",JSON.stringify({app:"property-local-recovery",exportedAt:new Date().toISOString(),state:storageState(old)}));
    }
    const packed=batch?{...snap.state,items:batch.packed}:storageState(snap.state);
-   const head=JSON.stringify({...packed,localHistory:history,appliedLocalEvents:snap.eventKeys});
+   const head=JSON.stringify({...packed,localHistory:history,appliedLocalEvents:snap.eventKeys,recoveredLegacy:snap.recoveredLegacy});
    storage.setItem(KEY,head);
    buttons=null;
    if(snap.oldHead!==undefined)textBase={head,oldHead:snap.oldHead,state:snap.state};
@@ -6928,6 +6954,11 @@ function createStore(storage){
  }
  return {load,commit,commitMark,setFocusPreference,setVisibilityPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
   get historyHeads(){return clone({undo:history.undo.slice(-1),redo:history.redo.slice(-1)})},
+  checkForUpload(){
+   if(blocked)fail("資料需要先還原，已停止覆寫");
+   if(buttonSnapshot())return;
+   try{capture()}catch(e){blocked=true;throw e}
+  },
   readFeature(key){
    const values=current?.settings.communityFeatures?.values;
    return values&&Object.hasOwn(values,key)?clone(values[key]):undefined;
@@ -6979,7 +7010,7 @@ function panel(title,message,buttons){
  box.appendChild(card);box.focus();return box;
 }
 api.dismissPanel=()=>{const box=document.getElementById("dataSafetyPanel");if(box)box.remove();const app=document.getElementById("app");if(app)app.inert=false};
-api.showRecovery=()=>{
+api.showRecovery=error=>{
  root._storageCorrupt=true;
  api.ready=false;
  const app=document.getElementById("app");
@@ -7021,7 +7052,7 @@ api.showRecovery=()=>{
      typeof parsed.exportedAt==="string"&&Number.isFinite(Date.parse(parsed.exportedAt))))
     throw new Error("備份內沒有可辨識的物件資料，請重新選擇備份檔。");
   let checked;
-  try{checked=backup(parsed)}catch{throw new Error(invalid)}
+  try{checked=backup(parsed)}catch(e){if(e.code==="ROW_ID")throw e;throw new Error(invalid)}
   if(checked.items.length!==rows.length)throw new Error("備份資料的筆數不一致，請選擇其他備份檔。");
   return {
    count:checked.items.length,
@@ -7046,7 +7077,8 @@ api.showRecovery=()=>{
  const reason=store?.unknownFormat?"此版本無法確認本機資料格式，僅能匯出原始資料。請更新社區總覽。":
   !initial?"無法確認本機資料狀態，請檢查瀏覽器儲存權限後重新開啟。":"";
  return root.openRecoveryDialog({
-  appName:"社區總覽",maxBytes:15000000,reason,prepare:reason?null:prepare,
+  appName:"社區總覽",maxBytes:15000000,prepare:reason?null:prepare,
+  reason:reason||(error?.code==="ROW_ID"?"本機"+error.message+"。":""),
   exportRaw(){
    try{api.download(api.local().rawBackup(true),"社區總覽_原始資料救援.json")}
    catch{throw new Error("無法匯出完整原始資料，請檢查瀏覽器儲存及下載權限。")}
@@ -7069,7 +7101,7 @@ api.start=function(src){
  try{
   const embedded=document.getElementById(src);
   if(!embedded)throw new Error("內嵌程式遺失，請重新整理");
-  try{api.startup=api.local().load()}catch{return api.showRecovery()}
+  try{api.startup=api.local().load()}catch(e){return api.showRecovery(e)}
   api.ready=true;
   const script=document.createElement("script");script.textContent=embedded.textContent;
   document.body.appendChild(script);
@@ -7087,7 +7119,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27B";
+const APP_VERSION = "2026.12.27C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -19635,16 +19667,18 @@ let syncConnected = false, syncEmail = null;
     const o = Object.assign({}, opts, { signal: ac.signal });
     return fetch(url, o).then(function(res){ assertSyncSignal(ac.signal); return res; }).finally(function(){ clearTimeout(timer); });
   }
-  async function dfetch(url, opts, signal = syncAbort?.signal){
+  async function dfetch(url, opts, signal = syncAbort?.signal, beforeSend){
     assertSyncSignal(signal);
     const verify=()=>{assertSyncSignal(signal);if(!sameAccount())throw {error:"login_required"};};
     verify();const token=await ensureToken();verify();
     opts = opts || {}; opts.headers = Object.assign({}, opts.headers, { Authorization: "Bearer " + token });
+    beforeSend?.();
     let res = await tfetch(url, opts, undefined, signal); assertSyncSignal(signal);
     if (res.status === 401){
       if(accessToken===token){accessToken=null;clearGToken();}
       const t2=await ensureToken(); verify();
       opts.headers.Authorization="Bearer "+t2;
+      beforeSend?.();
       res=await tfetch(url,opts,undefined,signal); assertSyncSignal(signal);
     }
     if(!res.ok){ const error=new Error("Google 雲端回應失敗（"+res.status+"）"); error.httpStatus=res.status; throw error; }
@@ -19671,7 +19705,7 @@ let syncConnected = false, syncEmail = null;
     checking?.abort();
     snapshotSession.abort();
     snapshotSession = new AbortController();
-    fileId = null; lastVersion = null; remoteChangePending=false;
+    fileId = null; lastVersion = null; remoteChangePending=false; setRemoteProblem(null);
     lastLegacyStamp = null; lastBranchStamp = null; checkedMainId=null;
     verifiedStorage=null; completedCheckEmail=null; completedCheckContent=null;
   }
@@ -19741,11 +19775,19 @@ let syncConnected = false, syncEmail = null;
     try{
       const data=JSON.parse(text);
       return {remote:data,mergeDownloaded:PropertyCore.prepareSyncMerge(data)};
-    }catch(e){throw new Error("雲端資料格式不正確，已停止覆寫："+e.message)}
+    }catch(e){
+      if(e?.code==="ROW_ID")return {raw:text,problem:e.message};
+      throw new Error("雲端資料格式不正確，已停止覆寫："+e.message);
+    }
+  }
+  function guardMainWrite(){
+    if(remoteProblem || window._saveBlocked || PropertyCore.local().blocked)throw new Error("已暫停同步");
+    try{PropertyCore.local().checkForUpload()}
+    catch(e){window.onPropertyStorageError?.(e);throw e}
   }
   async function upload(id,obj,signal = syncAbort?.signal){
     const res=await dfetch("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=version",{
-      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}, signal);
+      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}, signal,id===fileId?guardMainWrite:null);
     const data=await res.json();assertSyncSignal(signal);if(!data.version)throw new Error("無法確認上傳結果");
     return data.version;
   }
@@ -19993,6 +20035,26 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   }
 
   // ---- status UI ----
+  let remoteProblem=null;
+  function setRemoteProblem(value){
+    if(!value&&!remoteProblem)return;
+    remoteProblem=value;
+    document.getElementById("gRawProblem").hidden=!value;
+    if(value){
+      remoteChangePending=true;
+      clearTimeout(pushTimer);pushTimer=null;syncRetryTimer=null;
+      setStatus(value.message,"warn");
+    }
+  }
+  document.getElementById("gRawExport").addEventListener("click",()=>{
+    const saved=remoteProblem;
+    if(!saved||saved.signal.aborted||needReauth||saved.session!==binding?.session||
+       saved.id!==fileId||saved.id!==binding.mainId||!sameAccount())return;
+    const url=URL.createObjectURL(new Blob([saved.raw],{type:"application/json"}));
+    const a=document.createElement("a");
+    a.href=url;a.download="社區總覽_雲端原始資料救援.json";
+    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),10000)}
+  });
   // completion-check-only:start
   // Display observer only: no writes, requests, timers or changes to sync state.
   let completedCheckContent=null,completedCheckEmail=null;
@@ -20033,7 +20095,10 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       if(canConfirmLocal()){
         complete=verifiedLocalContent();
       }
-    }catch(_){complete=false;}
+    }catch(e){
+      complete=false;
+      if(e?.code==="ROW_ID"&&!window._saveBlocked)queueMicrotask(()=>window.onPropertyStorageError?.(e));
+    }
     for(const id of ["listLed","coverLed","gDot"]){try{const el=document.getElementById(id);el?.classList.toggle("sync-complete",complete&&el.classList.contains("ok"));}catch(_){}}
   }
   function queueSyncCheck(){
@@ -20107,6 +20172,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     setLed(kind || "");
   }
   function refreshLed(){
+    if(remoteProblem&&!inFlight&&!window._saveBlocked)return setStatus(remoteProblem.message,"warn");
     let cls;
     if (syncConnected && !navigator.onLine) cls = "offline";
     else if (inFlight) cls = "busy";
@@ -20141,6 +20207,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function isSyncAuthError(e){ return e && (e.httpStatus === 401 || e.error === "access_denied" || e.error === "interaction_required" || e.error === "login_required"); }
   function isAbortError(e){ return e && (e.name === "AbortError" || e.message === "AbortError" || e.message === "token_timeout"); }
   function markNeedReauth(){
+    setRemoteProblem(null);
     needReauth = true; syncFailCount = 0; pollRecoveryPending = false; syncRetryTimer = null;
     clearTimeout(pushTimer); pushTimer = null;
     setStatus("需要重新連結", "warn"); window.renderSyncCard();
@@ -20153,11 +20220,11 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function bumpSyncFail(){
     syncFailCount = Math.min(syncFailCount + 1, SYNC_FAIL_MAX);
   }
-  function scheduleSyncRetry({tableBusy=false}={}){
+  function scheduleSyncRetry({tableBusy=false,manual=false}={}){
     clearTimeout(pushTimer);
     // Local interaction is not a network failure. Recheck readiness without increasing the backoff.
     const delay=tableBusy ? (window.isTableBusy({includeRecentScroll:false}) ? 800 : 220) : retryMs;
-    const timer = setTimeout(function(){ if (pushTimer === timer) pushTimer = null; if (syncRetryTimer === timer) syncRetryTimer = null; syncNow(); }, delay);
+    const timer = setTimeout(function(){ if (pushTimer === timer) pushTimer = null; if (syncRetryTimer === timer) syncRetryTimer = null; syncNow(false,manual); }, delay);
     pushTimer = timer; syncRetryTimer = timer;
     if(!tableBusy)retryMs = Math.min(retryMs * 2, 60000);
   }
@@ -20191,7 +20258,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     try{return await locks.request("community-table-v3-cloud-sync-v1",{ifAvailable:true},lock=>{
       entered=true;
       if(lock)return syncNowUnlocked(force,manual);
-      clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(force),2000);
+      clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(force,manual),2000);
       return {ok:false,reason:"busy"};
     });}catch(e){if(!entered)return syncNowUnlocked(force,manual);throw e;}
   }
@@ -20209,12 +20276,12 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         if (idle && alreadyVerified()) return { ok: true };
         if (inFlight) return { ok: false, reason: "busy" };
       } else {
-        clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(); }, 2000);
+        clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(false,manual); }, 2000);
         return { ok: false, reason: "busy" };
       }
     }
     const wasDirty = dirty;
-    if (window.isTableBusy()){ scheduleSyncRetry({tableBusy:true}); return { ok: false, reason: "busy" }; }
+    if (window.isTableBusy()){ scheduleSyncRetry({tableBusy:true,manual}); return { ok: false, reason: "busy" }; }
     pollRecoveryPending = false;
     checking?.abort();
     const thisRun = ++syncGen, runAccount=syncEmail;
@@ -20249,8 +20316,15 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       while (tries < 3){
         tries++;
         const versionBefore=await readVersion();
-        const {remote,mergeDownloaded} = await download(); assertRun();
+        if(remoteProblem?.version===versionBefore&&!manual)return {ok:false,reason:"remote_identity"};
+        const {remote,mergeDownloaded,problem,raw} = await download(); assertRun();
         if(!await stillCurrent(versionBefore)) continue;
+        if(problem){
+          setRemoteProblem({id:fileId,version:versionBefore,session:binding.session,signal:snapshotSignal,raw,
+            message:"雲端"+problem+"，已暫停同步。請先匯出雲端原始資料。"});
+          return {ok:false,reason:"remote_identity"};
+        }
+        setRemoteProblem(null);
         if(window.isTableBusy()){
           // A panel or selection may open while a verified, unchanged file is being read.
           // Finish this read without saving, repainting or applying a merge.
@@ -20306,10 +20380,13 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     } catch (e){
       if(thisRun !== syncGen || snapshotSignal!==snapshotSession.signal) return { ok:false, reason:"superseded" };
       dirty = dirty || wasDirty;
-      if(e?.handoff){
+      if(e?.code==="ROW_ID"){
+        window.onPropertyStorageError?.(e);
+        setStatus("本機物件識別碼異常，已暫停同步","warn");
+      } else if(e?.handoff){
         stopPolling();clearTimeout(pushTimer);needReauth=true;window.renderSyncCard();setStatus(e.message,"warn");
       } else if(e && e.message==="editing_busy"){
-        dirty=true;setStatus("編輯中，完成後同步","busy");scheduleSyncRetry({tableBusy:true});
+        dirty=true;setStatus("編輯中，完成後同步","busy");scheduleSyncRetry({tableBusy:true,manual});
       } else if (isSyncAuthError(e)){
         markNeedReauth();
       } else if (isAbortError(e)){
@@ -20451,7 +20528,12 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if(!validId(head.id))throw changed();
     const media=await stage("https://www.googleapis.com/drive/v3/files/"+head.id+"?alt=media");
     const remote=await media.json();check();
-    const state=PropertyCore.stateFromMain(remote);
+    let state;
+    try{state=PropertyCore.stateFromMain(remote)}
+    catch(e){
+      if(e.code==="ROW_ID")throw handoffError("雲端物件識別碼異常，已暫停同步。請保留本機備份。");
+      throw e;
+    }
     if(!remote.cats || !remote.settings || !remote.deleted || remote.__syncCorrupt ||
        remote.data.properties.length!==state.items.length || (created&&JSON.stringify(remote)!==JSON.stringify(main)))
       throw handoffError("主檔讀回核對未通過。已暫停同步，請保留本機備份。");
@@ -20552,7 +20634,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   // ---- wire buttons + init ----
   document.getElementById("gConnect").addEventListener("click", connect);
   document.getElementById("gDisconnect").addEventListener("click", disconnect);
-  document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(); });
+  document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(false,true); });
   document.getElementById("cloudBtn").addEventListener("click", async function(){
     if (!gisReady()){ toast("Google 服務尚未載入", "請稍候再試。"); return; }
     if(connecting||fileAction)return;
