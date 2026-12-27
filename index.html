@@ -658,6 +658,7 @@ async function openCommunityTarget(value,showOpenNotice=false){
     background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;
     white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;
     transition:background .15s ease,color .15s ease,border-color .15s ease;}
+  .tabs-row .tab{transition:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .tab:hover{border-color:var(--border-2);}
   #tabs .tab.active:is([data-district],[data-community-tab]),#catBg .manager-color{background:var(--district-tab-bg,#fff);color:var(--district-tab-ink,#000);border-color:var(--district-tab-border,#8A939C);}
   #tabs .tab.active:is([data-district],[data-community-tab]):focus-visible{outline:2px solid var(--ink-soft);outline-offset:-3px;}
@@ -7245,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27I";
+const APP_VERSION = "2026.12.27J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9949,7 +9950,15 @@ function updateVisibleRows(list,prior){
       if(end!==last){end.removeAttribute("data-end");last.setAttribute("data-end","");}
     }
   }
-  for(const row of prior.rows)if(!wanted.has(row.dataset.id))row.remove();
+  if(prior.restore){
+    table.tBodies[0].replaceChildren(...prior.restore);
+    prior.retainedRows=new Set(prior.restore);
+    prior.addedFields=addedFields;
+    observeTableRows();
+    queueTableDueFit();
+    return true;
+  }
+  for(const row of prior.rows)if(!wanted.has(row.dataset.id))detachShortcutNode(prior,row);
   let missing="";
   for(const item of list){
     const row=byId.get(item.id);
@@ -11815,6 +11824,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     return null;
   }
   function purgeDiscreetTargets(on){
+      if(on)clearShortcutReturn();
       // The inactive view may still contain old copy targets or telephone links.
       if (on){
         if (viewMode === "table"){
@@ -12169,7 +12179,11 @@ function patchVisibleCards(snapshot,list){
   const byId=new Map(cards.map(card=>[card.dataset.id,card])),wanted=new Set(list.map(item=>item.id));
   const kept=cards.filter(card=>wanted.has(card.dataset.id));
   if(list.filter(item=>byId.has(item.id)).some((item,i)=>item.id!==kept[i]?.dataset.id))return false;
-  for(const card of cards)if(!wanted.has(card.dataset.id))card.remove();
+  if(snapshot.restore){
+    cardsEl.replaceChildren(...snapshot.restore);
+    return true;
+  }
+  for(const card of cards)if(!wanted.has(card.dataset.id))detachShortcutNode(snapshot,card);
   let next=null;
   for(let i=list.length-1;i>=0;i--){
     const item=list[i],card=byId.get(item.id);
@@ -12411,6 +12425,7 @@ function syncSearchClear(){
   searchClearButton.classList.toggle("show",!!searchEl.value);
 }
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
+  if(!resumeTable?.shortcut)clearShortcutReturn();
   // This render will already consume the current value, e.g. on an immediate mode change.
   cancelSearchUpdate();
   closeTableMoreLinks();
@@ -12491,6 +12506,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
         ?recordsDelta(body,modeKey,list,resumeTable===filterRender):null;
       const prior=delta|| (membership?visibilitySnapshot():
         reusable&&resumeTable?.addedId?additionSnapshot(list,resumeTable.addedId,body,currentViewport):resumeTable);
+      if(prior?.shortcut&&reusable&&list.length)prior.restore=useShortcutReturn(prior,list,modeKey,true);
       renderTable(list,emptyText,modeOnly,reusable?prior:null);
       if(delta?.retainedRows&&resumeTable===filterRender&&body.isConnected)refreshFilterHead(body);
     }
@@ -12524,6 +12540,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       ?insertedCardKeys(list,resumeTable.newCard,currentViewport):null;
     const key=selectMode?null:insert?.after??tableContentKey(list,emptyText,currentViewport,true);
     const keyword=resumeTable===keywordRender;
+    if(resumeTable?.shortcut&&list.length)resumeTable.restore=useShortcutReturn(resumeTable,list,key,false);
     const reuseCardView=keyword||resumeTable===modeRender||resumeTable===settingsCardReturn||(!editMode&&(resumeTable===navigationRender||resumeTable===switchViewRender));
     if(!(reuseCardView&&key&&key===lastCardKey&&lastCardNode===cardsEl.firstElementChild)&&!patchVisibleCards(keyword&&list.length?visibilitySnapshot(true):resumeTable,list)&&!reorderCards(resumeTable?.cards,list)&&!addVisibleCard(list,key,resumeTable?.newCard,insert)&&!updateEditedCards(list,key)){
       renderCards(list,emptyText,resumeTable===switchViewRender);
@@ -12534,6 +12551,11 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
     if(resumeTable===keywordRender)discardFirstBody();
     else stageFirstBody(list);
   }
+  if(resumeTable?.remember?.nodes.size){
+    clearShortcutReturn();
+    shortcutReturn=resumeTable.remember;
+    shortcutExpiry=setTimeout(clearShortcutReturn,20000);
+  }else if(!activeDistrict&&!communityTab)clearShortcutReturn();
   syncTableMode();
   if(viewMode==="table")fitTableDueDates();
 }
@@ -12612,6 +12634,7 @@ function openList(cat, {unassignedOnly:restoreUnassigned, fromUnassignedShortcut
   requestAnimationFrame(updateLH);
 }
 function showCover(){
+  clearShortcutReturn();
   discardFirstBody();
   closeTableMoreLinks();
   /* search-help:start */ closeSearchHelp(); /* search-help:end */
@@ -12720,9 +12743,59 @@ function bindFilterTabScrolling(strip){
   },true);
 }
 bindFilterTabScrolling(filterTabStrip);
+// A shortcut changes membership. Take the old display key before changing the district.
+// Keep at most one bounded set of removed nodes for an immediate return to All.
+// Nothing is kept in the document or storage. Other renders and hiding the page drop it.
+let shortcutReturn=null,shortcutExpiry=0;
+function clearShortcutReturn(){
+  if(!shortcutReturn)return;
+  clearTimeout(shortcutExpiry);
+  shortcutReturn=null;
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearShortcutReturn();});
+window.addEventListener("pagehide",clearShortcutReturn);
+function shortcutSnapshot(){
+  if(websiteLookup||lookupWebUrl(searchEl.value)||shortcutFilters||unassignedOnly||currentCat||
+     selectMode||tselMode||openNeedId||pendingCards||window._pendingMerge||
+     window.isTableBusy({includeRecentScroll:false}))return null;
+  const table=viewMode==="table";
+  if((table?tableWrap:cardsEl).querySelector('[data-quick-edit],[aria-invalid="true"],.lp-run,.lp-done,.copied,.trow-removing,.duplicate-new,.history-highlight,.table-row-hover'))return null;
+  if(table&&(!trackedIds||trackedIds.length!==items.length||items.some((item,i)=>item.id!==trackedIds[i])))return null;
+  const prior=visibilitySnapshot(true);
+  if(!prior)return null;
+  const nodes=table?prior.rows:prior.visibilityCards;
+  if(table){
+    collectChangedRows(rowEdits.takeRecords());
+    if(nodes.some(row=>editedRows.has(row)))return null;
+  }
+  prior.shortcut=true;
+  if(shortcutReturn&&!searchEl.value&&!discreet.on&&table===shortcutReturn.table&&editMode===shortcutReturn.editMode)
+    prior.returnPool=shortcutReturn;
+  const key=table?lastModeTableKey:lastCardKey;
+  if(!activeDistrict&&!communityTab&&nodes.length<=320&&key.length<=1024*1024&&!searchEl.value&&!discreet.on){
+    prior.remember={key,table,editMode,nodes:new Map()};
+  }
+  return prior;
+}
+function useShortcutReturn(prior,list,key,table){
+  if(activeDistrict||communityTab)return null;
+  const saved=prior.returnPool;
+  if(!saved||saved.table!==table||saved.editMode!==editMode||saved.key!==key||!key)return null;
+  const nodes=new Map(saved.nodes);
+  for(const node of table?prior.rows:prior.visibilityCards)nodes.set(node.dataset.id,node);
+  const ordered=list.map(item=>nodes.get(item.id));
+  if(ordered.some(node=>!node)||new Set(ordered).size!==list.length)return null;
+  return ordered;
+}
+function detachShortcutNode(prior,node){
+  const pool=prior.remember||prior.returnPool;
+  if(pool&&(pool.nodes.size<320||pool.nodes.has(node.dataset.id)))pool.nodes.set(node.dataset.id,node);
+  node.remove();
+}
 filterTabStrip.parentElement.addEventListener("click",event=>{
   const button=event.target.closest('.tab');if(!button)return;
   flushEditing();if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
+  const prior=shortcutSnapshot();
   if (websiteLookup) searchEl.value = "";
   communityTab=button.dataset.communityTab||'';
   activeDistrict=button.dataset.district||'';
@@ -12731,7 +12804,7 @@ filterTabStrip.parentElement.addEventListener("click",event=>{
   shortcutFilters = null;
   currentCat = "";
   saveNav("list", currentCat);
-  applyFilter();
+  applyFilter(prior);
 });
 // Plain search changes row membership. Only URL lookup also changes individual cells.
 function refreshSearchResults(){
@@ -18681,6 +18754,7 @@ function restoreSettingsScroll(position){
 }
 document.getElementById("windowsFileSettings").hidden = !supportsWindowsFiles();
 function openSettings(trigger,fromPointer=false){
+  clearShortcutReturn();
   if(settingsView.classList.contains("active"))return;
   const fromList=listView.classList.contains("active");
   if(fromList){
