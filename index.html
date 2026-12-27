@@ -1152,7 +1152,9 @@ async function openCommunityTarget(value,showOpenNotice=false){
 :is(#fltBody .fopt-main,#choiceOrder .fo-order-row){align-items:center;line-height:1.5rem}
 #choiceOrder{color:var(--ink);background:var(--card);padding:0;width:min(390px,calc(100vw - 24px));max-width:none;max-height:88vh;max-height:88dvh;overflow:hidden;border:none;border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.24);margin:auto}
 #choiceOrder[open]{display:flex;flex-direction:column}
-#choiceOrder::backdrop{background:rgba(22,34,42,.36)}
+#choiceOrder::backdrop,#choiceOrderShade{background:rgba(22,34,42,.36)}
+#choiceOrderShade{position:fixed;inset:0;z-index:21000;touch-action:none;overscroll-behavior:none}
+#choiceOrder[data-layer]{position:fixed;inset:0;z-index:21001;overscroll-behavior:contain}
 #choiceOrder .fpanel-head{padding:10px 14px;margin:0;border-bottom:1px solid var(--line)}
 #choiceOrder .fo-order-list{font-size:.94rem;overscroll-behavior-y:none;padding:5px 10px;min-height:0;max-height:56vh;max-height:56dvh}
 #choiceOrder .fo-order-row{min-height:44px;cursor:grab;gap:4px;padding:0 4px}
@@ -6793,6 +6795,39 @@ function createStore(storage){
   if(next.items.some((row,i)=>i!==idx&&row!==latest.items[i]&&JSON.stringify(row)!==JSON.stringify(latest.items[i])))return null;
   return {idx,prior:{...latest,items:opts.newCard?[]:[latest.items[idx]]}};
  }
+ // An order-only transaction never edits rows. Reuse them only from the
+ // single validated head we just captured. A pending journal, legacy data,
+ // a concurrent revision or any change outside the catalog uses full commit.
+ function commitCatalogOrder(snap,latest,proposal){
+  if(!cleanHeads||latest!==cleanHeads.state||latest!==cleanHeads.primaryState||
+     snap.entries.length!==1||snap.entries[0].key!==KEY||snap.oldHead!==null||
+     latest.revision!==current?.revision||buttonSignature(latest)!==buttonSignature(current))return null;
+  const {communityFeatures:oldFeatures,...oldPrefs}=latest.settings;
+  const {communityFeatures:newFeatures,...newPrefs}=proposal.settings;
+  if(!newFeatures||JSON.stringify(oldPrefs)!==JSON.stringify(newPrefs)||
+     JSON.stringify({...proposal,settings:null})!==JSON.stringify({...latest,settings:null})||
+     COMMUNITY_SECTIONS.some(key=>key!=='catalogs'&&
+      (!same(oldFeatures?.values[key],newFeatures.values[key])||
+       !same(oldFeatures?.clocks[key],newFeatures.clocks[key]))))return null;
+  const previous={...latest,items:[]};
+  const edited=validateState({...proposal,items:[]});
+  if(same(edited.settings.communityFeatures?.values.catalogs,oldFeatures?.values.catalogs))return null;
+  edited.settingsTs=Math.max(Date.now(),latest.settingsTs+1);
+  if(edited.settings.linkSlots)trackSlotSettings(edited.settings,latest.settings,latest.settingsTs,edited.settingsTs);
+  // Preserve the usual settings merge, validation and conflict rules.
+  const saved=join(join(previous,previous),edited);
+  if(!same(saved.settings.deletedLinkSlots,latest.settings.deletedLinkSlots)||
+     !same(saved.settings.communityFeatures?.values.catalogs,edited.settings.communityFeatures?.values.catalogs)||
+     saved.settingsTs!==edited.settingsTs)return null;
+  saved.revision=latest.revision+1;
+  saved.items=latest.items;
+  // Catalog-only changes never add an item to the undo stack. Compaction
+  // rechecks the raw head and every journal before reusing these rows.
+  const batch={original:latest,packed:cleanHeads.packed||storageState(latest).items,
+   entries:new Map([[KEY,cleanHeads.head]]),history:cleanHeads.history};
+  const packet=writeJournal(saved,null,null,false,batch);
+  return saved.items.length<COMPACT_ROWS?JSON.parse(packet).state:clone(saved);
+ }
  function commit(next,opts){
   opts=opts||{};
   if(blocked&&!opts.recover)fail("資料需要先還原，已停止覆寫");
@@ -6833,6 +6868,10 @@ function createStore(storage){
    // Evaluate the entire batch against the same durable snapshot used for field tracking.
    next=opts.updateLatest(clone(latest));
    if(next===null){current=latest;return clone(current);}
+   if(opts.catalogOrder&&!opts.recover&&!opts.move&&opts.track!==false){
+    const saved=commitCatalogOrder(snap,latest,next);
+    if(saved)return saved;
+   }
    submitted=next.items;next=validateState(next);
   }
   const single=singleSubmission(next,latest,opts);
@@ -7069,10 +7108,19 @@ api.download=(value,name)=>{
 };
 function panel(title,message,buttons){
  let box=document.getElementById("dataSafetyPanel");
- if(!box){box=document.createElement("div");box.id="dataSafetyPanel";box.setAttribute("role","alertdialog");box.setAttribute("aria-modal","true");
+ if(!box){
+  const order=document.getElementById("choiceOrder");
+  const nested=order?.open && typeof order.showModal==="function";
+  box=document.createElement(nested?"dialog":"div");box.id="dataSafetyPanel";box.setAttribute("role","alertdialog");box.setAttribute("aria-modal","true");
   box.setAttribute("aria-labelledby","dataSafetyTitle");
   box.setAttribute("aria-describedby","dataSafetyDetail");
   document.body.appendChild(box);
+  if(nested){
+   order.dispatchEvent(new Event("storagewarning"));
+   box.style.cssText="margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box";
+   box.addEventListener("cancel",e=>e.preventDefault());
+   box.showModal();
+  }
  }
  const app=document.getElementById("app");if(app)app.inert=true;
  box.tabIndex=-1;box.replaceChildren();
@@ -7087,7 +7135,7 @@ function panel(title,message,buttons){
  }
  box.appendChild(card);box.focus();return box;
 }
-api.dismissPanel=()=>{const box=document.getElementById("dataSafetyPanel");if(box)box.remove();const app=document.getElementById("app");if(app)app.inert=false};
+api.dismissPanel=()=>{const box=document.getElementById("dataSafetyPanel");if(box){box.close?.();box.remove();}const app=document.getElementById("app");if(app)app.inert=false};
 api.showRecovery=error=>{
  root._storageCorrupt=true;
  api.ready=false;
@@ -7197,7 +7245,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27H";
+const APP_VERSION = "2026.12.27I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9028,14 +9076,53 @@ const ChoiceOrder=(()=>{
   dialog.id='choiceOrder';dialog.setAttribute('aria-labelledby','choiceOrderTitle');
   dialog.innerHTML='<div class="fpanel-head"><span id="choiceOrderTitle" data-order-title></span><button class="fx" type="button" aria-label="關閉排序" data-dismiss>×</button></div>'+
     '<div class="fo-order-list"></div><div role="alert"></div><div class="fpanel-foot"><button type="button" class="cal-fbtn cal-clear" data-dismiss>取消</button><button type="button" class="cal-fbtn cal-today" data-order-save>完成</button></div>';
-  document.body.append(dialog);
+  const shade=document.createElement('div');
+  shade.id='choiceOrderShade';shade.hidden=true;shade.setAttribute('aria-hidden','true');
+  document.body.append(shade,dialog);
+  let returnTo=null;
+  dialog.addEventListener("storagewarning",()=>{
+    cancelRowPress();clearPressedRow();swipe=null;drag?.();
+  });
+  function guardFocus(e){
+    if(shade.hidden||!dialog.open||dialog.contains(e.target)||document.getElementById("dataSafetyPanel"))return;
+    e.stopImmediatePropagation();
+    dialog.querySelector('button').focus({preventScroll:true});
+  }
+  function stopOutside(e){
+    if(shade.hidden||dialog.contains(e.target)||e.target.closest?.("#dataSafetyPanel"))return;
+    if(e.cancelable)e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  function showOrder(){
+    if(viewMode!=='table'||!('closedBy' in dialog)||document.querySelector(':modal')||document.fullscreenElement){
+      dialog.showModal();return;
+    }
+    returnTo=document.activeElement;
+    shade.hidden=false;
+    dialog.setAttribute('data-layer','');dialog.setAttribute('aria-modal','true');
+    dialog.closedBy='closerequest';
+    window.addEventListener('focusin',guardFocus,true);
+    window.addEventListener('wheel',stopOutside,{capture:true,passive:false});
+    window.addEventListener('contextmenu',stopOutside,true);
+    dialog.show();
+  }
+  function hideOrder(){
+    if(shade.hidden){dialog.close();return;}
+    window.removeEventListener('focusin',guardFocus,true);
+    window.removeEventListener('wheel',stopOutside,true);
+    window.removeEventListener('contextmenu',stopOutside,true);
+    dialog.close();shade.hidden=true;
+    dialog.removeAttribute('data-layer');dialog.removeAttribute('aria-modal');dialog.removeAttribute('closedby');
+    const restore=returnTo;returnTo=null;
+    if(restore?.isConnected&&restore!==document.body&&restore!==document.activeElement)restore.focus({preventScroll:true});
+  }
   const list=dialog.querySelector('.fo-order-list'),alert=dialog.querySelector('[role=alert]');
   let session=null,drag=null,press=null,swipe=null;
   function stopPress(){if(press)clearTimeout(press.timer);press=null;}
   function dismiss(){
     if(!session)return;
     window.removeEventListener('touchmove',orderTouch,true);
-    cancelRowPress();clearPressedRow();drag?.();drag=null;session=null;swipe=null;dialog.close();list.replaceChildren();
+    cancelRowPress();clearPressedRow();drag?.();drag=null;session=null;swipe=null;hideOrder();list.replaceChildren();
   }
   let touchDone=null;
   function complete(event){
@@ -9069,7 +9156,7 @@ const ChoiceOrder=(()=>{
       }
       frag.append(row);
     }
-    list.replaceChildren(frag);dialog.showModal();list.scrollTop=0;
+    list.replaceChildren(frag);showOrder();list.scrollTop=0;
     const active=list.children[Math.max(0,values.indexOf(focus))];
     active.querySelector('button').focus({preventScroll:true});active.scrollIntoView({block});
   }
@@ -9143,10 +9230,14 @@ const ChoiceOrder=(()=>{
   dialog.oncancel=e=>{e.preventDefault();dismiss();};
   // Keep nested interactions away from the outside-click and Escape handlers of the owner.
   window.addEventListener('click',e=>{
-    if(!session)return;
+    if(!session||e.target.closest?.("#dataSafetyPanel"))return;
     e.stopImmediatePropagation();
     const b=e.target.closest('button');
-    if(!dialog.contains(e.target)){e.preventDefault();return;}
+    if(!dialog.contains(e.target)){
+      e.preventDefault();
+      if(e.target===shade&&!drag)dismiss();
+      return;
+    }
     if(b?.hasAttribute('data-dismiss'))dismiss();
     else if(b?.hasAttribute('data-order-save'))complete(e);
     else if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();}
@@ -9154,7 +9245,21 @@ const ChoiceOrder=(()=>{
   window.addEventListener('keydown',e=>{
     if(!session)return;
     e.stopImmediatePropagation();
+    const warning=document.getElementById('dataSafetyPanel');
+    if(warning){
+      if(e.key==='Tab')trapFocusKey(e,warning);
+      if(e.key==='Escape')e.preventDefault();
+      return;
+    }
     if(e.key==='Escape'){e.preventDefault();if(drag)drag();else dismiss();return;}
+    if(e.key==='Tab'&&!shade.hidden){
+      const nodes=dialog.querySelectorAll('button:not([disabled])');
+      const first=nodes[0],last=nodes[nodes.length-1];
+      if(e.target===(e.shiftKey?first:last)||!dialog.contains(e.target)){
+        e.preventDefault();(e.shiftKey?last:first).focus({preventScroll:true});
+      }
+      return;
+    }
     const row=e.target.closest('.fo-order-row');
     if(row&&!drag&&['ArrowUp','ArrowDown'].includes(e.key)){
       e.preventDefault();const i=Array.from(list.children).indexOf(row);move(i,i+(e.key==='ArrowUp'?-1:1));
@@ -9206,13 +9311,13 @@ const ChoiceOrder=(()=>{
   window.addEventListener('blur',()=>{cancelRowPress();clearPressedRow();swipe=null;});
   // A gesture belongs to the current dialog only. Never turn a scroll or grip drag into Back.
   function orderTouch(e){
-    if(!session)return;
+    if(!session||e.target.closest?.("#dataSafetyPanel"))return;
     const type=e.type;
     e.stopImmediatePropagation();
     clearPressedRow();
     // The finger opening this dialog belongs to the picker underneath.
     // Suppress only that release, which can otherwise click a new footer button.
-    if(type==='touchend'&&!dialog.contains(e.target)){
+    if(type==='touchend'&&e.target!==shade&&!dialog.contains(e.target)){
       if(e.cancelable)e.preventDefault();
       return;
     }
@@ -9294,7 +9399,7 @@ function persistChoiceOrder(field,values,refresh,valid){
     },[],{resetAt:epoch,catalogBase:signature,checkLatest(latest){
       if(JSON.stringify(latest.settings.communityFeatures?.values.catalogs??null)!==signature)
         throw Error('選項已更新，請取消排序並關閉選單後重開。');
-    },orderSave:true,managerOrder:true,orderTable:table,choiceCommit:true});
+    },orderSave:true,managerOrder:true,orderTable:table,choiceCommit:true,catalogOrder:true});
     if(!ok)return CommunityData.lastError||'選項順序尚未儲存，請再試一次。';
     refresh(order);
   };
@@ -21291,12 +21396,13 @@ function paintPropertyState(state){
   try{
    if(typeof mutator!=='function'||!Array.isArray(changes))throw Error('社區資料變更格式不正確。');
    const cardOnly=options.newCard&&!options.rowAlreadyPlaced&&!options.orderSave&&!options.managerCats;
+   const catalogOrder=options.catalogOrder===true&&options.orderSave&&!changes.length&&!options.managerCats;
    const base=cardOnly?{resetAt:core.local().currentResetAt,settings:core.local().currentSettings}:current();
    const baseFeatures=options.baseFeatures?clone(options.baseFeatures):clone(base.settings.communityFeatures?.values||{});
    const proposed=clone(baseFeatures),result=mutator(proposed);if(result===false)return false;
    // Place a newly named unit in the same transaction as the record itself.
    // The table can initially create a blank row, then save its name separately.
-   const sourceItems=options.newCard&&options.baseItems?options.baseItems:clone(options.baseItems||items),sourceById=new Map(sourceItems.map(item=>[item.id,item]));
+   const sourceItems=catalogOrder?items:options.newCard&&options.baseItems?options.baseItems:clone(options.baseItems||items),sourceById=new Map(sourceItems.map(item=>[item.id,item]));
    const submitted=changes.map(item=>clone(item));
    const arrivals=submitted.filter(row=>unitAddress(row)&&!unitAddress(sourceById.get(row.id)));
    if(arrivals.length){
@@ -21347,6 +21453,7 @@ function paintPropertyState(state){
    const appendOnly=cardOnly&&!pending&&!options.checkLatest&&submitted.length===1&&
      submitted[0].id===options.newCard&&!sourceById.has(options.newCard);
    const state=core.local().commit(null,{newName:options.newName,newCard:options.newCard,
+    catalogOrder:catalogOrder&&changedSections.length===1&&changedSections[0]==='catalogs',
     appendAgainst:appendOnly?lastAppliedPropertySignature:null,
     history:true,group:options.batchGroup||window.propertyUndo?.group(),updateLatest(latest,verifiedSignature){
     if(latest.resetAt!==expected){const error=Error('資料已完整還原，請關閉並重新開啟這個設定。');error.code='PROPERTY_RESET';throw error;}
@@ -21380,6 +21487,7 @@ function paintPropertyState(state){
      feature.values[key]=clone(proposed[key]);feature.clocks[key]=Math.max(Date.now(),(feature.clocks[key]||0)+1,(baseClocks[key]||0)+1);
     }
     if(changedSections.length)latest.settings.communityFeatures=core.communityFeatures(feature);
+    if(catalogOrder)return latest;
     const latestById=new Map(latest.items.map(item=>[item.id,item]));
     for(const submittedItem of submitted){
      const before=sourceById.get(submittedItem.id),now=latestById.get(submittedItem.id);
@@ -21401,7 +21509,7 @@ function paintPropertyState(state){
    window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
    visiblePreferences=core.clone(collectSettings());
    if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
-   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null,options.newCard&&managerCurrent?state:null);
+   refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null,(options.newCard&&managerCurrent)||(catalogOrder&&localOrderOnly)?state:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
    window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);
    window.scheduleSync?.({choiceCommit:options.choiceCommit===true});
@@ -21934,11 +22042,33 @@ function paintPropertyState(state){
     const selected=opts[Number(button.dataset.select)]?.name;
     const values=opts.map(o=>o.name);
     if(!selected||!catalogFresh())return;
-    const commit=persistChoiceOrder(field,values,()=>{
+    const commit=persistChoiceOrder(field,values,order=>{
       refreshCatalogs();if(active!==session)return;
       active.catalogBase=JSON.stringify(catalogs);
-      const top=menu.querySelector('.fo-values').scrollTop;
-      showMenu();menu.querySelector('.fo-values').scrollTop=top;
+      const panel=menu.querySelector('.fo-values'),top=panel.scrollTop;
+      const d=active.optionDraft,rows=d?.rows;
+      const next=options(field);
+      const indexed=new Map(rows?.map(row=>[row.name,row]));
+      const original=items.find(row=>row.id===active.id);
+      if(field!=='name'&&original&&valueOf(original,field)===d?.original&&rows?.length===order.length&&
+          next.length===order.length&&next.every((opt,i)=>opt.name===order[i]&&indexed.get(opt.name)?.line.parentElement===panel)){
+        active.options=next;
+        d.rows=order.map(name=>indexed.get(name));
+        const end=panel.querySelector('.fo-name-empty');
+        let cursor=end;
+        for(let i=d.rows.length-1;i>=0;i--){
+          const {line,button}=d.rows[i];
+          if(button.dataset.select!==String(i)){
+            button.dataset.select=i;
+            for(const attr of ['data-color','data-rename','data-delete-option'])line.querySelector('['+attr+']')?.setAttribute(attr,i);
+          }
+          if(line.nextElementSibling!==cursor)panel.insertBefore(line,cursor);
+          cursor=line;
+        }
+        filterOptions();panel.scrollTop=top;
+      }else{
+        showMenu();menu.querySelector('.fo-values').scrollTop=top;
+      }
     },()=>active===session&&catalogFresh());
     ChoiceOrder.open(field,values,commit,selected,block);
   }
@@ -22574,7 +22704,7 @@ function paintPropertyState(state){
   tint.addEventListener('input',event=>{if(!draft)return;if(!draft.alpha&&(event.target.hasAttribute('data-field-tint-color')||event.target.hasAttribute('data-hex')&&/^#[a-f0-9]{6}$/i.test(event.target.value)))draft.alpha=20;if(event.target.type==='range')draft.alpha=Number(event.target.value);else if(event.target.hasAttribute('data-field-tint-color'))draft.hex=event.target.value;else if(event.target.hasAttribute('data-hex')){if(!/^#[a-f0-9]{6}$/i.test(event.target.value))return;draft.hex=event.target.value;}updateTint();});
   document.addEventListener('click',event=>{
     if(event.target===shade){event.preventDefault();event.stopImmediatePropagation();if(active)dismissFieldLayer();return;}
-    if(event.composedPath().includes(menu)||event.composedPath().includes(tint))return;
+    if(event.target.closest?.('#dataSafetyPanel')||event.composedPath().includes(menu)||event.composedPath().includes(tint))return;
     if(window.DesktopQuickEdit?.current?.kind==='option'&&event.target.closest('#communityDefaultsBg'))return;
     const cell=event.target.closest('.tcell[data-field]');
     if(cell&&tableWrap.contains(cell)&&editMode&&!tselMode&&!cell.closest('.exp-open')&&fields.includes(cell.dataset.field)&&(!tCellIsEditing(cell)||addedNameClick(cell,event))){
