@@ -7197,7 +7197,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27G";
+const APP_VERSION = "2026.12.27H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -8455,7 +8455,7 @@ function persistColumnFilterEdit(){
   if(viewMode!=="table" || listFilters()!==regularFilters)return;
   const values=serializeColFilterState();
   if(visiblePreferences && Object.keys(values).every(k=>JSON.stringify(values[k])===JSON.stringify(visiblePreferences[k])))return;
-  if(persistLocal())window.scheduleSync?.();
+  if(persistLocal())window.scheduleSync?.({choiceCommit:true,filterEdit:true});
 }
 function saveColFilterState(filters = listFilters()){
   if (!storageOK || filters !== regularFilters) return;
@@ -9273,7 +9273,7 @@ function reconcileFilterValue(field,from,to){
       if(filters===regularFilters)changed=true;
     }
   }
-  if(changed){saveColFilterState(regularFilters);onLocalChange('settings');}
+  if(changed){saveColFilterState(regularFilters);onLocalChange('settings',{choiceCommit:true});}
 }
 function persistChoiceOrder(field,values,refresh,valid){
   const epoch=window._resetAt||0,prior=CommunityData.read('catalogs',null);
@@ -9294,7 +9294,7 @@ function persistChoiceOrder(field,values,refresh,valid){
     },[],{resetAt:epoch,catalogBase:signature,checkLatest(latest){
       if(JSON.stringify(latest.settings.communityFeatures?.values.catalogs??null)!==signature)
         throw Error('選項已更新，請取消排序並關閉選單後重開。');
-    },orderSave:true,managerOrder:true,orderTable:table});
+    },orderSave:true,managerOrder:true,orderTable:table,choiceCommit:true});
     if(!ok)return CommunityData.lastError||'選項順序尚未儲存，請再試一次。';
     refresh(order);
   };
@@ -9314,7 +9314,7 @@ function sortFilterValues(row,block){
     const body=document.getElementById('fltBody'),top=body.scrollTop;renderFltBody(document.querySelector('#fltSearch input')?.value||'');body.scrollTop=top;
   };
   const commit=sharedChoiceFields.has(f)?persistChoiceOrder(f,values,refresh,()=>fltField===f):
-    order=>{ensureFltOrder()[f]=order;saveFltOrder();onLocalChange('settings');refresh();};
+    order=>{ensureFltOrder()[f]=order;saveFltOrder();onLocalChange('settings',{choiceCommit:true});refresh();};
   ChoiceOrder.open(f,values,commit,activeValue,block);
 }
 ChoiceOrder.bind(document.getElementById('fltBody'),'.fopt-draggable',sortFilterValues);
@@ -13961,7 +13961,7 @@ function deleteCardChoice(button,name){
         for(const key of ['catalogs','locations','orders','districtBars','districtTabs']){
           if(Object.hasOwn(plan.features,key))features[key]=plan.features[key];
         }
-      },plan.changes,{resetAt:base.resetAt,baseItems:base.items,baseFeatures:base.features,
+      },plan.changes,{choiceCommit:true,resetAt:base.resetAt,baseItems:base.items,baseFeatures:base.features,
         checkLatest(latest){
           if(JSON.stringify(latest.items)!==JSON.stringify(base.items)||
              JSON.stringify(latest.settings.communityFeatures?.values||{})!==JSON.stringify(base.features))
@@ -14019,7 +14019,7 @@ function manageChoice(button,oldName){
       const entry=catalog.find(option=>option.name===oldName);
       if(entry)entry.name=name;else catalog.push({name});
       CommunityFields.renameGroupSettings(features,field,oldName,name);
-    },changes,{resetAt:base.resetAt,baseItems:base.items,baseFeatures:base.features,checkLatest(latest){
+    },changes,{choiceCommit:true,resetAt:base.resetAt,baseItems:base.items,baseFeatures:base.features,checkLatest(latest){
       if(JSON.stringify(latest.items)!==JSON.stringify(base.items)||JSON.stringify(latest.settings.communityFeatures?.values||{})!==JSON.stringify(base.features))throw Error("選項或物件已更新，請重新開啟選單確認。");
     }});
     if(!ok){feedback.textContent=CommunityData.lastError;return;}
@@ -19937,12 +19937,40 @@ let syncConnected = false, syncEmail = null;
   // expose touch/schedule hooks (called from mutation sites)
   window.touchCats = function(){ window.__catsTs = Date.now(); saveTs("cats", window.__catsTs); };
   window.touchSettings = function(){ window.__settingsTs = Date.now(); saveTs("settings", window.__settingsTs); };
-  window.onLocalChange = function(kind){ if(window._saveBlocked)return; if(kind==="cats")window.touchCats();if(kind==="settings")window.touchSettings(); if(!persistLocal())return; window.scheduleSync(); };
+  window.onLocalChange = function(kind,options){ if(window._saveBlocked)return; if(kind==="cats")window.touchCats();if(kind==="settings")window.touchSettings(); if(!persistLocal())return; window.scheduleSync(options); };
   let pushTimer = null;
   let dirty = false;
-  window.scheduleSync = function({finishedCell=false}={}){
+  // Only a completed option operation may sync its durable revision behind a
+  // picker. A later save replaces this permission. Never collect a form here.
+  let pendingChoice=null;
+  function choiceReady(ticket){
+    return ticket && ticket===pendingChoice && !window._saveBlocked && !window._pendingMerge &&
+      !remoteProblem && !(formConflict && modalBg.classList.contains('open')) &&
+      !PropertyCore.local().blocked && !needOrderBusy && !isNeedExpEditing() &&
+      !document.querySelector('.tcell[aria-invalid="true"],#dataSafetyPanel');
+  }
+  function readChoice(ticket){
+    if(!choiceReady(ticket))throw new Error("editing_busy");
+    const entries=syncStorageSnapshot();
+    const known=entries.size===1 && PropertyCore.local().validatedHead(entries.get(PropertyCore.KEY));
+    const saved=known || PropertyCore.createStore(localStorage).readLatest();
+    if(propertySignature(saved)!==ticket.signature || !sameSyncSnapshot(entries,syncStorageSnapshot())){
+      if(ticket===pendingChoice)pendingChoice=null;
+      throw new Error("editing_busy");
+    }
+    ticket.entries=entries;
+    return PropertyCore.mainFrom(saved);
+  }
+  function checkChoice(ticket){
+    if(!ticket)return;
+    if(!choiceReady(ticket))throw new Error("editing_busy");
+    // A journal may have been compacted meanwhile. Accept identical content only.
+    if(!sameSyncSnapshot(ticket.entries,syncStorageSnapshot()))readChoice(ticket);
+  }
+  window.scheduleSync = function({finishedCell=false,choiceCommit=false,filterEdit=false}={}){
     if(window._saveBlocked || !PropertyCore.ready)return;
     dirty = true; clearSyncCheck();
+    pendingChoice=choiceCommit && syncConnected ? {signature:PropertyCore.local().currentSignature} : null;
     if(!syncConnected)return;
     refreshLed(); clearTimeout(pushTimer);
     // Only committed cells use the short delay. Keep batching notes and other ongoing input.
@@ -19952,7 +19980,7 @@ let syncConnected = false, syncEmail = null;
       if(inFlight){pushTimer=setTimeout(pushPending,300);return;}
       syncNow();
     }
-    pushTimer=setTimeout(pushPending,finishedCell && !syncFailCount ? 300 : 1500);
+    pushTimer=setTimeout(pushPending,(finishedCell || (choiceCommit && !filterEdit)) && !syncFailCount ? 300 : 1500);
   };
 
   // ---- GIS token flow ----
@@ -20089,7 +20117,7 @@ let syncConnected = false, syncEmail = null;
     checking?.abort();
     snapshotSession.abort();
     snapshotSession = new AbortController();
-    fileId = null; lastVersion = null; remoteChangePending=false; setRemoteProblem(null);
+    fileId = null; lastVersion = null; pendingChoice=null; remoteChangePending=false; setRemoteProblem(null);
     lastLegacyStamp = null; lastBranchStamp = null; checkedMainId=null;
     verifiedStorage=null; completedCheckEmail=null; completedCheckContent=null;
   }
@@ -20169,9 +20197,9 @@ let syncConnected = false, syncEmail = null;
     try{PropertyCore.local().checkForUpload()}
     catch(e){window.onPropertyStorageError?.(e);throw e}
   }
-  async function upload(id,obj,signal = syncAbort?.signal){
+  async function upload(id,obj,signal = syncAbort?.signal,beforeWrite){
     const res=await dfetch("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=version",{
-      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}, signal,id===fileId?guardMainWrite:null);
+      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}, signal,id===fileId?()=>{guardMainWrite();beforeWrite?.();}:null);
     const data=await res.json();assertSyncSignal(signal);if(!data.version)throw new Error("無法確認上傳結果");
     return data.version;
   }
@@ -20633,6 +20661,15 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       })();
     });
   }
+  function retryConcurrentSync(force,manual){
+    const joined=inFlight && !force && !manual ? syncGen : null;
+    clearTimeout(pushTimer);
+    pushTimer=setTimeout(()=>{
+      pushTimer=null;
+      if(joined===syncGen && alreadyVerified())return;
+      syncNow(force,manual);
+    },2000);
+  }
   // ---- core two-way sync ----
   async function syncNow(force,manual=false){
     const locks=navigator.locks;
@@ -20642,7 +20679,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     try{return await locks.request("community-table-v3-cloud-sync-v1",{ifAvailable:true},lock=>{
       entered=true;
       if(lock)return syncNowUnlocked(force,manual);
-      clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(force,manual),2000);
+      retryConcurrentSync(force,manual);
       return {ok:false,reason:"busy"};
     });}catch(e){if(!entered)return syncNowUnlocked(force,manual);throw e;}
   }
@@ -20660,12 +20697,13 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         if (idle && alreadyVerified()) return { ok: true };
         if (inFlight) return { ok: false, reason: "busy" };
       } else {
-        clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(false,manual); }, 2000);
+        retryConcurrentSync(false,manual);
         return { ok: false, reason: "busy" };
       }
     }
     const wasDirty = dirty;
-    if (window.isTableBusy()){ scheduleSyncRetry({tableBusy:true,manual}); return { ok: false, reason: "busy" }; }
+    const ticket=wasDirty && choiceReady(pendingChoice) ? pendingChoice : null;
+    if (window.isTableBusy() && !ticket){ scheduleSyncRetry({tableBusy:true,manual}); return { ok: false, reason: "busy" }; }
     pollRecoveryPending = false;
     checking?.abort();
     const thisRun = ++syncGen, runAccount=syncEmail;
@@ -20709,7 +20747,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           return {ok:false,reason:"remote_identity"};
         }
         setRemoteProblem(null);
-        if(window.isTableBusy()){
+        if(!ticket && window.isTableBusy()){
           // A panel or selection may open while a verified, unchanged file is being read.
           // Finish this read without saving, repainting or applying a merge.
           if(!wasDirty && !dirty && !window._pendingMerge && !window._saveBlocked &&
@@ -20729,30 +20767,40 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
           setStatus("雲端資料損壞，請從快照還原", "warn");
           break;
         }
-        const local = buildLocal(!wasDirty && !dirty && !remoteChangePending && !window._saveBlocked);
+        const local = ticket ? readChoice(ticket) : buildLocal(!wasDirty && !dirty && !remoteChangePending && !window._saveBlocked);
         dirty = false;
         const merged=mergeDownloaded(local);
         const localCanon = canonical(local);
         const mergedCanon = canonical(merged);
         if (mergedCanon !== localCanon){
+          // A remote difference needs the normal apply path. Leave the editor
+          // untouched and do not poll the network repeatedly while it is open.
+          if(ticket && window.isTableBusy()){
+            if(ticket===pendingChoice)pendingChoice=null;
+            throw new Error("editing_busy");
+          }
           if (modalBg.classList.contains("open") || detailBg.classList.contains("open") || catBg.classList.contains("open") || fltBg.classList.contains("open") || confirmBg.classList.contains("open")) window._pendingMerge = merged;
           else applyMerged(merged);
         }
         const needPush = !remote || mergedCanon !== canonical(remote);
         if (!needPush){ lastVersion = versionBefore; syncComplete = true; confirmSyncCheck(merged,mergedCanon); break; }
         merged.rev = ((remote && remote.rev) || 0) + 1; merged.lastWriteBy = deviceId; merged.updatedAt = Date.now();
-        if(window.isTableBusy({includeRecentScroll:false})) throw new Error("editing_busy");
+        const isolated=ticket && mergedCanon===localCanon;
+        if(!isolated && window.isTableBusy({includeRecentScroll:false})) throw new Error("editing_busy");
         if(!await stillCurrent(versionBefore)) continue;
-        if(window.isTableBusy && window.isTableBusy()) throw new Error("editing_busy");
-        const newVer = await upload(fileId, merged); assertRun();
+        if(isolated)checkChoice(ticket);
+        else if(window.isTableBusy())throw new Error("editing_busy");
+        const newVer = await upload(fileId, merged,runAbort.signal,isolated?()=>checkChoice(ticket):null); assertRun();
         const afterVer = await readVersion();
         pushed = merged;
+        if(isolated)checkChoice(ticket);
         if (afterVer && newVer && afterVer === newVer){ lastVersion = afterVer; syncComplete = true; confirmSyncCheck(merged); break; }
       }
       if (!syncComplete){
         dirty = true;
         bumpSyncFail(); setStatus("同步未完成，稍後重試", "warn"); scheduleSyncRetry();
       } else {
+        if(ticket===pendingChoice)pendingChoice=null;
         lastLegacyStamp = headStamp(listed.previous);
         lastBranchStamp = branchStamp(heads);
         if (pushed) maybeSnapshot(pushed,snapshotSignal);
@@ -21355,7 +21403,8 @@ function paintPropertyState(state){
    if(localOrderOnly||managerCurrent)lastAppliedPropertySignature=propertySignature(state);
    refresh(localOrderOnly?(options.sortSwitch?'sort-switch':'order-save'):placedRowOnly?'placed-row':options.managerOrder?'manager-order-refresh':options.managerSave?'manager-save':'commit',options.newCard&&managerCurrent?{newCard:options.newCard}:(localOrderOnly||managerCurrent)?options.orderTable:null,options.newCard&&managerCurrent?state:null);
    if(placedRowOnly && lastAppliedPropertySignature===propertySignature(base))lastAppliedPropertySignature=propertySignature(state);
-   window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);window.scheduleSync?.();
+   window.propertyUndo?.refresh();window.queuePropertyRefresh?.(managerCurrent?cardBase:null);
+   window.scheduleSync?.({choiceCommit:options.choiceCommit===true});
    return true;
   }catch(error){lastError=core.storageReason(error);if(typeof toast==='function')toast(lastError);return false;}
  }
@@ -21392,7 +21441,7 @@ function paintPropertyState(state){
   bindColorPanelSwipe(tint,()=>!!(active||cardTint)&&!!draft&&!tint.querySelector('#miniColorDialog[open]'),cancelTint);
   bindColorPanelSwipe(shade,mobileFieldOpen,dismissFieldLayer,()=>!!draft);
   for(const panel of [menu,tint])panel.addEventListener('touchstart',event=>event.stopPropagation(),{passive:true});
-  function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],saveOptions());}
+  function saveCatalog(next){return catalogFresh()&&CommunityData.write('catalogs',next,[],{...saveOptions(),choiceCommit:true});}
   function replaceOption(field,previous,next){const index=catalogs[field].findIndex(x=>x.name===previous);if(index<0)catalogs[field].push(next);else catalogs[field][index]=next;}
   function valueOf(item,field){return field==='name'?String(item.name||'').split(/[／/]/,1)[0].trim():String(item[field]||'').trim();}
   function suffixOf(name){const text=String(name||''),at=text.search(/[／/]/);return at<0?'':text.slice(at);}
@@ -22077,7 +22126,7 @@ function paintPropertyState(state){
     const ok=CommunityData.transaction(features=>{
       features.catalogs=nextCatalogs;
       renameGroupSettings(features,field,old,name);
-    },changes,{...saveOptions(),managerCats:field==='name'&&managedCommunityKey(old)?cats.map(c=>c.key===managedCommunityKey(old)?{...c,label:name,community:true}:c):null});
+    },changes,{choiceCommit:true,...saveOptions(),managerCats:field==='name'&&managedCommunityKey(old)?cats.map(c=>c.key===managedCommunityKey(old)?{...c,label:name,community:true}:c):null});
     if(!ok){error(CommunityData.lastError||'尚未儲存成功，請重試。');return;}
     refreshCatalogs();
     if(field==='planUnit'){if(activeDistrict===old)activeDistrict=name;districtTabs=loadDistrictTabs();saveNav('list',currentCat);}
@@ -22244,7 +22293,7 @@ function paintPropertyState(state){
       }
       const ok=CommunityData.transaction(features=>{
         for(const section of ['catalogs','locations','links','orders','districtBars','districtTabs'])if(Object.hasOwn(proposal.features,section))features[section]=proposal.features[section];
-      },proposal.changes,{...saveOptions(),baseItems:base.items,baseFeatures:base.features,managerCats:managedKey?cats.filter(c=>c.key!==managedKey):null});
+      },proposal.changes,{choiceCommit:true,...saveOptions(),baseItems:base.items,baseFeatures:base.features,managerCats:managedKey?cats.filter(c=>c.key!==managedKey):null});
       if(!ok){error(CommunityData.lastError||'尚未刪除成功，請重試。');return;}
       reconcileFilterValue(field,from,to);
       reconcileCardName(from,to,proposal.changes);
@@ -22299,6 +22348,16 @@ function paintPropertyState(state){
     menu.after(tint);dialog.remove();
     if(row.color.isConnected)row.color.focus({preventScroll:true});
   }
+  function putTint(list,entry,index){
+    if(index>=0){list[index]=entry;return true;}
+    // Keep options discovered from records in their original position.
+    const ordered=options(draft.field),at=ordered.findIndex(o=>o.name===entry.name);
+    if(at<0)return false;
+    const present=new Set(list.map(o=>o.name));
+    for(const o of ordered.slice(0,at))if(!present.has(o.name))list.push({name:o.name});
+    list.push(entry);
+    return true;
+  }
   function saveCardTint(entry,next,index){
     const {owner,temporary,apply,base,dialog}=cardTint;
     const fail=message=>{
@@ -22314,18 +22373,10 @@ function paintPropertyState(state){
       fail('選項已更新，請關閉後重新開啟。');return;
     }
     if(!temporary){
-      const list=next[owner.field];
-      if(index>=0)list[index]=entry;
-      else{
-        // Preserve the position of options discovered from records, even if not yet catalogued.
-        const ordered=options(owner.field);
-        const at=ordered.findIndex(o=>o.name===entry.name);
-        if(at<0){fail('選項已更新，請重新開啟。');return;}
-        const present=new Set(list.map(o=>o.name));
-        for(const o of ordered.slice(0,at))if(!present.has(o.name))list.push({name:o.name});
-        list.push(entry);
+      if(!putTint(next[owner.field],entry,index)){
+        fail('選項已更新，請重新開啟。');return;
       }
-      if(!CommunityData.write('catalogs',next,[],{resetAt:owner.resetAt,baseItems:items,catalogBase:base})){
+      if(!CommunityData.write('catalogs',next,[],{choiceCommit:true,resetAt:owner.resetAt,baseItems:items,catalogBase:base})){
         fail(CommunityData.lastError||'尚未儲存成功，請重試。');return;
       }
       refreshCatalogs();
@@ -22336,8 +22387,13 @@ function paintPropertyState(state){
   function showTint(index){
     renderTint(active.field,active.options[index]);
   }
+  let initialTint;
+  function tintSignature(value){
+    return JSON.stringify({...value,hex:value.alpha?value.hex.toLowerCase():''});
+  }
   function renderTint(field,entry){
-    draft={field,name:entry.name,rowWeight:entry.rowWeight||null,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:20,text:['black','white'].includes(entry.text)?entry.text:null};
+    draft={field,name:entry.name,rowWeight:entry.rowWeight||null,rowInk:entry.rowInk||'',tintScope:entry.tintScope==='row'?'row':'cell',hex:entry.hex||'#64748b',alpha:entry.hex?entry.alpha:0,text:['black','white'].includes(entry.text)?entry.text:null};
+    initialTint=tintSignature(draft);
     tint.setAttribute('aria-label',appearanceTitle(entry.name));
     tint.innerHTML=`<div class="fo-head"><span>${esc(entry.name)} <span class="fo-title-detail">${appearanceDetail}</span></span><button data-dialog-close type="button" class="fo-close" data-cancel-tint aria-label="取消選色">×</button></div><div class="fo-label">純色</div><div class="fo-palette">${palette.map(([name,hex])=>`<button type="button" class="fo-swatch" data-pure="${hex}" aria-label="${name}"><span style="--pure:${hex}"></span></button>`).join('')}</div><div class="fo-custom"><span>自訂顏色</span><button type="button" class="mini-color-control" data-field-tint-color data-color-name="${esc(entry.name)}" data-color-label="${field==='name'?'社區':tableHeaderLabel(field)}" aria-label="自訂欄位底色" aria-haspopup="dialog" aria-expanded="false" value="${draft.hex}" style="--mini-ink:${draft.hex}"></button><input class="fo-input" data-hex aria-label="顏色色碼" value="${draft.hex}" maxlength="7"></div><label class="fo-label" for="fieldTintRange">底色濃度 <span data-percent></span></label><input type="range" class="fo-range" id="fieldTintRange" aria-label="底色濃度" min="0" max="100" value="${draft.alpha}"><div class="fo-quick">${[10,15,20,30].map(n=>`<button type="button" data-level="${n}">${n}%</button>`).join('')}</div><div class="fo-label">即時預覽</div><div class="fo-preview-cell">${esc(entry.name)}</div><p class="fo-note">同名${labels[field]}的整個儲存格使用相同底色。</p><div class="fo-actions"><button type="button" class="fo-secondary" data-none>無底色</button><button type="button" class="fo-primary" data-tint-done>完成</button></div>`;
     if(field==='status'){
@@ -22494,10 +22550,14 @@ function paintPropertyState(state){
     event.stopPropagation();const b=event.target.closest('button');if(!b||!draft)return;
     if(b.hasAttribute('data-cancel-tint')){if(cardTint)protectRepeatPress(event);cancelTint();return;}
     if(b.hasAttribute('data-tint-done')){
+      if(initialTint===tintSignature(draft) && /^#[a-f0-9]{6}$/i.test(tint.querySelector('[data-hex]').value)){
+        if(cardTint)protectRepeatPress(event);
+        cancelTint();return;
+      }
       const f=draft.field,name=draft.name,next=clone(catalogs),index=next[f].findIndex(x=>x.name===name),entry={name,hex:draft.hex,alpha:draft.alpha,...(f==='status'&&draft.rowWeight?{rowWeight:draft.rowWeight}:{}),...(f==='status'&&draft.rowInk?{rowInk:draft.rowInk}:{}),...(f==='status'&&draft.tintScope==='row'?{tintScope:'row'}:{}),...(draft.text?{text:draft.text}:{})};
       if(next[f][index]?.tabInk)entry.tabInk=next[f][index].tabInk;
       if(cardTint){saveCardTint(entry,next,index);if(!cardTint)protectRepeatPress(event);return;}
-      if(index<0)next[f].push(entry);else next[f][index]=entry;
+      if(!putTint(next[f],entry,index)){error('選項已更新，請重新開啟。');return;}
       if(!saveCatalog(next)){error(CommunityData.lastError||'尚未儲存成功，請重試。');return;}
       refreshCatalogs();active.catalogBase=JSON.stringify(catalogs);showMenu();paint();toast('已套用底色與文字樣式');return;
     }
