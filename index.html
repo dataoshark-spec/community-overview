@@ -6755,7 +6755,7 @@ function createStore(storage){
  function commitSingleField(next,submitted,base,latest,opts){
   const {id,field}=opts.edit;
   if(!['addr','note','note2','note3','t1','t2','t3','noteOrder'].includes(field) ||
-     !base || latest.settings._updatedAt!==latest.settingsTs || JSON.stringify(base)!==JSON.stringify(latest))return null;
+     !base || latest.settings._updatedAt!==latest.settingsTs || (base!==latest&&JSON.stringify(base)!==JSON.stringify(latest)))return null;
   for(const key of ['resetAt','catsTs','settingsTs','cats','settings','deleted']){
    if(JSON.stringify(next[key])!==JSON.stringify(latest[key]))return null;
   }
@@ -6776,7 +6776,7 @@ function createStore(storage){
   saved.items[index]=after;
   const oldRow={...latest,items:[before]},newRow={...saved,items:[after]};
   // 先同步寫入可復原的排序及還原紀錄，主檔整理沿用標記的延後機制。
-  writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order),null,field==="noteOrder");
+  writeJournal(saved,historyChange(oldRow,newRow,oldRow,newRow,opts.group,history.order),null,field==="noteOrder"&&"noteOrder");
   if(field==="noteOrder")opts.edit.orderOnly=true;
   return clone(saved);
  }
@@ -7009,7 +7009,8 @@ function createStore(storage){
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
   if(event)foldHistory(history,event);
   current=next;blocked=false;
-  if(afterPaint)setTimeout(()=>compact().catch(noteError),180);
+  if(afterPaint==="noteOrder"&&typeof root.whenNoteOrderIdle==="function")root.whenNoteOrderIdle(()=>compact().catch(noteError));
+  else if(afterPaint)setTimeout(()=>compact().catch(noteError),180);
   else Promise.resolve().then(()=>compact()).catch(noteError);
   return serialized;
  }
@@ -7196,7 +7197,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27F";
+const APP_VERSION = "2026.12.27G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -7782,6 +7783,19 @@ let selectMode = false;
 const selected = new Set();
 let tselMode = false;   // 表格批次刪除選取模式(宣告在前段:trowHTML 初次渲染就會讀到,放後段會踩 TDZ 使初始化中斷)
 let needOrderBusy=false;
+let currentNoteBars=()=>null;
+// 排序紀錄與還原資料已寫到本機。只讓主檔整理避開下一趟拖曳。
+// compact 會在鎖內重讀所有紀錄，重複操作只需安排一次。
+let orderCompactTimer,orderCompactTask,orderPointer=null;
+function armOrderCompact(){
+ clearTimeout(orderCompactTimer);
+ if(!orderCompactTask||orderPointer)return;
+ orderCompactTimer=setTimeout(()=>{
+  if(orderPointer)return;
+  const task=orderCompactTask;orderCompactTask=null;task();
+ },180);
+}
+window.whenNoteOrderIdle=task=>{orderCompactTask=task;armOrderCompact();};
 let closeNeedOrderUI=()=>{};
 let openNeedId = null;  // 目前展開「備註」的列 id(同上,trowHTML 讀它決定 exp-open,必須前置宣告避免 TDZ)
 // Custom display order is separate from record order and legacy sort values.
@@ -12744,8 +12758,8 @@ document.getElementById("backBtn").addEventListener("click", showCover);
   });
   });
 })();
-tableWrap.addEventListener("focusin", function(){ if (window.refreshLed) window.refreshLed(); });
-tableWrap.addEventListener("focusout", function(){ setTimeout(function(){ if (window.refreshLed) window.refreshLed(); }, 0); });
+tableWrap.addEventListener("focusin", function(e){ if(!e.target.closest(".need-order-handle") && window.refreshLed) window.refreshLed(); });
+tableWrap.addEventListener("focusout", function(e){ if(!e.target.closest(".need-order-handle"))setTimeout(function(){ if (window.refreshLed) window.refreshLed(); }, 0); });
 
 // ---- Card density (正常 / 緊湊):不再有獨立按鈕,藏在卡片「正常」模式的長按裡 ----
 function loadDensity(){ if (storageOK){ try { return localStorage.getItem("community_table_v3_app_density_v1") || "normal"; } catch (e) {} } return "normal"; }
@@ -15620,7 +15634,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   window.addEventListener("resize",()=>{
    const d=drag;if(!d)return;
    // 收鍵盤只改變可用高度時，沿用當次預覽和落點，僅更新浮層位置。
-   if(d.keyboardWidth===innerWidth&&d.layer)draw(d);
+   if(d.keyboardWidth===innerWidth&&d.layer)draw(d,true);
    else abortPointer();
   },options);
   window.addEventListener("pointerdown",e=>{
@@ -15629,7 +15643,8 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  }
  function endDrag(){
   const d=drag;if(!d)return;
-  drag=null;cancelAnimationFrame(d.frame);
+  drag=null;cancelAnimationFrame(d.frame);d.watch?.disconnect();
+  if(orderPointer===d){orderPointer=null;armOrderCompact();}
   d.events.abort();d.grip.classList.remove("note-pressed");
   if(d.grip.hasPointerCapture(d.id))d.grip.releasePointerCapture(d.id);
   if(d.layer){
@@ -15689,6 +15704,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const d=drag={grip,id:e.pointerId,x0:e.clientX,y0:e.clientY,moved:false,events:new AbortController()};
   const options={signal:d.events.signal};
   grip.setPointerCapture(d.id);
+  orderPointer=d;clearTimeout(orderCompactTimer);
   grip.addEventListener("pointermove",ev=>{
    if(ev.pointerId!==d.id)return;
    if(!d.moved&&Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)<5)return;
@@ -15823,6 +15839,11 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   d.grabY=grip.top-top+d.gripRatio*grip.height;
   d.gripBottom=rect(ghost.querySelector(".need-order-title")).bottom-top;
   if(d.compact)d.clippedLinks=maskPreviewLinks(src,ghost);
+  // 只在拖曳期間監看可用區域。鍵盤及內容高度變化會讓上次的位置失效。
+  if(typeof ResizeObserver==="function"){
+   d.watch=new ResizeObserver(()=>{if(drag===d)d.layout=null;});
+   d.watch.observe(d.pane);d.watch.observe(scope);
+  }
   if(!d.vertical){
    d.grabX=grip.left+d.gripRatioX*grip.width;
    d.gripTop=grip.top-top;
@@ -15831,14 +15852,20 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
  function bounds(pane){
   const p=rect(pane);
   let top=Math.max(0,p.top);
-  if(!cardMenu)for(const el of pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned,tr.exp-open")){
+  if(!cardMenu)for(const el of currentNoteBars(pane,scope.closest("tr.needexp"))||
+      pane.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned,tr.exp-open")){
+   if(!el?.isConnected)continue;
    const b=rect(el);
    if(b.top<=top+2)top=Math.max(top,b.bottom);
   }
   return {top,left:p.left,right:p.left+pane.clientWidth,bottom:Math.min(innerHeight,p.top+pane.clientHeight)};
  }
- function draw(d){
-  const r=rect(scope),p=bounds(d.pane),box=d.boxes.get(d.sg),v=d.vertical;
+ function draw(d,recheck=false){
+  const box=d.boxes.get(d.sg),v=d.vertical;
+  if(!scope.isConnected){abortPointer();return;}
+  // 同一次手勢的版面沒變時，不必逐點重新量整列和固定表頭。
+  if(recheck||!d.layout)d.layout={r:rect(scope),p:bounds(d.pane),handle:v?null:rect(d.grip)};
+  const {r,p,handle}=d.layout;
   // 滾輪可捲走整筆，放開時也要重驗。不得沿用捲出前的落點。
   if(!v&&(r.bottom<=p.top||r.top>=p.bottom||r.right<=p.left||r.left>=p.right)){
    d.next=null;abortPointer();return;
@@ -15847,7 +15874,6 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    &&d.y>=(d.compact?p.top:Math.max(r.top-12,p.top))&&d.y<(d.compact?p.bottom:Math.min(r.bottom+12,p.bottom))
    :d.x>=Math.max(r.left,p.left)&&d.x<Math.min(r.right,p.right)
    &&d.y>=Math.max(r.top-6,p.top)&&d.y<Math.min(r.bottom,p.bottom);
-  const handle=v?null:rect(d.grip);
   const left=v?r.left-(d.compact?0:8):clamp(d.x-d.grabX,r.left-8,r.right-box.width-8);
   // 只限制把手所在列。長段的下緣交給可見範圍裁切，避免預覽跳離原標題。
   const y=v?clamp(d.y-d.grabY,p.top+1,p.bottom-d.gripBottom-1)
@@ -15908,7 +15934,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
    d.frame=0;
    if(!scope.isConnected){cleanup();return;}
    const last=d.pane.scrollTop;d.pane.scrollTop+=d.speed;
-   if(last!==d.pane.scrollTop)draw(d);
+   if(last!==d.pane.scrollTop)draw(d,true);
   });
  }
  function start(e,sg,btn){
@@ -15923,7 +15949,7 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
     if(d.vertical&&(dy<8||dy<Math.abs(ev.clientX-d.x0)))return;
     releaseFormSelection(d,ev);lift(d);
    }
-   d.x=ev.clientX;d.y=ev.clientY;draw(d);
+   d.x=ev.clientX;d.y=ev.clientY;draw(d,ev.type==="pointerup");
   },d=>{
    suppressClick=!!dismiss||d.moved;cleanup();
    if(d.moved)apply(d.next,sg,false,d);
@@ -15938,7 +15964,10 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   const grip=rect(btn);
   d.gripRatio=clamp((d.y0-grip.top)/grip.height,0,1);
   d.gripRatioX=clamp((d.x0-grip.left)/grip.width,0,1);
-  d.pane.addEventListener("scroll",()=>{if(d.layer)draw(d);},{passive:true,signal:d.events.signal});
+  const onScroll=()=>{if(d.layer&&drag===d)draw(d,true);};
+  const options={passive:true,signal:d.events.signal};
+  d.pane.addEventListener("scroll",onScroll,options);
+  window.addEventListener("scroll",onScroll,options);
  }
  function openMini(sg,btn,keyboard){
   begin();btn.setAttribute("aria-expanded","true");
@@ -24453,6 +24482,12 @@ function paintPropertyState(state){
   const wrap=document.getElementById('tableWrap');
   if(!wrap)return;
   let body=null,table=null,groups=[],districts=[],active=null,activeDistrict=null,scheduled=false;
+  // 拖往邊緣時，直接讀取本表目前的兩層固定列，捲動換組仍以當下位置為準。
+  if(typeof currentNoteBars==="function")currentNoteBars=(pane,detail)=>{
+    if(body!==pane||!table?.isConnected||detail?.closest("table")!==table)return null;
+    const row=detail.previousElementSibling;
+    return [table.tHead,activeDistrict?.cell,active?.cell,row?.matches('tr.exp-open')?row:null];
+  };
   let wheelStop=null;
   const pauseMs=160;
   const nativeTrackSupported=typeof CSS!=='undefined'&&CSS.supports('selector(::-webkit-scrollbar)');
