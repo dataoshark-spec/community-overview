@@ -4094,6 +4094,10 @@ const protectRepeatPress=(()=>{
 
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:manipulation;}
 #mark-outside .mark-action:focus-visible{opacity:1}
+/* Keep the button interactive. Only lay out a hidden icon on hover or keyboard focus. */
+@media (min-width:820px) and (hover:hover) and (pointer:fine){
+  #mark-outside .mark-action[aria-pressed=false]:not(:hover,:focus-visible)>span{display:none}
+}
 @media(hover:hover){#mark-outside .mark-action[aria-pressed=false]:hover:not(.just-cleared){opacity:.36}}
 #mark-outside .mark-action.just-cleared[aria-pressed=false]:focus-visible>span{visibility:hidden}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
@@ -7305,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29B";
+const APP_VERSION = "2026.12.29C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -23393,6 +23397,10 @@ function paintPropertyState(state,deferTable=false){
       group.communities.set(community,(group.communities.get(community)||0)+1);
       records.push({row,district,community,group});
     }
+    // Use the existing fixed-height offscreen policy on the first layout.
+    // The first measurement expands the visible headers and their neighbors.
+    const windowBars=!inserting && rows.length>=160 && matchMedia('(min-width:820px) and (pointer:fine)').matches &&
+      tableWrap.querySelector('.ptable.windowed');
     let previousDistrict=null,previous=null,priorRow=null;
     for(const {row,district,community,group:counts} of records){
       if(priorRow&&((showDistrict&&district!==previousDistrict)||(showCommunity&&community!==previous)))if(!boundaries.delete(priorRow))priorRow.classList.add('before-group');
@@ -23422,7 +23430,8 @@ function paintPropertyState(state,deferTable=false){
         old.delete(bar);continue;
       }
       const group=document.createElement('tr');group.className='cl-community-row';group.dataset.community=community;group.dataset.district=district;group.dataset.groupCount=count;group.style.setProperty('--cl-row-height',appearance.height+'px');
-      const cell=document.createElement('td');cell.colSpan=tableColumnCount();group.appendChild(cell);
+      if(windowBars&&community)group.setAttribute('data-cl-far','');
+      const cell=document.createElement('td');cell.colSpan=columns;group.appendChild(cell);
       if(!community){
         cell.className='cl-unnamed';
         const label=document.createElement('span');
@@ -26753,7 +26762,23 @@ function markIconHTML(key){
   markDrawings.set(key,markup);
   return markup;
 }
-function paint(b,on,shape){if(b.getAttribute('aria-pressed')!==String(on)){b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',b.title=on?'取消重點標記':'標記為重點物件')}if(b.firstElementChild.dataset.shape!==shape){b.firstElementChild.dataset.shape=shape;b.firstElementChild.innerHTML=markIconHTML(shape)}}
+// All rows of a given shape use the same icon. Copy the detached SVG
+// rather than parsing the markup again for every button in the table.
+const railIcons=new Map();
+function paint(b,on,shape){
+ if(b.getAttribute('aria-pressed')!==String(on)){b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',b.title=on?'取消重點標記':'標記為重點物件')}
+ const glyph=b.firstElementChild;
+ if(glyph.dataset.shape===shape)return;
+ let icon=railIcons.get(shape);
+ if(!icon){
+   const sample=document.createElement('span');
+   sample.innerHTML=markIconHTML(shape);
+   icon=sample.firstElementChild;
+   railIcons.set(shape,icon);
+ }
+ glyph.replaceChildren(icon.cloneNode(true));
+ glyph.dataset.shape=shape;
+}
 
 const table=document.getElementById("tableWrap");
 const gutter=document.createElement('div');
