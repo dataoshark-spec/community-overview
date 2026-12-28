@@ -7246,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.27J";
+const APP_VERSION = "2026.12.28A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24330,6 +24330,9 @@ function paintPropertyState(state){
     }
     return districts;
   }
+  function sameOrder(a,b){
+    return a.length===b.length&&a.every((key,index)=>key===b[index]);
+  }
   function rememberDistrict(d){
     if(d.activeDistrict!==null)d.districtDrafts.get(d.activeDistrict).order=d.orders.community.slice();
   }
@@ -24380,7 +24383,17 @@ function paintPropertyState(state){
       const latest=PropertyCore.local().readLatest();
       if(latest.resetAt!==draft.resetAt)throw new Error('資料已重新匯入或還原，請取消後重新開啟排序。');
       rememberDistrict(draft);
-      const kind=kinds[draft.profileMode],values=customOrderValues(latest.items)[kind];
+      const kind=kinds[draft.profileMode];
+      // Compare with the lists as opened, including blank keys and zero-item communities.
+      // orders.community is reused for the last district visited, not the outer list.
+      const districtOrderChanged=kind==='planUnit'&&!sameOrder(draft.orders.planUnit,draft.base.planUnit);
+      const districtEdits=[...draft.districtDrafts].filter(([,edit])=>!sameOrder(edit.order,edit.base));
+      if(kind==='planUnit'&&!districtOrderChanged&&!districtEdits.length){
+        closeCustomOrder();
+        toast(orderNotice([]));
+        return true;
+      }
+      const values=customOrderValues(latest.items)[kind];
       const orderTable=visibilitySnapshot();
       if(orderTable)orderTable.orderOnly=true;
       let notice='已套用'+labels[draft.profileMode];
@@ -24394,29 +24407,25 @@ function paintPropertyState(state){
         }
         const next=model.reorder(saved,kind,draft.orders[kind],draft.base[kind],draft.visible[kind],values);
         if(kind==='planUnit'){
-          const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-          const districtOrderChanged=!same(draft.orders.planUnit,draft.base.planUnit);
           if(districtOrderChanged){
-            if(!same(saved.orders.planUnit,draft.priorPlans))throw Error('重劃區順序已更新，請重新開啟。');
+            if(!sameOrder(saved.orders.planUnit,draft.priorPlans))throw Error('重劃區順序已更新，請重新開啟。');
             const catalogs=managerCatalog(features),entries=new Map(catalogs.planUnit.map(e=>[e.name,e]));
             const names=model.complete(next.orders.planUnit.filter(Boolean),[...new Set([...entries.keys(),...values.filter(Boolean)])]);
             catalogs.planUnit=names.map(name=>entries.get(name)||{name});
           }else next.orders.planUnit=saved.orders.planUnit;
           const prefs=new Map(Object.entries(saved.orders.districtCommunities||{}));
-          let communityOrderChanged=false,latestDistrictCounts;
-          for(const [district,edit] of draft.districtDrafts){
-            if(same(edit.order,edit.base))continue;
-            communityOrderChanged=true;
+          let latestDistrictCounts;
+          for(const [district,edit] of districtEdits){
             const current=prefs.get(district)||[];
             latestDistrictCounts??=indexDistrictCommunities(latest.items,features.locations?.registry);
             const names=[...(latestDistrictCounts.get(district)?.keys()||[])];
-            if(!same(current,draft.priorDistricts.get(district)||[])||edit.base.some(name=>!names.includes(name)))throw Error('區內社區已更新，請重新開啟。');
+            if(!sameOrder(current,draft.priorDistricts.get(district)||[])||edit.base.some(name=>!names.includes(name)))throw Error('區內社區已更新，請重新開啟。');
             prefs.set(district,model.replaceSlots(model.complete(current,[...edit.base,...names]),edit.order));
           }
           next.orders.districtCommunities=Object.fromEntries(prefs);
           const changedGroups=[];
           if(districtOrderChanged)changedGroups.push('重劃區');
-          if(communityOrderChanged)changedGroups.push('社區');
+          if(districtEdits.length)changedGroups.push('社區');
           notice=orderNotice(changedGroups);
           if(changedGroups.length){
             const catalogs=managerCatalog(features),entries=new Map(catalogs.name.map(entry=>[entry.name,entry]));
