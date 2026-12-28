@@ -4026,6 +4026,9 @@ const protectRepeatPress=(()=>{
 /* Keep the frame on the stationary border. A mask on the scrolling surface
    repaints it on every step in large desktop tables. */
 @media screen and (min-width:820px) and (pointer:fine){
+  #tableWrap .windowed > tbody > tr[data-id]:not(:focus-within,.exp-open,.row-drag-ready,:has([data-quick-edit],[contenteditable=true])){
+    clip-path:inset(0);
+  }
   #tableWrap .tbody-wrap:has(> .ptable.windowed > thead.thead-wrap){
     mask:none;will-change:scroll-position;
   }
@@ -7256,7 +7259,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28G";
+const APP_VERSION = "2026.12.28H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20876,10 +20879,10 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   function bumpSyncFail(){
     syncFailCount = Math.min(syncFailCount + 1, SYNC_FAIL_MAX);
   }
-  function scheduleSyncRetry({tableBusy=false,manual=false}={}){
+  function scheduleSyncRetry({tableBusy=false,manual=false,scrollWait=0}={}){
     clearTimeout(pushTimer);
     // Local interaction is not a network failure. Recheck readiness without increasing the backoff.
-    const delay=tableBusy ? (window.isTableBusy({includeRecentScroll:false}) ? 800 : 220) : retryMs;
+    const delay=tableBusy ? (window.isTableBusy({includeRecentScroll:false}) ? 800 : Math.max(220,scrollWait)) : retryMs;
     const timer = setTimeout(function(){ if (pushTimer === timer) pushTimer = null; if (syncRetryTimer === timer) syncRetryTimer = null; syncNow(false,manual); }, delay);
     pushTimer = timer; syncRetryTimer = timer;
     if(!tableBusy)retryMs = Math.min(retryMs * 2, 60000);
@@ -20947,7 +20950,21 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     }
     const wasDirty = dirty;
     const ticket=wasDirty && choiceReady(pendingChoice) ? pendingChoice : null;
-    if (window.isTableBusy() && !ticket){ scheduleSyncRetry({tableBusy:true,manual}); return { ok: false, reason: "busy" }; }
+    // Wait out short gaps in a desktop scroll before starting an automatic
+    // transfer. Recheck on one timer, never reset it on each scroll event.
+    // Keep the original in-flight conflict, editor and scroll checks.
+    if (!ticket){
+      const scrollWait=desktopSyncDelay();
+      if (scrollWait || window.isTableBusy()){
+        scheduleSyncRetry({tableBusy:true,manual,scrollWait});
+        return { ok: false, reason: "busy" };
+      }
+    }
+    function desktopSyncDelay(){
+      if(force || manual || ticket || !(wasDirty || remoteChangePending) || viewMode!=="table" ||
+         !matchMedia("(min-width:820px) and (pointer:fine)").matches)return 0;
+      return Math.max(0,Math.ceil(650-(performance.now()-lastTableScroll)));
+    }
     pollRecoveryPending = false;
     checking?.abort();
     const thisRun = ++syncGen, runAccount=syncEmail;
@@ -20960,6 +20977,36 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       if(runAccount!==syncEmail || !sameAccount())throw Object.assign(new Error("帳號已變更"),{error:"login_required"});
     };
     const readVersion = async function(){ const version=await getVersion(); assertRun(); return version; };
+    // If scrolling starts during a download, keep just this read. Never
+    // hold a local snapshot or an upload across the pause. Bound the wait
+    // inside the existing watchdog, and revalidate identity and version.
+    const settleDeadline=performance.now()+14000;
+    function readPause(){
+      const delay=desktopSyncDelay();
+      if(!delay || document.hidden || !navigator.onLine || window._saveBlocked ||
+         window.isTableBusy({includeRecentScroll:false}) ||
+         performance.now()+delay>settleDeadline)return 0;
+      return delay;
+    }
+    async function downloadedVersionCurrent(version){
+      // A second wheel burst can arrive during inventory or version checks.
+      let delay=readPause();
+      do {
+        if(delay){
+          do {
+            await new Promise(resolve=>setTimeout(resolve,delay));
+            assertRun();
+            delay=readPause();
+          } while(delay);
+          if(window._saveBlocked || !PropertyCore.ready || window.isTableBusy())throw new Error("editing_busy");
+          checkHead(await inventory(assertRun),fileId);
+          assertRun();
+        }
+        if(!await stillCurrent(version))return false;
+        delay=readPause();
+      } while(delay);
+      return true;
+    }
     async function stillCurrent(version){
       if(version!==await readVersion())return false;
       if(!window.isTableBusy() || window.isTableBusy({includeRecentScroll:false}))return true;
@@ -20984,7 +21031,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
         const versionBefore=await readVersion();
         if(remoteProblem?.version===versionBefore&&!manual)return {ok:false,reason:"remote_identity"};
         const {remote,mergeDownloaded,problem,raw} = await download(); assertRun();
-        if(!await stillCurrent(versionBefore)) continue;
+        if(!await (problem ? stillCurrent(versionBefore) : downloadedVersionCurrent(versionBefore))) continue;
         if(problem){
           setRemoteProblem({id:fileId,version:versionBefore,session:binding.session,signal:snapshotSignal,raw,
             message:"雲端"+problem+"，已暫停同步。請先匯出雲端原始資料。"});
