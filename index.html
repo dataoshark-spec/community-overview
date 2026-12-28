@@ -4026,6 +4026,11 @@ const protectRepeatPress=(()=>{
 /* Keep the frame on the stationary border. A mask on the scrolling surface
    repaints it on every step in large desktop tables. */
 @media screen and (min-width:820px) and (pointer:fine){
+  /* The configured community row height does not depend on its links.
+     Keep the active and nearby bars fully painted, including on jumps. */
+  #tableWrap .windowed > tbody > tr.cl-community-row[data-cl-far]{
+    content-visibility:auto;
+  }
   #tableWrap .windowed > tbody > tr[data-id]:not(:focus-within,.exp-open,.row-drag-ready,:has([data-quick-edit],[contenteditable=true])){
     clip-path:inset(0);
   }
@@ -7259,7 +7264,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28H";
+const APP_VERSION = "2026.12.28I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24976,8 +24981,39 @@ function paintPropertyState(state){
     }
     return lo;
   }
+  // Use the already measured group offsets. Do not read layout or
+  // postpone an update until the next frame when the thumb jumps.
+  const desktopBars=matchMedia('(min-width:820px) and (pointer:fine)');
+  let barWindow=null;
+  function updateBarWindow(scroll,height){
+    if(!desktopBars.matches || !table.classList.contains('windowed'))return;
+    const enabled=groups.length>=24;
+    const old=barWindow;
+    if(old && old.enabled===enabled &&
+       (!enabled || (height===old.height && Math.abs(scroll-old.scroll)<height)))return;
+    const pad=Math.max(720,2*height);
+    // Include the preceding header even for a community taller than the viewport.
+    const lo=enabled?Math.max(0,firstAfter(groups,scroll-pad)-1):0;
+    const hi=enabled?Math.min(groups.length,firstAfter(groups,scroll+height+pad)+1):groups.length;
+    function mark(start,end,far){
+      for(let i=start;i<end;i++){
+        const row=groups[i].row;
+        if(row.dataset.community)row.toggleAttribute('data-cl-far',far);
+      }
+    }
+    if(!old){
+      mark(0,lo,true);mark(lo,hi,false);mark(hi,groups.length,true);
+    }else{
+      mark(old.lo,Math.min(lo,old.hi),true);
+      mark(Math.max(hi,old.lo),old.hi,true);
+      mark(lo,Math.min(hi,old.lo),false);
+      mark(Math.max(lo,old.hi),hi,false);
+    }
+    barWindow={enabled,scroll,height,lo,hi};
+  }
   function update(scroll=body?.scrollTop,viewportHeight=body?.clientHeight){
     if(!body||!body.isConnected)return;
+    updateBarWindow(scroll,viewportHeight);
     pinnedTop=scroll;
     if(wheelStop&&Math.abs(scroll-wheelStop.top)>1)wheelStop=null;
     // Both levels use the measured positions of their original rows.
@@ -25025,7 +25061,7 @@ function paintPropertyState(state){
       unpin(active);unpin(activeDistrict);clearScrollbar(body);active=activeDistrict=null;wheelStop=lastBands=null;resize?.disconnect();body=nextBody;table=nextTable;
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
-    groups=[];districts=[];
+    groups=[];districts=[];barWindow=null;
     if(!body||!table||viewMode!=='table'){clearNeedPin();return;}
     headerHeight=table.tHead?.offsetHeight||0;
     const scroll=body.scrollTop, viewportHeight=body.clientHeight;
@@ -25088,6 +25124,7 @@ function paintPropertyState(state){
     body.scrollTop=boundaryTop;
     update();
   }
+  desktopBars.addEventListener('change',schedule);
   mobilePins.addEventListener('change',schedule);
   wrap.addEventListener('wheel',onWheel,{capture:true,passive:false});
   wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==pinnedTop)update();},{capture:true,passive:true});
