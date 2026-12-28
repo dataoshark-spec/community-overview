@@ -7246,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28C";
+const APP_VERSION = "2026.12.28D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -15631,8 +15631,8 @@ function tableRangeIndex(d, y){
   if (lo === d.rows.length || (lo > d.anchor && d.rows[lo].getBoundingClientRect().top > y)) lo--;
   return lo;
 }
-function tableRangeBounds(sc){
-  const r = sc.getBoundingClientRect(), vv = window.visualViewport;
+function tableRangeBounds(sc,r=sc.getBoundingClientRect()){
+  const vv = window.visualViewport;
   // 使用置頂表頭和兩層分組列已算好的遮擋高度，放大後再取與可見畫面的交集。
   const pinned = Number(sc.firstElementChild?.style.getPropertyValue("--mark-cover-pixels")) ||
     sc.querySelector("thead")?.offsetHeight || 0;
@@ -27136,20 +27136,52 @@ function extendSweep(d,row,col){
  countText.data='已選 '+selection.size+' 格';
 }
 // 只對有意移動的軸捲動。分數留到下一幀，不把慢速一律進位為 1px。
-function panStep(axis,value,min,max,limit,dt,scale,position,extent){
+function panStep(axis,value,min,max,limit,dt,scale,position,extent,touch){
  const band=Math.min(40/scale,(max-min)/4);
  axis.lo=Math.min(axis.lo,value);axis.hi=Math.max(axis.hi,value);
  const side=value<min+band&&axis.hi-value>7/scale&&position>0?-1:
             value>max-band&&value-axis.lo>7/scale&&position<extent?1:0;
+ // At fractional zoom both axes may end just below the rounded bounds.
+ // Do not restart a blocked axis while its neighbour finishes scrolling.
+ if(touch&&axis.edge){
+  const edge=axis.edge;
+  if(side===edge.side&&position===edge.position&&extent===edge.extent&&scale===edge.scale)return 0;
+  axis.edge=null;
+ }
  if(side!==axis.side){axis.side=side;axis.rest=0;axis.age=0}
  if(!side)return 0;
  const distance=side<0?value-min:max-value;
  const depth=Math.min(1,1-distance/band);
  axis.age=Math.min(100,axis.age+dt);
  axis.rest+=side*limit*depth*(axis.age/100)*dt/(1000*scale);
+ // Mobile may scroll less than one CSS pixel. Never reverse to repay rounding.
+ if(touch)return side*Math.max(0,side*axis.rest);
  const pixels=Math.trunc(axis.rest);
  axis.rest-=pixels;
  return pixels;
+}
+// Validate a nearby row in viewport coordinates. Rows can change height, and
+// district separators are not data rows. Keep the original search for gaps.
+function nearbySweepRow(d,y){
+ const box=d.rows[d.cur].getBoundingClientRect();
+ if(y>=box.top&&y<box.bottom)return d.cur;
+ const next=d.cur+(y<box.top?-1:1);
+ if(d.rows[next]){
+  const other=d.rows[next].getBoundingClientRect();
+  if(y>=other.top&&y<other.bottom)return next;
+ }
+ return tableRangeIndex(d,y);
+}
+function settlePanStep(axis,requested,from,position,extent,scale){
+ // Use the real displacement, including on browsers with integer scroll offsets.
+ // A rounded limit may differ slightly from scrollHeight - clientHeight.
+ const actual=position-from;
+ if(!actual&&Math.abs(requested)>=1){
+  axis.edge={side:axis.side,position,extent,scale};
+  axis.side=axis.rest=axis.age=0;
+  return;
+ }
+ axis.rest-=actual;
 }
 function sweepFrame(time,finish=false){
  const d=sweep;
@@ -27158,22 +27190,31 @@ function sweepFrame(time,finish=false){
  const sc=d.pane;
  if((!d.mouse&&!touchSelecting)||!available()||editMode!==d.edit||!table.contains(sc)||
    !sc.contains(d.rows[d.anchor])||keys()[d.col]!==d.fields[d.col]){interruptSweep();return;}
- const {top,bottom,scale}=tableRangeBounds(sc),vv=window.visualViewport;
- const origin=sc.getBoundingClientRect().left+sc.clientLeft;
- const left=Math.max(origin+d.bounds[0].left,vv?.offsetLeft||0),right=Math.min(origin+sc.clientWidth,vv?vv.offsetLeft+vv.width:innerWidth);
+ const rect=sc.getBoundingClientRect(),{top,bottom,scale}=tableRangeBounds(sc,rect),vv=window.visualViewport;
+ const origin=rect.left+sc.clientLeft,width=sc.clientWidth;
+ const left=Math.max(origin+d.bounds[0].left,vv?.offsetLeft||0),right=Math.min(origin+width,vv?vv.offsetLeft+vv.width:innerWidth);
  if(bottom<=top||right<=left)return;
  if(!finish){
   const dt=d.lastTime?Math.max(0,Math.min(32,time-d.lastTime)):16;
-  const dx=panStep(d.horizontal,d.x,left,right,300,dt,scale,sc.scrollLeft,sc.scrollWidth-sc.clientWidth);
-  const dy=panStep(d.vertical,d.y,top,bottom,240,dt,scale,sc.scrollTop,sc.scrollHeight-sc.clientHeight);
+  const x0=sc.scrollLeft,y0=sc.scrollTop;
+  const maxX=sc.scrollWidth-width,maxY=sc.scrollHeight-sc.clientHeight;
+  const dx=panStep(d.horizontal,d.x,left,right,300,dt,scale,x0,maxX,!d.mouse);
+  const dy=panStep(d.vertical,d.y,top,bottom,240,dt,scale,y0,maxY,!d.mouse);
+  if(dx||dy){
+   sc.scrollBy({left:dx,top:dy,behavior:'instant'});
+   if(!d.mouse){
+    if(dx)settlePanStep(d.horizontal,dx,x0,sc.scrollLeft,maxX,scale);
+    if(dy)settlePanStep(d.vertical,dy,y0,sc.scrollTop,maxY,scale);
+   }
+  }
   if(d.horizontal.side||d.vertical.side){
-   if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
    d.lastTime=time;d.raf=requestAnimationFrame(sweepFrame);
   }else d.lastTime=0;
  }
  const x=Math.max(left+.5,Math.min(right-.5,d.x))-origin+sc.scrollLeft;
  const y=Math.max(top+.5,Math.min(bottom-.5,d.y));
- extendSweep(d,tableRangeIndex(d,y),sweepColumn(d,x));
+ const row=d.mouse||finish?tableRangeIndex(d,y):nearbySweepRow(d,y);
+ extendSweep(d,row,sweepColumn(d,x));
 }
 function moveSweep(e,finish){
  const d=sweep;
