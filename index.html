@@ -7246,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28D";
+const APP_VERSION = "2026.12.28E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24759,11 +24759,15 @@ function paintPropertyState(state){
   function schedule(){if(!frame)frame=requestAnimationFrame(paint);}
   function bind(nextBody,nextTable){
     if(body===nextBody&&table===nextTable)return;
-    clear(body);resize?.disconnect();body=nextBody;table=nextTable;
+    clear(body);resize?.disconnect();body=nextBody;table=nextTable;overlay=false;if(pins?.body!==body)pins=null;
     if(body)resize?.observe(body);
     if(table)resize?.observe(table);
   }
-  let paintedTop=null;
+  let paintedTop=null,overlay=false,pins=null;
+  wrap.addEventListener('community-pin-layout',e=>{
+    pins=e.detail;
+    if(!overlay)schedule();
+  });
   function paint(){
     frame=0;
     const nextBody=wrap.querySelector('.tbody-wrap');
@@ -24772,10 +24776,13 @@ function paintPropertyState(state){
     if(matchMedia('(min-width:820px)').matches){clear(body);return;}
     paintedTop=body.scrollTop;
     const width=Math.max(0,body.offsetWidth-body.clientWidth);
+    // ResizeObserver rechecks the content width if a scrollbar starts taking space.
+    overlay=!!resize&&!width;
+    if(!width){clear(body);return;}
     const scrolling=body.scrollHeight>body.clientHeight;
     // Only the pinned strip above the native track may extend into an occupied gutter.
     const trackTop=scrolling?(parseFloat(body.style.getPropertyValue('--cl-community-scrollbar-top'))||0):body.clientHeight;
-    if(!width||trackTop<=0||(scrolling&&!body.classList.contains('cl-community-scrollbar'))){clear(body);return;}
+    if(trackTop<=0||(scrolling&&!body.classList.contains('cl-community-scrollbar'))){clear(body);return;}
     const cells=scrolling
       ?table.querySelectorAll('td.cl-district-pinned,td.cl-community-pinned')
       :table.querySelectorAll('tbody > .cl-plan-row > td,tbody > .cl-community-row > td');
@@ -24783,7 +24790,9 @@ function paintPropertyState(state){
     const bounds=body.getBoundingClientRect(),top=body.clientTop,bottom=top+Math.min(trackTop,body.clientHeight);
     const stops=['transparent 0px'];
     let hasBand=false;
-    let covered=top;
+    // The outgoing group slides under the header, including in the native track.
+    let covered=top+(table.tHead?.offsetHeight||0);
+    const touch=scrolling&&pins?.body===body&&wrap.classList.contains('bulk-touch-selecting');
     function band(color,start,end){
       start=Math.max(covered,start);end=Math.min(bottom,end);
       if(end<=start)return;
@@ -24791,7 +24800,9 @@ function paintPropertyState(state){
     }
     // The pinned district is above the outgoing community when the bars overlap.
     for(const cell of cells){
-      const rect=cell.getBoundingClientRect(),start=rect.top-bounds.top,end=rect.bottom-bounds.top;
+      const bandBox=touch?pins.boxes.get(cell):null;
+      const rect=bandBox?null:cell.getBoundingClientRect();
+      const start=bandBox?top+bandBox.top:rect.top-bounds.top,end=bandBox?top+bandBox.bottom:rect.bottom-bounds.top;
       if(end<=covered||start>=bottom)continue;
       const style=getComputedStyle(cell),slot=cell.querySelector('.cl-link-slot:last-child');
       const slotColor=slot?getComputedStyle(slot).backgroundColor:null;
@@ -24815,7 +24826,11 @@ function paintPropertyState(state){
   new MutationObserver(schedule).observe(wrap,{attributes:true,attributeFilter:['class']});
   // Paint stays on the scroller, underneath its transparent native scrollbar track.
   // Recompute viewport-relative bands; content, hit areas and scroll dimensions never move.
-  wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==paintedTop&&!matchMedia('(min-width:820px)').matches)schedule();},{capture:true,passive:true});
+  wrap.addEventListener('scroll',event=>{
+    if(event.target!==body)return;
+    if(wrap.classList.contains('bulk-touch-selecting')&&(overlay||pins?.body===body))return;
+    if(body.scrollTop!==paintedTop&&!matchMedia('(min-width:820px)').matches)schedule();
+  },{capture:true,passive:true});
   new MutationObserver(schedule).observe(wrap,{childList:true,subtree:true,attributes:true,attributeFilter:['data-row-height']});
   new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   window.addEventListener('resize',schedule,{passive:true});
@@ -24838,7 +24853,7 @@ function paintPropertyState(state){
     const row=detail.previousElementSibling;
     return [table.tHead,activeDistrict?.cell,active?.cell,row?.matches('tr.exp-open')?row:null];
   };
-  let wheelStop=null;
+  let wheelStop=null,lastBands=null;
   const pauseMs=160;
   const nativeTrackSupported=typeof CSS!=='undefined'&&CSS.supports('selector(::-webkit-scrollbar)');
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
@@ -24922,11 +24937,11 @@ function paintPropertyState(state){
     const next=entry?.row.dataset.community&&(!district||entry.top>district.top)?entry:null;
     if(next?.cell!==active?.cell){unpin(active);next?.cell.classList.add('cl-community-pinned');}
     active=next;
-    let bottom=levelTop;
+    let bottom=levelTop,groupTop=levelTop;
     if(active){
       // The next group can push this bar only after the final property is fully covered.
       const nextGroupTop=groups[index+1]?.top??Infinity;
-      const offset=Math.min(levelTop,nextGroupTop-scroll-active.height);
+      const offset=groupTop=Math.min(levelTop,nextGroupTop-scroll-active.height);
       if(!nativePins)setOffset(active,headerHeight+offset);
       bottom=Math.max(bottom,offset+active.height);
     }
@@ -24936,12 +24951,21 @@ function paintPropertyState(state){
     if(!body.classList.contains('cl-community-scrollbar'))return;
     const top=height+'px';
     if(body.style.getPropertyValue('--cl-community-scrollbar-top')!==top)body.style.setProperty('--cl-community-scrollbar-top',top);
+    if(!wrap.classList.contains('bulk-touch-selecting')){lastBands=null;return;}
+    // Match the two pinned rows, even if their CSS scroll animation is a frame behind.
+    const old=lastBands;
+    if(old&&old.body===body&&old.district===district&&old.active===active&&old.levelTop===levelTop&&old.groupTop===groupTop&&old.height===height)return;
+    const boxes=new Map();
+    if(district)boxes.set(district.cell,{top:headerHeight+districtTop,bottom:headerHeight+levelTop});
+    if(active)boxes.set(active.cell,{top:headerHeight+groupTop,bottom:headerHeight+groupTop+active.height});
+    lastBands={body,district,active,levelTop,groupTop,height,boxes};
+    wrap.dispatchEvent(new CustomEvent('community-pin-layout',{detail:lastBands}));
   }
   function measure(){
     scheduled=false;
     const nextBody=wrap.querySelector('.tbody-wrap'),nextTable=nextBody?.querySelector('.ptable');
     if(nextBody!==body||nextTable!==table){
-      unpin(active);unpin(activeDistrict);clearScrollbar(body);active=activeDistrict=null;wheelStop=null;resize?.disconnect();body=nextBody;table=nextTable;
+      unpin(active);unpin(activeDistrict);clearScrollbar(body);active=activeDistrict=null;wheelStop=lastBands=null;resize?.disconnect();body=nextBody;table=nextTable;
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
     groups=[];districts=[];
@@ -27160,17 +27184,29 @@ function panStep(axis,value,min,max,limit,dt,scale,position,extent,touch){
  axis.rest-=pixels;
  return pixels;
 }
-// Validate a nearby row in viewport coordinates. Rows can change height, and
-// district separators are not data rows. Keep the original search for gaps.
-function nearbySweepRow(d,y){
+// 只在同一次觸控拖選中重用列的內部範圍。置頂分組遮擋與可視區每幀重算。
+function nearbySweepRow(d,y,rect,width,height,scale){
+ const offset=d.pane.scrollTop-rect.top,at=y+offset,last=d.rowBox;
+ if(!openNeedId&&last&&last.row===d.cur&&last.width===width&&last.height===height&&last.scale===scale&&
+    at>last.top+1&&at<last.bottom-1)return d.cur;
  const box=d.rows[d.cur].getBoundingClientRect();
- if(y>=box.top&&y<box.bottom)return d.cur;
- const next=d.cur+(y<box.top?-1:1);
- if(d.rows[next]){
+ let row=d.cur,hit=box;
+ if(y<box.top||y>=box.bottom){
+  const next=row+(y<box.top?-1:1);
+  if(!d.rows[next])return tableRangeIndex(d,y);
   const other=d.rows[next].getBoundingClientRect();
-  if(y>=other.top&&y<other.bottom)return next;
+  if(y<other.top||y>=other.bottom){
+   // 在相鄰物件間的分組標題上，保留靠近起點的一側。
+   if(box.height>0&&other.height>0&&
+      (next>row?y>=box.bottom&&y<other.top:y>=other.bottom&&y<box.top)){
+    return Math.abs(row-d.anchor)<Math.abs(next-d.anchor)?row:next;
+   }
+   return tableRangeIndex(d,y);
+  }
+  row=next;hit=other;
  }
- return tableRangeIndex(d,y);
+ d.rowBox={row,width,height,scale,top:hit.top+offset,bottom:hit.bottom+offset};
+ return row;
 }
 function settlePanStep(axis,requested,from,position,extent,scale){
  // Use the real displacement, including on browsers with integer scroll offsets.
@@ -27194,10 +27230,12 @@ function sweepFrame(time,finish=false){
  const origin=rect.left+sc.clientLeft,width=sc.clientWidth;
  const left=Math.max(origin+d.bounds[0].left,vv?.offsetLeft||0),right=Math.min(origin+width,vv?vv.offsetLeft+vv.width:innerWidth);
  if(bottom<=top||right<=left)return;
+ let height;
  if(!finish){
   const dt=d.lastTime?Math.max(0,Math.min(32,time-d.lastTime)):16;
   const x0=sc.scrollLeft,y0=sc.scrollTop;
-  const maxX=sc.scrollWidth-width,maxY=sc.scrollHeight-sc.clientHeight;
+  height=sc.scrollHeight;
+  const maxX=sc.scrollWidth-width,maxY=height-sc.clientHeight;
   const dx=panStep(d.horizontal,d.x,left,right,300,dt,scale,x0,maxX,!d.mouse);
   const dy=panStep(d.vertical,d.y,top,bottom,240,dt,scale,y0,maxY,!d.mouse);
   if(dx||dy){
@@ -27213,7 +27251,7 @@ function sweepFrame(time,finish=false){
  }
  const x=Math.max(left+.5,Math.min(right-.5,d.x))-origin+sc.scrollLeft;
  const y=Math.max(top+.5,Math.min(bottom-.5,d.y));
- const row=d.mouse||finish?tableRangeIndex(d,y):nearbySweepRow(d,y);
+ const row=d.mouse||finish?tableRangeIndex(d,y):nearbySweepRow(d,y,rect,width,height,scale);
  extendSweep(d,row,sweepColumn(d,x));
 }
 function moveSweep(e,finish){
