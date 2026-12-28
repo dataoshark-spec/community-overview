@@ -7274,7 +7274,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28J";
+const APP_VERSION = "2026.12.29A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -18705,13 +18705,22 @@ function applyBackup(parsed){
   items=next.items;cats=next.cats;deleted=next.deleted;window._resetAt=next.resetAt;
   window.__catsTs=next.catsTs;window.__settingsTs=next.settingsTs;
   applySettings(next.settings,false);resetListFilters();visiblePreferences=PropertyCore.clone(collectSettings());
+  // A restore replaces the list. Apply the new catalogs, links and sort order
+  // before painting any rows. A table parked behind Settings waits for Back.
+  const restoreTable=viewMode==="table" && !customOrderOpen() &&
+    (listView.classList.contains("active") || settingsView.classList.contains("active"));
+  if(restoreTable)lastTableKey=lastModeTableKey=null;
   renderCover();
-  if(listView.classList.contains("active"))applyFilter();
+  if(!restoreTable && listView.classList.contains("active"))applyFilter();
   lastAppliedPropertySignature=propertySignature(next);
   onLocalChange("data");
   // Saving local defaults can also merge another window's changes.
   const saved=PropertyCore.local().current;
-  if(propertySignature(saved)!==lastAppliedPropertySignature)paintPropertyState(saved);
+  if(propertySignature(saved)!==lastAppliedPropertySignature)paintPropertyState(saved,restoreTable);
+  if(restoreTable){
+    window.CommunityData?.finishTableRestore();
+    if(listView.classList.contains("active"))applyFilter();
+  }
   toast("已匯入 "+items.length+" 筆物件");
   return true;
 }
@@ -21473,7 +21482,7 @@ function sameSyncSnapshot(a,b){
 }
 function propertySignature(state){return JSON.stringify(PropertyCore.mainFrom(state));}
 let lastAppliedPropertySignature=PropertyCore.local().currentSignature;
-function paintPropertyState(state){
+function paintPropertyState(state,deferTable=false){
  const signature=propertySignature(state);
  // Compare with the last visible state, not the store, which may already have received a remote edit.
  const previous=JSON.parse(lastAppliedPropertySignature);
@@ -21500,7 +21509,7 @@ function paintPropertyState(state){
  window.__catsTs=state.catsTs;window.__settingsTs=state.settingsTs;
  applySettings(state.settings,false);visiblePreferences=PropertyCore.clone(collectSettings());
  renderCover();renderSortOptions();
- if(listView.classList.contains("active"))applyFilter(dataRender);
+ if(!deferTable && listView.classList.contains("active"))applyFilter(dataRender);
  lastAppliedPropertySignature=signature;
 }
 (function(){
@@ -21589,7 +21598,18 @@ function paintPropertyState(state){
     !window.CommunityFields?.getActive()&&!openNeedId&&!orderTable;
   lastSignature=signature;pending={reason,recordsOnly,painted:painted&&recordsOnly,resetAt:state.resetAt,get state(){return snapshot??=clone(state);},orderTable};
   if(scheduled)return;scheduled=true;
-  queueMicrotask(()=>{scheduled=false;const detail=pending;pending=null;for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}});
+  queueMicrotask(()=>{scheduled=false;notify();});
+ }
+ function notify(){
+  if(!pending)return;
+  const detail=pending;pending=null;
+  for(const listener of listeners){try{listener(detail);}catch(error){console.error('社區設定更新失敗',error);}}
+ }
+ function finishTableRestore(){
+  if(pending?.reason!=='apply')return;
+  // Refresh metadata only. The old rows are about to be replaced.
+  pending.reason='table-restore';
+  notify();
  }
  function transaction(mutator,changes=[],options={}){
   lastError='';
@@ -21718,7 +21738,7 @@ function paintPropertyState(state){
   }catch(error){lastError=core.storageReason(error);if(typeof toast==='function')toast(lastError);return false;}
  }
  function write(section,value,changes,options){if(!sections.includes(section)){lastError='未知的社區功能設定';return false;}return transaction(values=>{values[section]=clone(value);},changes||[],options||{});}
- window.CommunityData={read,write,transaction,snapshot,refresh,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},get resetAt(){return core.local().currentResetAt;},get lastError(){return lastError;}};
+ window.CommunityData={read,write,transaction,snapshot,refresh,finishTableRestore,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},get resetAt(){return core.local().currentResetAt;},get lastError(){return lastError;}};
  lastSignature=JSON.stringify([core.local().currentResetAt,core.local().currentSettings.communityFeatures]);
 })();
 
@@ -22984,7 +23004,7 @@ function paintPropertyState(state){
       lastTableKey=lastModeTableKey=null;
       // The active list paints the tabs with the updated filters in the same notification.
       if(!window.CommunitySortProfiles||!listView.classList.contains("active"))paintDistrictTabs();
-    }else if(!recordsOnly||active||viewMode!=='table')paint();
+    }else if(reason!=='table-restore'&&(!recordsOnly||active||viewMode!=='table'))paint();
   });
   window.CommunityFields={openCardTint,foldOption,matchOptions,newValueMessage,offerNewValue,renameGroupSettings,groupUsage:optionDeleteModel.usage,deleteGroupPlan(records,features,field,name,to,resetAt,settings){return optionDeleteModel.plan(records,features,field,name,to,resetAt,CommunityShared.model.createState,CommunitySortModel.legacy(settings,resetAt,currentSort));},option,appearance,printBandPalette,paint,paintFilterButton,paintDistrictTabs,close,open,getActive(){return active?{id:active.id,field:active.field,mode:active.mode,tint:!!draft}:null;},finish(){
     if(!active)return true;
@@ -23808,7 +23828,7 @@ function paintPropertyState(state){
   }
   CommunityData.subscribe(({reason,orderTable,recordsOnly})=>{if(reason==='placed-row'||reason==='order-save'||reason==='sort-switch')return;refreshLinks();loadDistricts();
     if(orderTable?.newCard&&viewMode==='card'&&!editor){namesButton.hidden=true;return;}
-    if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor&&!(recordsOnly&&viewMode==='table')&&!(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))drawGroups();});
+    if(editor&&editor.resetAt!==(window._resetAt||0)){close();toast('資料已還原，請重新開啟連結設定。');}if(!editor&&reason!=='table-restore'&&!(recordsOnly&&viewMode==='table')&&!(reason==='manager-save'&&viewMode==='table'&&listView.classList.contains('active')))drawGroups();});
   function openTemporaryBar(target){
     const district=target.closest('.cl-plan-row');
     const cell=target.closest('.cl-community-row .cl-link-slot');
@@ -24613,7 +24633,7 @@ function paintPropertyState(state){
     }
     refreshProfiles();renderSortOptions();
     if(reason==='order-save'||reason==='manager-order-refresh'||reason==='manager-save')renderCover();
-    if(listView.classList.contains("active"))applyFilter(recordsOnly?dataRender:orderTable);
+    if(reason!=='table-restore'&&listView.classList.contains("active"))applyFilter(recordsOnly?dataRender:orderTable);
   });
   const originalClose=closeCustomOrder;
   closeCustomOrder=function(...args){const result=originalClose(...args);refreshProfiles();renderSortOptions();return result;};
