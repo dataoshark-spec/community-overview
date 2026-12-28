@@ -1505,10 +1505,20 @@ async function openCommunityTarget(value,showOpenNotice=false){
     }
     /* A sticky cell in block flow cannot scroll past its own parent.
        Pin the entire group row instead. Keep the exit animation on the cell. */
+    /* The scroll handler already knows which rows are pinned. On desktop
+       mark those rows directly, retaining the same top and stacking order. */
+    @media (min-width:820px) and (pointer:fine) {
+      #tableWrap .windowed > tbody > tr.cl-row-pinned{
+        position:sticky;top:var(--cl-sticky-top,0px);z-index:10;
+      }
+      #tableWrap .windowed > tbody > tr.cl-plan-row.cl-row-pinned{z-index:11}
+    }
+    @media not all and (min-width:820px) and (pointer:fine) {
     #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td:is(.cl-community-pinned,.cl-district-pinned)){
       position:sticky;top:var(--cl-sticky-top,0px);z-index:10;
     }
     #tableWrap .windowed > tbody > tr.cl-plan-row:has(> td.cl-district-pinned){z-index:11}
+    }
     #tableWrap .ptable.windowed > tbody > tr > td:is(.cl-community-pinned,.cl-district-pinned){position:relative;top:auto}
     @media(max-width:819px){
       #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td.cl-native-pin:is(.cl-community-pinned,.cl-district-pinned)){top:var(--bar-anchor)}
@@ -7264,7 +7274,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28I";
+const APP_VERSION = "2026.12.28J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -24939,6 +24949,7 @@ function paintPropertyState(state){
   }
   function unpin(entry){
     if(!entry)return;
+    if(afterEdges)entry.row.classList.remove('cl-row-pinned');
     entry.cell.classList.remove('cl-community-pinned','cl-district-pinned');
     entry.cell.style.removeProperty('--cl-sticky-top');entry.row.style.removeProperty('--cl-sticky-top');
   }
@@ -25021,14 +25032,14 @@ function paintPropertyState(state){
     const district=districts[districtIndex]||null,followingDistrict=districts[districtIndex+1];
     const districtHeight=district?.height||0;
     const districtTop=followingDistrict?Math.min(0,followingDistrict.top-scroll-districtHeight):0;
-    if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);district?.cell.classList.add('cl-district-pinned');}
+    if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);if(afterEdges)district?.row.classList.add('cl-row-pinned');district?.cell.classList.add('cl-district-pinned');}
     activeDistrict=district;
     if(district&&!nativePins)setOffset(district,headerHeight+districtTop);
     const levelTop=districtHeight+districtTop;
     const index=firstAfter(groups,scroll+levelTop+.5)-1;
     const entry=groups[index];
     const next=entry?.row.dataset.community&&(!district||entry.top>district.top)?entry:null;
-    if(next?.cell!==active?.cell){unpin(active);next?.cell.classList.add('cl-community-pinned');}
+    if(next?.cell!==active?.cell){unpin(active);if(afterEdges)next?.row.classList.add('cl-row-pinned');next?.cell.classList.add('cl-community-pinned');}
     active=next;
     let bottom=levelTop,groupTop=levelTop;
     if(active){
@@ -25054,6 +25065,23 @@ function paintPropertyState(state){
     lastBands={body,district,active,levelTop,groupTop,height,boxes};
     wrap.dispatchEvent(new CustomEvent('community-pin-layout',{detail:lastBands}));
   }
+  // Large desktop tables read the scroll axes for the hover edges and
+  // jump buffer first. Apply both pin positions in this same scroll event.
+  let afterEdges=null;
+  function pinScrolledBody(event){
+    if(event.target!==body)return;
+    const y=body.scrollTop;
+    if(y!==pinnedTop)update(y);
+  }
+  function bindPinPhase(){
+    const next=desktopBars.matches && table?.classList.contains('windowed') ? body : null;
+    if(next===afterEdges)return;
+    afterEdges?.removeEventListener('scroll',pinScrolledBody);
+    afterEdges=next;
+    // The input type or window width can change with the same active row.
+    for(const entry of [activeDistrict,active])entry?.row.classList.toggle('cl-row-pinned',!!next);
+    afterEdges?.addEventListener('scroll',pinScrolledBody,{passive:true});
+  }
   function measure(){
     scheduled=false;
     const nextBody=wrap.querySelector('.tbody-wrap'),nextTable=nextBody?.querySelector('.ptable');
@@ -25061,6 +25089,7 @@ function paintPropertyState(state){
       unpin(active);unpin(activeDistrict);clearScrollbar(body);active=activeDistrict=null;wheelStop=lastBands=null;resize?.disconnect();body=nextBody;table=nextTable;
       if(body)resize?.observe(body);if(table)resize?.observe(table);
     }
+    bindPinPhase();
     groups=[];districts=[];barWindow=null;
     if(!body||!table||viewMode!=='table'){clearNeedPin();return;}
     headerHeight=table.tHead?.offsetHeight||0;
@@ -25127,7 +25156,7 @@ function paintPropertyState(state){
   desktopBars.addEventListener('change',schedule);
   mobilePins.addEventListener('change',schedule);
   wrap.addEventListener('wheel',onWheel,{capture:true,passive:false});
-  wrap.addEventListener('scroll',event=>{if(event.target===body&&body.scrollTop!==pinnedTop)update();},{capture:true,passive:true});
+  wrap.addEventListener('scroll',event=>{if(!afterEdges)pinScrolledBody(event);},{capture:true,passive:true});
   new MutationObserver(schedule).observe(wrap,{subtree:true,childList:true,attributes:true,attributeFilter:['data-row-height']});
   window.addEventListener('resize',schedule,{passive:true});
   schedule();
