@@ -7246,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28A";
+const APP_VERSION = "2026.12.28B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13231,7 +13231,7 @@ function formatNoticeB(root, msg, requested){
   const kind=requested || (
     copied || text.startsWith("已複製") ? "copy" :
     text==="已開始下載備份檔" ? "download" :
-    text.startsWith("已取消") || text==="沒有變更" ? "cancel" :
+    text.startsWith("已取消") || text==="沒有任何變更" ? "cancel" :
     /失敗|未成功|未能|無法|未完成|未儲存|未移除|未複製|儲存空間不足/.test(text) ? "error" :
     /不正確|過大|重複|上限|已達|尚未|沒有設定|未載入|不存在|已移除|已變更|超過|重新開啟|請先|請保留|不支援|^請|^先選|^先新增|⚠/.test(text) ? "warn" :
     /^已/.test(text) ? "success" : "info");
@@ -15119,7 +15119,7 @@ function saveForm(){
   if(editingId && !window._saveBlocked && formBaseRec){
     const raw=readDraftRec();
     if(Object.keys(raw).every(key=>JSON.stringify(raw[key])===JSON.stringify(formBaseRec[key]))){
-      closeForm();applyFilter();toast("沒有變更");return;
+      closeForm();applyFilter();toast("沒有任何變更");return;
     }
   }
   if(window.CommunityShared){window.CommunityShared.saveFormRecord(rec);return;}
