@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29C";
+const APP_VERSION = "2026.12.29D";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -20246,7 +20246,10 @@ let syncConnected = false, syncEmail = null;
   async function verifiedEmail(token,signal){
     const res=await tfetch("https://www.googleapis.com/oauth2/v2/userinfo",
       {headers:{Authorization:"Bearer "+token},cache:"no-store"},undefined,signal);
-    if(!res.ok)throw {error:"login_required"};
+    if(!res.ok){
+      if(res.status===408 || res.status===429 || res.status>=500)throw new Error("暫時無法核對 Google 帳號");
+      throw {error:"login_required"};
+    }
     const info=await res.json();assertSyncSignal(signal);
     if(!validEmail(info.email)||info.verified_email===false)throw {error:"login_required"};
     return normalizeEmail(info.email);
@@ -20303,23 +20306,47 @@ let syncConnected = false, syncEmail = null;
   // ---- GIS token flow ----
   function gisReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
   function whenGis(cb){
-    if (gisReady()){ cb(); return; }
+    if (!navigator.onLine || gisReady()){ cb(); return; }
     const script=document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
     let timer,n=0,finished=false;
     function check(){
       if(finished)return;
       clearTimeout(timer);
       const ready=gisReady();
-      if(!ready && n<125){
+      if(!ready && navigator.onLine && document.readyState!=="complete" && n<125){
         timer=setTimeout(check,n++<5?20:100);
         return;
       }
       finished=true;
       script?.removeEventListener("load",check);
-      if(ready)cb();
+      cb();
     }
     script?.addEventListener("load",check);
     check();
+  }
+  // The app shell may come from offline storage without the Google client.
+  // Only share the public script load, never credentials or account verification.
+  let gisReload=null;
+  function reloadGis(){
+    if(gisReady())return Promise.resolve();
+    if(gisReload)return gisReload;
+    if(!navigator.onLine)return Promise.reject(new Error("目前離線"));
+    gisReload=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      function finish(){
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        script.remove();
+        if(gisReady())resolve();
+        else reject(new Error("Google 服務暫時無法載入"));
+      }
+      const timer=setTimeout(finish,12000);
+      script.onload=script.onerror=finish;
+      script.src="https://accounts.google.com/gsi/client";
+      script.async=true;
+      document.head.appendChild(script);
+    }).finally(()=>{gisReload=null;});
+    return gisReload;
   }
   function requestToken(interactive){
     const session=snapshotSession.signal, account=syncEmail;
@@ -20346,7 +20373,7 @@ let syncConnected = false, syncEmail = null;
           }
           accessToken=resp.access_token;tokenExpiry=expiry;needReauth=false;
           saveGToken();finish(resolve,accessToken);
-        },()=>finish(reject,{error:"login_required"}));
+        },err=>finish(reject,err));
       };
       try {
         const cfg = { prompt: interactive ? "consent" : "" };
@@ -20375,6 +20402,13 @@ let syncConnected = false, syncEmail = null;
         if(!session.aborted)clearGToken();throw {error:"login_required"};
       }
       accessToken=saved.t;tokenExpiry=saved.exp;return accessToken;
+    }
+    if(!gisReady()){
+      const session=snapshotSession.signal;
+      await reloadGis();
+      assertSyncSignal(session);
+      if(!navigator.onLine)throw new Error("目前離線");
+      if(session!==snapshotSession.signal || !sameAccount())throw {error:"login_required"};
     }
     return await requestToken(false);
   }
@@ -20966,7 +21000,10 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       return;
     }
     bootSyncPending = false;
-    syncNow().then(function(){ if (!needReauth) startPolling(); });
+    const session=snapshotSession.signal;
+    syncNow().then(function(){
+      if(!session.aborted && syncConnected && !needReauth && sameAccount())startPolling();
+    });
   }
   function waitSyncIdle(ms){
     const deadline = Date.now() + (ms || 45000);
@@ -21004,7 +21041,7 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
     if(connecting)return {ok:false,reason:"busy"};
     if (!syncConnected || window._saveBlocked || !PropertyCore.ready) return { ok: false, reason: "not_ready" };
     if(needReauth || !sameAccount()){markNeedReauth();return {ok:false,reason:"reauth"};}
-    if (!navigator.onLine && !force){
+    if (!navigator.onLine){
       if (window.refreshLed) window.refreshLed();
       return { ok: false, reason: "offline" };
     }
@@ -21452,24 +21489,21 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
   document.addEventListener("visibilitychange", function(){
     if (!document.hidden){ checkForUpdates(true); return; }
     if (window.flushEditing) window.flushEditing();
-    if (syncConnected && !needReauth && !alreadyVerified()){ clearTimeout(pushTimer); pushTimer = null; syncNow(true); }
+    if (navigator.onLine && syncConnected && !needReauth && !alreadyVerified()){ clearTimeout(pushTimer); pushTimer = null; syncNow(true); }
   });
   // 關閉/切背景:不攔 beforeunload(避免瀏覽器跳出「要離開應用程式嗎」系統框),改在 pagehide 盡力同步
   window.addEventListener("pagehide", function(){
     if (window.flushEditing) window.flushEditing();
-    if (syncConnected && !needReauth && !alreadyVerified()){ clearTimeout(pushTimer); pushTimer = null; syncNow(true); }
+    if (navigator.onLine && syncConnected && !needReauth && !alreadyVerified()){ clearTimeout(pushTimer); pushTimer = null; syncNow(true); }
   });
   // Automatically resume only a verified, active connection.
   window.addEventListener("online", function(){
     if (window.refreshLed) window.refreshLed();       // 恢復網路先把燈更新(脫離離線灰)
+    if (!gisReady()) reloadGis().catch(()=>{});  // also restore interactive sign-in after starting offline
     if (!syncConnected) return;
     retryMs = 5000;                                  // 網路回來→退避歸位,立刻試
     clearTimeout(pushTimer); pushTimer = null;
-    if (bootSyncPending){
-      bootSyncPending = false;
-      syncNow().then(function(){ if (!needReauth) startPolling(); });
-      return;
-    }
+    if (bootSyncPending){ maybeBootSync(); return; }
     syncNow();
   });
   window.addEventListener("offline", function(){ if (window.refreshLed) window.refreshLed(); });   // 斷網:燈轉離線灰
