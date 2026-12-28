@@ -4023,6 +4023,16 @@ const protectRepeatPress=(()=>{
     radial-gradient(circle at right bottom,var(--corner-stops)) var(--mark-width) top / var(--corner-size) no-repeat,
     radial-gradient(circle at right top,var(--corner-stops)) var(--mark-width) bottom / var(--corner-size) no-repeat;
 }
+/* Keep the frame on the stationary border. A mask on the scrolling surface
+   repaints it on every step in large desktop tables. */
+@media screen and (min-width:820px) and (pointer:fine){
+  #tableWrap .tbody-wrap:has(> .ptable.windowed > thead.thead-wrap){
+    mask:none;will-change:scroll-position;
+  }
+  #tableWrap:has(.ptable.windowed)::after{
+    box-shadow:0 0 0 var(--frame-radius) var(--paper);clip-path:inset(0);
+  }
+}
 @media(max-width:819px){
   #tableWrap{--frame-radius:12px;}
   /* A single curved frame covers the corners at every pinch zoom level.
@@ -7246,7 +7256,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28F";
+const APP_VERSION = "2026.12.28G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -26282,6 +26292,7 @@ const communityInkHelp=(()=>{
 #communityRowDrag[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:transparent;}
 #communityRowDrag[hidden],#bulkDesktopExit{display:none;}
 @media(pointer:fine){
+ #app.table-mode #fab{min-height:40px}
  #bulkDesktopExit:not([hidden]){
   display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
   flex:0 0 88px;width:88px;height:40px;margin:0 -2px 0 auto;padding:0;border-radius:10px;
