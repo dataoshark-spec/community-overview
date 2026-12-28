@@ -7246,7 +7246,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.28B";
+const APP_VERSION = "2026.12.28C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9129,12 +9129,14 @@ const ChoiceOrder=(()=>{
   function complete(event){
     if(!session||drag)return;
     const values=Array.from(list.children,row=>row.dataset.value);
-    if(values.some((v,i)=>v!==session.values[i])){
+    const changed=values.some((v,i)=>v!==session.values[i]);
+    if(changed){
       const error=session.commit(values);
       if(error){alert.textContent=error;return;}
     }
     protectRepeatPress(touchDone||event);
     dismiss();
+    if(!changed)notifyUnchanged();
   }
   function open(field,values,commit,focus,block='nearest'){
     const counts=columnOptionCounts(field);
@@ -11425,7 +11427,14 @@ function openLinkPopNeed(chip){
   lpRefresh(); lpInput.focus(); lpInput.select();
   setTimeout(()=>document.addEventListener("click", lpOutside), 0);
 }
-function commitLink(refreshTable=true){
+function websiteEditValues(item,slot,initialLabel){
+  const url=lpInput.value.trim(),field=linkUrlField(slot);
+  const names=linkNameEditValues(item,slot,lpNameEdit.value,initialLabel,url);
+  if((item[field]||"")===url&&linkIsNone(item,slot)===lpNone.checked&&
+     Object.entries(names).every(([key,value])=>(item[key]||"")===value))return null;
+  return {[field]:url||null,["linkNone"+slot]:lpNone.checked,...names};
+}
+function commitLink(refreshTable=true,explicit=false){
   if (lpNeed){                                    // 備註欄「連結」標籤:寫回 data-url;清空後完成 = 整顆移除
     const nd = lpNeed; lpNeed = null;
     const url = lpInput.value.trim();
@@ -11439,15 +11448,14 @@ function commitLink(refreshTable=true){
     closeLinkPop(); return;
   }
   if (!lpTableTarget){ closeLinkPop(); return; }
-  const url = lpInput.value.trim();
   const {itemId,slot,initialLabel}=lpTableTarget,it=items.find(d=>d.id===itemId),field=linkUrlField(slot);
   if(!linkSlotById(slot)){closeLinkPop();return;}
   if(it&&field){
-    const names=linkNameEditValues(it,slot,lpNameEdit.value,initialLabel,url);
-    if((it[field]||"")!==url||linkIsNone(it,slot)!==lpNone.checked||Object.entries(names).some(([key,value])=>(it[key]||"")!==value)){
-      it[field]=url||null;it["linkNone"+slot]=lpNone.checked;Object.assign(it,names);it.updatedAt=Date.now();
+    const values=websiteEditValues(it,slot,initialLabel);
+    if(values){
+      Object.assign(it,values);it.updatedAt=Date.now();
       saveItems();onLocalChange("data");
-    }
+    }else if(explicit)notifyUnchanged();
     const chip=tableLinkRow(itemId)?.querySelector(`.tchip[data-slot="${slot}"]`);
     if(chip){const rendered=document.createElement("span");rendered.innerHTML=tchip(it,slot,editMode);chip.replaceWith(rendered.firstElementChild);}
   }
@@ -11470,7 +11478,7 @@ function closeLinkPop(){
 }
 function finishLinkEditor(save){
   const target=lpTableTarget;
-  if(save)commitLink();else closeLinkPop();
+  if(save)commitLink(true,true);else closeLinkPop();
   if(target){
     const row=tableLinkRow(target.itemId);
     const anchor=row?.querySelector(`.tchip[data-slot="${target.slot}"]`)||row?.querySelector(".more-links");
@@ -11932,6 +11940,9 @@ const discreetDialog = document.getElementById("discreetDialog");
 
   document.getElementById("discreetApply").onclick = () => {
     const fields = Array.from(choices.querySelectorAll(":checked"), x => x.value);
+    if(fields.length===discreet.fields.length&&fields.every(f=>discreet.fields.includes(f))){
+      discreetDialog.close();notifyUnchanged();return;
+    }
     if (setDiscreet(discreet.on && fields.length > 0,fields,true)) discreetDialog.close();
   };
   syncButton();
@@ -11986,6 +11997,9 @@ const discreetDialog = document.getElementById("discreetDialog");
 
   document.getElementById("statusHideApply").onclick=()=>{
     const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
+    if(hiddenStatus.on===(values.size>0)&&values.size===hiddenStatus.values.size&&[...values].every(v=>hiddenStatus.values.has(v))){
+      statusHideDialog.close();notifyUnchanged();return;
+    }
     if(apply(values.size>0,values,true))statusHideDialog.close();
   };
   refresh();
@@ -13305,6 +13319,13 @@ function toastPickerResult(action, count){
     ? (count ? "，已更新 " + count + " 筆物件" : "，未更新物件")
     : (count ? "，已更新 " + count + " 筆物件" : "");
   toast(message + updated, null, null, true);
+}
+function notifyUnchanged(){toast("沒有任何變更");}
+function sameSettingDraft(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameSettingDraft(a[k],b[k]));
 }
 function toast(msg, detail, detailClass, pickerResult = false, level){
   if (window._saveBlocked) return;
@@ -16226,7 +16247,13 @@ function initSegmentDrag(scope,segments,handles,readRecord,writeOrder,refresh,ca
   }
   render();
   node(footer,"button","cancel","取消").onclick=e=>cleanup(e.detail===0);
-  node(footer,"button","done","完成").onclick=e=>{const keyboard=e.detail===0;cleanup(keyboard);apply(draft,sg,keyboard);};
+  node(footer,"button","done","完成").onclick=e=>{
+   const keyboard=e.detail===0;cleanup(keyboard);
+   if(scope.isConnected&&readRecord()&&draft.join()===sequence().join()&&draft.join()===needOrder(readRecord()).join()){
+    notifyUnchanged();return;
+   }
+   apply(draft,sg,keyboard);
+  };
   dialog.oncancel=e=>{e.preventDefault();cleanup(true);};
   dialog.onclick=e=>{
    e.stopPropagation();
@@ -19221,8 +19248,7 @@ function managerEntries(field=managerField,source){
 }
 let managerSession=null;
 function draftEntries(field=managerField){return managerEntries(field,managerSession.draft);}
-function managerColors(field){
-  const source=managerSession.draft;
+function managerColors(field,source=managerSession.draft){
   const colors=new Map((source.features.catalogs?.[field]||[]).map(entry=>[entry.name,entry]));
   if(field==='name')for(const group of communityGroups(source.cats)){
     const name=communityLabel(group.key,source.cats),entry=colors.get(name)||{name};
@@ -19230,12 +19256,36 @@ function managerColors(field){
   }
   return colors;
 }
-function stageManagerChange(base,mutate,changes=[],nextCats=null,onSaved,unusedCommunity=false){
+// Some legacy rows exist only in the data. Styling one must not promote it to the top.
+function stageManagerAppearance(field,name,apply){
+  return stageManagerChange(managerSession.draft,features=>{
+    const list=managerCatalog(features)[field]??=[];
+    let entry=list.find(item=>item.name===name);
+    if(!entry){
+      const seen=new Set(list.map(item=>item.name));
+      for(const row of draftEntries(field)){
+        if(seen.has(row.name))continue;
+        entry={name:row.name};list.push(entry);
+        if(row.name===name)break;
+      }
+    }
+    apply(entry);
+  },[],null,null,false,true);
+}
+function managerPresentation(field,source){
+  const colors=managerColors(field,source);
+  return managerEntries(field,source).map(({name})=>{
+    const {tabInk,hex,alpha}=colors.get(name)||{};
+    return [name,tabInk||'auto',alpha||0,alpha>0?hex?.toLowerCase():''];
+  });
+}
+function stageManagerChange(base,mutate,changes=[],nextCats=null,onSaved,unusedCommunity=false,appearance=false){
   if(!managerSession||managerSession.draft!==base){managerError('清單已更新，請重新選擇。');return false;}
   const features=PropertyCore.clone(base.features);
   mutate(features);
   const updated=new Map(changes.map(item=>[item.id,item]));
   managerSession.draft={...base,features,cats:nextCats??base.cats,items:updated.size?base.items.map(item=>updated.get(item.id)??item):base.items};
+  if(!appearance)managerSession.structural=true;
   managerSession.orderFields=null;
   managerSession.onlyUnusedCommunities&&=unusedCommunity;
   if(onSaved)managerSession.afterSave.push(onSaved);
@@ -19254,11 +19304,21 @@ function finishManager(){
   const {base,draft,kind,afterSave,orderFields,result}=managerSession;
   const kindChanged=kind!==tabKind;
   const orderOnly=orderFields!==null;
-  const changed=draft!==base && (!orderOnly || [...orderFields].some(field=>{
-    const original=managerEntries(field,base),next=managerEntries(field,draft);
-    return original.length!==next.length || original.some((entry,i)=>entry.name!==next[i].name);
-  }));
-  if(!changed&&!kindChanged){closeCatManager();return;}
+  let changed=false;
+  if(draft!==base){
+    if(orderOnly){
+      changed=[...orderFields].some(field=>{
+        const original=managerEntries(field,base),next=managerEntries(field,draft);
+        return original.length!==next.length || original.some((entry,i)=>entry.name!==next[i].name);
+      });
+    }else if(managerSession.structural){
+      changed=!sameSettingDraft(base.features,draft.features)||!sameSettingDraft(base.cats,draft.cats)||
+        !sameSettingDraft(base.items,draft.items);
+    }else{
+      changed=['name','planUnit'].some(field=>!sameSettingDraft(managerPresentation(field,base),managerPresentation(field,draft)));
+    }
+  }
+  if(!changed&&!kindChanged){closeCatManager();notifyUnchanged();return;}
   if(changed){
     const table=orderOnly&&listView.classList.contains('active')?visibilitySnapshot():
       !kindChanged&&managerSession.onlyUnusedCommunities?sortViewSnapshot():null;
@@ -19388,10 +19448,7 @@ catInkMenu.addEventListener('click',event=>{
   if((previous?.tabInk||'auto')!==anchor.dataset.ink||!draftEntries(field).some(entry=>entry.name===name)){
     renderCatList();managerError('清單已更新，請重新選擇字色。');return;
   }
-  if(stageManagerChange(base,features=>{
-    const entries=managerCatalog(features)[field];
-    let entry=entries.find(option=>option.name===name);
-    if(!entry){entry={name};entries.push(entry);}
+  if(stageManagerAppearance(field,name,entry=>{
     if(mode==='auto')delete entry.tabInk;else entry.tabInk=mode;
   }))catListEl.querySelector('[data-name="'+CSS.escape(name)+'"] .cat-ink')?.focus({preventScroll:true});
 });
@@ -19596,9 +19653,7 @@ function stageManagerColor(e){
       !draftEntries(field).some(e=>e.name===name)||color!==button.dataset.original||(opt.alpha??0)!==Number(button.dataset.alpha)){
     renderCatList();managerError('欄位底色已更新，請重新選色。');return;
   }
-  const ok=stageManagerChange(managerSession.draft,features=>{
-    const list=managerCatalog(features)[field];let entry=list.find(x=>x.name===name);
-    if(!entry){entry={name};list.push(entry);}
+  const ok=stageManagerAppearance(field,name,entry=>{
     if(e.type==='clear-option-color'){
       // Explicit zero prevents an inherited community color from returning on reload.
       entry.hex=opt.hex||button.value;entry.alpha=0;delete entry.text;
@@ -22756,7 +22811,7 @@ function paintPropertyState(state){
     if(b.hasAttribute('data-tint-done')){
       if(initialTint===tintSignature(draft) && /^#[a-f0-9]{6}$/i.test(tint.querySelector('[data-hex]').value)){
         if(cardTint)protectRepeatPress(event);
-        cancelTint();return;
+        cancelTint();notifyUnchanged();return;
       }
       const f=draft.field,name=draft.name,next=clone(catalogs),index=next[f].findIndex(x=>x.name===name),entry={name,hex:draft.hex,alpha:draft.alpha,...(f==='status'&&draft.rowWeight?{rowWeight:draft.rowWeight}:{}),...(f==='status'&&draft.rowInk?{rowInk:draft.rowInk}:{}),...(f==='status'&&draft.tintScope==='row'?{tintScope:'row'}:{}),...(draft.text?{text:draft.text}:{})};
       if(next[f][index]?.tabInk)entry.tabInk=next[f][index].tabInk;
@@ -23464,6 +23519,7 @@ function paintPropertyState(state){
       editor.previewCommunity=sourceRow?.dataset.community||'社區名稱';
       editor.previewCount=sourceRow?.dataset.groupCount??12;
       editor.names=names.slice();editor.order=displayOrder.slice();editor.draft=normalizeAppearance(appearance);
+      editor.initial={names:names.slice(),order:displayOrder.slice(),look:normalizeAppearance(appearance)};
       dialog.innerHTML=header('六格連結設定')+`<div class="cl-preview-section"><div class="cl-preview-caption">預覽<span>儲存後才套用</span></div><div class="cl-appearance-preview"></div></div><div class="cl-settings-body">${sharedSettingsHTML()}${titleSettingsHTML()}<div class="cl-settings-columns"><section class="cl-name-section" aria-label="六格名稱"><h3>六格名稱</h3><div class="cl-link-name-fields"></div></section><div class="cl-inline-color-host"></div></div></div>`+footer();
       renderNameRows();bindNameOrder();updatePreview();
       editor.colorPicker=window.CommunityLinkColorPicker.mount(dialog.querySelector('.cl-inline-color-host'),{color:editor.draft.background,onPreview:setDraftColor});
@@ -23475,6 +23531,8 @@ function paintPropertyState(state){
       const typeLabel=dialog.querySelector('.cl-url-label');
       // Retain an explicitly marked directory even when its name has an extension.
       if(url.startsWith(COMMUNITY_FILE_MARK) && /%5c$/i.test(url) && !input.value.endsWith('\\'))input.value+='\\';
+      editor.initialURL=url;
+      editor.initialText=input.value.trim();
       const copy=dialog.querySelector('[data-cl-copy]');
       const location=dialog.querySelector('[data-cl-location]');
       const clear=dialog.querySelector('[data-cl-clear]');
@@ -23550,6 +23608,9 @@ function paintPropertyState(state){
     if(editor.kind==='district'){
       if(editor.draft.mode==='custom'&&!editor.colorPicker.validate())return;
       const {mode,background,...shared}=editor.draft,name=editor.community;
+      if(sameSettingDraft(editor.baseShared,shared)&&sameSettingDraft(editor.baseColor,{mode,background})){
+        close();notifyUnchanged();return;
+      }
       const ok=CommunityData.transaction(features=>{
         const settings=features.districtBars||districtBase();
         const entry=settings.backgrounds.find(item=>item.name===name);
@@ -23577,9 +23638,15 @@ function paintPropertyState(state){
       try{
         look=normalizeAppearance({...editor.draft,height:Number(dialog.querySelector('[data-cl-height]').value),fontSize:Number(dialog.querySelector('[data-cl-size]').value)},true);
       }catch(failure){error(failure.message);return;}
+      if(sameSettingDraft(editor.initial,{names:next,order:editor.order,look})){
+        close();notifyUnchanged();return;
+      }
       if(!save(next,communities,look,editor.order))return;
     }else{
       let url;try{url=normalizeURL(dialog.querySelector('#communityLinkURL').value);}catch(_){error('請填入有效網址或完整的檔案、資料夾路徑。');return;}
+      if(url===editor.initialURL||dialog.querySelector('#communityLinkURL').value.trim()===editor.initialText){
+        close();notifyUnchanged();return;
+      }
       const next=new Map(communities),urls=(next.get(editor.community)||Array(slotCount).fill('')).slice();urls[editor.slot]=url;next.set(editor.community,urls);
       if(!save(names,next))return;
     }
@@ -23954,6 +24021,17 @@ function paintPropertyState(state){
       else finish();
     }else{
       if(recordSignature(items)!==overlay.snapshot){error('資料已變動，請取消後重新開啟。');return;}
+      if(window._saveBlocked){error('請先完成目前的資料儲存。');return;}
+      if(overlay.resetAt!==(window._resetAt||0)||overlay.locationBase!==JSON.stringify(CommunityData.read('locations',null))||
+         overlay.catalogBase!==JSON.stringify(CommunityData.read('catalogs',null))){
+        error('資料已變動，請取消後重新開啟。');return;
+      }
+      if(!state)ensureState();
+      const original=state.registry[overlay.community];
+      if(original&&!overlay.unresolved.length&&fieldKeys.every(k=>values[k]===original[k])&&
+         members(items,overlay.community).every(row=>fieldKeys.every(k=>text(row[k])===values[k]))){
+        close();notifyUnchanged();return;
+      }
       const plan=planDefaults(state,items,overlay.community,values);plan.context={resetAt:overlay.resetAt,baseItems:copy(items),locationBase:overlay.locationBase,catalogBase:overlay.catalogBase};finishPlan(plan);
     }
   }
@@ -24365,15 +24443,14 @@ function paintPropertyState(state){
   },true);
   function orderNotice(groups){
     const message=document.createDocumentFragment();
-    message.append(groups.length?'已套用 ':'排序 ');
-    const words=groups.length?groups:['無任何變更'];
-    words.forEach((word,index)=>{
+    message.append('已套用 ');
+    groups.forEach((word,index)=>{
       if(index)message.append('／');
       const highlight=document.createElement('span');
       highlight.className='order-highlight';highlight.textContent=word;
       message.append(highlight);
     });
-    if(groups.length)message.append(' 排序');
+    message.append(' 排序');
     return message;
   }
   saveCustomOrder=function(){
@@ -24390,7 +24467,7 @@ function paintPropertyState(state){
       const districtEdits=[...draft.districtDrafts].filter(([,edit])=>!sameOrder(edit.order,edit.base));
       if(kind==='planUnit'&&!districtOrderChanged&&!districtEdits.length){
         closeCustomOrder();
-        toast(orderNotice([]));
+        notifyUnchanged();
         return true;
       }
       const values=customOrderValues(latest.items)[kind];
@@ -25338,8 +25415,11 @@ function paintPropertyState(state){
   commit(state){
    if(!lpTableTarget)return true;
    const before=state.baseItems.find(item=>item.id===state.id),{slot,initialLabel}=lpTableTarget;
-   const url=lpInput.value.trim();
-   return DesktopQuickEdit.patch(state,{[linkUrlField(slot)]:url||null,['linkNone'+slot]:lpNone.checked,...linkNameEditValues(before,slot,lpNameEdit.value,initialLabel,url)});
+   if(!before){toast('此物件已不存在，內容尚未儲存。');return false;}
+   const values=websiteEditValues(before,slot,initialLabel);
+   state.unchanged=!values;
+   if(!values)return !window._saveBlocked;
+   return DesktopQuickEdit.patch(state,values);
   },
   finish(){closeLinkPop();},
   contains(state,target){return lpop.contains(target);}
@@ -25355,7 +25435,11 @@ function paintPropertyState(state){
  };
  const originalLinkCommit=commitLink;
  commitLink=function(...args){const state=DesktopQuickEdit.current;
-  if(state?.kind==='website')return DesktopQuickEdit.finish({redraw:args[0]!==false});
+  if(state?.kind==='website'){
+    const ok=DesktopQuickEdit.finish({redraw:args[0]!==false});
+    if(ok&&args[1]===true&&state.unchanged)notifyUnchanged();
+    return ok;
+  }
   if(state?.kind==='note'){const result=state.adapter.commitNoteLink(state);if(result!==null)return result;}
   return originalLinkCommit(...args);
  };
@@ -26080,7 +26164,7 @@ const communityInkHelp=(()=>{
         applyEntries(entries);
         window.queuePropertyRefresh?.();window.scheduleSync?.();
       }
-      toast('已儲存欄位文字設定');
+      if(changes.length)toast('已儲存欄位文字設定');else notifyUnchanged();
     }catch(e){error.textContent=e.message||'尚未儲存，請確認瀏覽器可儲存設定後再試。';}
   }
   bindColorPanelSwipe(panel,()=>!!current&&(!!picker||!desktop.matches),()=>{
@@ -26674,12 +26758,18 @@ gutter.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e
 for(const type of ['pointercancel','pointerup','pointerleave'])gutter.addEventListener(type,cancelHold);
 apply.onclick=()=>{
  if(picker&&!picker.validate())return;
+ let unchanged;
  if(custom){
-   if(!setMark(editingId,baseMark,['1',draftShape,inherit?'':draft].join('|'),openEpoch))return;
+   const value=['1',draftShape,inherit?'':draft].join('|');
+   if(!setMark(editingId,baseMark,value,openEpoch))return;
+   unchanged=baseMark===value;
+ }else if(defaultInk===draft&&defaultShape===draftShape){
+   unchanged=true;
  }else{
    defaultInk=draft;defaultShape=draftShape;try{localStorage.setItem(prefKey,defaultInk);localStorage.setItem(prefKey+'-shape',defaultShape)}catch{}
  }
  colorDialog.close();
+ if(unchanged)notifyUnchanged();
 };
 // In the per-property editor Enter applies the draft through the same validation as the button.
 colorDialog.addEventListener('keydown',event=>{
