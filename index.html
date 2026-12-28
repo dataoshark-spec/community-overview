@@ -6718,7 +6718,36 @@ function createStore(storage){
  }
  function acknowledge(next){current=validateState(next);return clone(current)}
  function noteError(e){if(typeof root.onPropertyStorageError==="function")root.onPropertyStorageError(e)}
+ // The restore journal is already durable. Yield only automatic maintenance
+ // for a visible desktop table. The lock still re-reads every pending write.
+ let restoredTable=null;
+ function stopRestoreWait(){
+  if(restoredTable)clearTimeout(restoredTable.timer);
+  restoredTable=null;
+ }
+ function yieldAfterRestore(inUse){
+  stopRestoreWait();
+  restoredTable={at:performance.now(),inUse,timer:0};
+  requestCompact();
+ }
+ function requestCompact(){
+  const slot=restoredTable;
+  if(slot){
+   if(slot.timer)return;
+   const age=performance.now()-slot.at;
+   if(age<400 || (age<4000 && slot.inUse())){
+    slot.timer=setTimeout(()=>{
+     if(restoredTable!==slot)return;
+     slot.timer=0;
+     Promise.resolve().then(requestCompact).catch(noteError);
+    },age<400?Math.ceil(400-age):160);
+    return;
+   }
+  }
+  return compact();
+ }
  async function compact(){
+  stopRestoreWait();
   if(compacting)return compacting;
   const locks=root.navigator&&root.navigator.locks;
   if(!locks||typeof locks.request!=="function")return false;
@@ -6945,7 +6974,7 @@ function createStore(storage){
      comparable.items[single.idx].name!==next.items[single.idx].name));
   if(!replay&&!opts.recover&&comparable&&!changedRow&&content(next)===content(comparable)&&snap.entries.length){
    current=next;blocked=false;
-   if(snap.entries.some(e=>e.key!==KEY))Promise.resolve().then(()=>compact()).catch(noteError);
+   if(snap.entries.some(e=>e.key!==KEY))Promise.resolve().then(requestCompact).catch(noteError);
    return clone(current);
   }
   next.revision=Math.max(base?base.revision:0,latest?latest.revision:0,next.revision||0)+1;
@@ -7072,6 +7101,8 @@ function createStore(storage){
   if(event){if(!event.move)event.id=key;packet.localEvent=event;}
   const serialized=JSON.stringify({...packet,state:batch?{...next,items:batch.packed}:storageState(next)});
   storage.setItem(key,serialized);
+  // Any new durable edit restores its own normal maintenance schedule.
+  stopRestoreWait();
   if(batch){batch.entries.set(key,serialized);batch.next=next;}
   buttons=batch;
   if(history.epoch!==next.resetAt)history=emptyHistory(next.resetAt);
@@ -7079,7 +7110,7 @@ function createStore(storage){
   current=next;blocked=false;
   if(afterPaint==="noteOrder"&&typeof root.whenNoteOrderIdle==="function")root.whenNoteOrderIdle(()=>compact().catch(noteError));
   else if(afterPaint)setTimeout(()=>compact().catch(noteError),180);
-  else Promise.resolve().then(()=>compact()).catch(noteError);
+  else Promise.resolve().then(requestCompact).catch(noteError);
   return serialized;
  }
  function rawBackup(strict=false){
@@ -7098,7 +7129,7 @@ function createStore(storage){
   }
   return out;
  }
- return {load,commit,commitMark,setFocusPreference,setVisibilityPreference,saveColumnText,readLatest,acknowledge,compact,rawBackup,get history(){return clone(history)},
+ return {load,commit,commitMark,setFocusPreference,setVisibilityPreference,saveColumnText,readLatest,acknowledge,compact,yieldAfterRestore,rawBackup,get history(){return clone(history)},
   get historyHeads(){return clone({undo:history.undo.slice(-1),redo:history.redo.slice(-1)})},
   checkForUpload(){
    if(blocked)fail("資料需要先還原，已停止覆寫");
@@ -7274,7 +7305,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29A";
+const APP_VERSION = "2026.12.29B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12632,6 +12663,9 @@ const listView = document.getElementById("list");
   },true);
 })();
 function updateLH(){
+  // The flex table already overrides max-height. Measuring the fallback
+  // here forces layout twice and propagates --lh into every desktop row.
+  if(desktopTableLayout.matches && document.getElementById("app").classList.contains("table-mode"))return;
   const h = document.querySelector(".list-header");
   if (h && listView.classList.contains("active")) document.documentElement.style.setProperty("--lh", h.offsetHeight + "px");
 }
@@ -18719,7 +18753,15 @@ function applyBackup(parsed){
   if(propertySignature(saved)!==lastAppliedPropertySignature)paintPropertyState(saved,restoreTable);
   if(restoreTable){
     window.CommunityData?.finishTableRestore();
-    if(listView.classList.contains("active"))applyFilter();
+    if(listView.classList.contains("active")){
+      applyFilter();
+      if(items.length>=400 && !document.hidden && !window._saveBlocked &&
+         matchMedia("(min-width:820px) and (pointer:fine)").matches){
+        PropertyCore.local().yieldAfterRestore(()=>!document.hidden && viewMode==="table" &&
+          listView.classList.contains("active") &&
+          (performance.now()-lastTableScroll<260 || window.CommunityBulkSelection?.dragging()));
+      }
+    }
   }
   toast("已匯入 "+items.length+" 筆物件");
   return true;
