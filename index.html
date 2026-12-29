@@ -3751,7 +3751,7 @@ select:not([hidden]):not([multiple]){border-radius:10px;}
 }
 </style>
 <script>
-// Keep a single tap ticket. Only buttons need a motion observer; table scrolling
+// Keep a single tap ticket. Only actionable targets need a motion observer; table scrolling
 // and multi-selection never dispatch work here on each frame.
 const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
   let ticket=null,watch=null,mouseOpener=null,quiet=null;
@@ -3783,9 +3783,12 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
     }
     mouseOpener=null;
     if(!e.isPrimary){if(ticket){ticket.moved=true;ticket.cancelled=true;}return;}
-    const button=e.target.closest?.('button,[role="button"],.tab,select,#appChoiceList [role="option"],[data-mark-id],.cl-count-follow,.form-website-none,.floor-order label,.bulk-values label,.bulk-clear,.bulk-value,.link-none-check,.fopt,.fopt label,#discreetDialog label,#statusHideDialog label,input[type="checkbox"]');
+    const button=e.target.closest?.('button,[role="button"],.tab,select,#appChoiceList [role="option"],[data-mark-id],.cl-count-follow,.form-website-none,.floor-order label,.bulk-values label,.bulk-clear,.bulk-value,.link-none-check,.fopt,.fopt label,#discreetDialog label,#statusHideDialog label,input[type="checkbox"],.mark-inheritance,.tchip,.need-link,.need-link-chip,#cards article[data-id]');
     ticket={id:e.pointerId,button,x:e.clientX,y:e.clientY,slop:button?.matches('#viewBtn,#expFocusBtn')?9:8};
-    if(!button||button.matches('.th-flt'))return;
+    if(e.target.id==="search" && document.activeElement!==e.target && viewMode==="card" &&
+       listView.classList.contains("active") && !composingKeyword && !_overlayLock && performance.now()-lastCardScroll<140){
+      ticket.searchStart=e.timeStamp;ticket.focus=document.activeElement;
+    }else if(!button||button.matches('.th-flt'))return;
     watch=ticket;
     addEventListener('pointermove',track,opts);
     addEventListener('pointerup',track,opts);
@@ -7380,7 +7383,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29K";
+const APP_VERSION = "2026.12.29L";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11601,6 +11604,7 @@ function openLinkPopNeed(chip){
   setLinkCaseName(row ? items.find(x => x.id === row.dataset.for)?.name : document.getElementById("f_name").value, !row || tableFields().includes("name"));
   setLinkTitle("");
   lpInput.value = chip.getAttribute("data-url") || "";
+  touchFeedback(10);
   const r = chip.getBoundingClientRect();
   lpop.classList.add("show");
   if (window.refreshLed) window.refreshLed();
@@ -11624,11 +11628,13 @@ function commitLink(refreshTable=true,explicit=false){
     const nd = lpNeed; lpNeed = null;
     const url = lpInput.value.trim();
     if (nd.chip && nd.chip.isConnected){
+      const changed=!url || url!==(nd.chip.getAttribute("data-url")||"");
       if (url){ nd.chip.setAttribute("data-url", url); }
       else { nd.chip.remove(); }
       if (nd.ed && nd.ed.isConnected && nd.ed.classList.contains("needexp-ed")){
         commitTableNeedEditor(nd.ed);
       }
+      if(explicit && changed)touchFeedback(15);
     }
     closeLinkPop(); return;
   }
@@ -11683,7 +11689,7 @@ lpInput.addEventListener("keydown", e=>{
 });
 document.getElementById("lpClose").addEventListener("click",()=>finishLinkEditor(false));
 document.getElementById("lpDone").addEventListener("click",()=>finishLinkEditor(true));
-document.getElementById("lpClear").addEventListener("click", ()=>{ lpSession++; lpInput.value=""; lpRefresh(); lpInput.focus(); });
+document.getElementById("lpClear").addEventListener("click", ()=>{ if(lpInput.value)touchFeedback(10); lpSession++; lpInput.value=""; lpRefresh(); lpInput.focus(); });
 document.getElementById("lpPaste").addEventListener("click", ()=>{
   const session = ++lpSession, before = lpInput.value;
   const current = () => session === lpSession && lpop.classList.contains("show") && lpInput.value === before;
@@ -13119,6 +13125,17 @@ function releaseTableSearch(){
   searchEl.blur();
 }
 watchSearchKeyboard(searchEl,()=>viewMode==="table",releaseTableSearch);
+// During a fling Chrome may deliver touch up without a click. Use that same
+// gesture for focus. Do not dispatch a second click or cancel native scrolling.
+searchEl.addEventListener("pointerup",e=>{
+  const p=feedbackTicket();
+  if(p?.searchStart==null||!e.isTrusted||!e.isPrimary||e.pointerType!=="touch"||
+     p.id!==e.pointerId||p.moved||p.cancelled||e.timeStamp-p.searchStart>350||
+     viewMode!=="card"||document.hidden||composingKeyword||_overlayLock||e.defaultPrevented||
+     document.activeElement!==p.focus||searchEl.disabled||searchEl.readOnly||
+     !listView.classList.contains("active")||document.elementFromPoint(e.clientX,e.clientY)!==searchEl)return;
+  searchEl.focus({preventScroll:true});
+},{passive:true});
 window.addEventListener("pointerdown",event=>{
   if(event.pointerType!=="touch" || !event.isPrimary || document.activeElement!==searchEl ||
      viewMode!=="table" || !tableWrap.contains(event.target))return;
@@ -14467,7 +14484,7 @@ function deleteCardChoice(button,name){
       }
       if(current===name&&F[field].value.trim()===name)applyChoiceValue(button,target);
       saveFormDraft();dialog.close();renderCover();applyFilter();
-      toastPickerResult('delete',plan.changes.length);touchFeedback(15);
+      toastPickerResult('delete',plan.changes.length);touchFeedback(18);
     }catch(cause){error.textContent=cause.message||'尚未刪除成功，請重試。';}
   };
   closeFormChoice();document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
@@ -15586,7 +15603,8 @@ cardsEl.addEventListener("pointerdown", e => {
   }, holdMs);
 });
 cardsEl.addEventListener("pointermove", e => {
-  if (pressTimer && (Math.abs(e.clientX - pressX) > 10 || Math.abs(e.clientY - pressY) > 10)) endPress();
+  if (pressTimer && (Math.abs(e.clientX - pressX) > 10 || Math.abs(e.clientY - pressY) > 10 ||
+       (e.pointerType==="touch" && pressCard && touchSlid(pressCard)))) endPress();
 });
 cardsEl.addEventListener("pointerup", endPress);
 cardsEl.addEventListener("pointercancel", () => { rightPressedCardId = null; endPress(); });
@@ -19256,9 +19274,10 @@ function applyTheme(){
 }
 document.getElementById("themePicker").addEventListener("click", e=>{
   const b = e.target.closest("button"); if (!b) return;
-  const changed=theme!==b.dataset.themeVal; theme = b.dataset.themeVal; saveTheme(); applyTheme();
+  if(theme===b.dataset.themeVal)return;
+  theme = b.dataset.themeVal; saveTheme(); applyTheme();
   applyFilter();               // 重繪:類別膠囊字色會依新主題底色重新判斷
-  if(changed)touchFeedback(15);
+  touchFeedback(15);
   onLocalChange("settings");   // 改主題也即時同步到雲端
 });
 
@@ -22976,7 +22995,7 @@ function paintPropertyState(state,deferTable=false){
         if(!window.CommunitySortProfiles)applyFilter();
         queueMicrotask(()=>{if(active===session)close();});
       }else{close();refreshCatalogs();applyFilter();}
-      CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);touchFeedback(15);
+      CommunityShared.resetFormCommunityName();toastPickerResult('delete',proposal.changes.length);touchFeedback(18);
     }catch(cause){error(cause.message||'尚未刪除成功，請重試。');place();}
   }
 
@@ -27205,7 +27224,7 @@ const modeDrafts=new Map();
 function addMarkSwitch(header,caption,checked,onChange){
  const label=document.createElement('label'),input=document.createElement('input');
  label.className='mark-inheritance';input.type='checkbox';input.setAttribute('role','switch');input.checked=checked;
- input.onchange=()=>onChange(input.checked);label.append(input,caption);header.append(label);
+ input.onchange=()=>{onChange(input.checked);touchFeedback(10);};label.append(input,caption);header.append(label);
  return input;
 }
 function setMode(next){
@@ -27284,7 +27303,7 @@ function setMode(next){
  host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
-for(const b of modesUI)b.onclick=()=>{const before=custom;setMode(b.dataset.mode==='custom');if(custom!==before)touchFeedback(10);};
+for(const b of modesUI)b.onclick=()=>{const next=b.dataset.mode==='custom';if(next===custom)return;setMode(next);if(custom===next)touchFeedback(10);};
 function openMark(b){
  if(colorDialog.open||isBlocked())return;
  const item=items.find(i=>i.id===b.dataset.markId);if(!item)return;
