@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29F";
+const APP_VERSION = "2026.12.29G";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12917,18 +12917,71 @@ function scheduleSearch(event){
   pendingKeyword=value;
   _searchDeb=setTimeout(refreshSearchResults,150);
 }
+// Only watch while mobile table search has focus. Do not change viewport or keyboard policy.
+function watchSearchKeyboard(input,inTable,release){
+  const viewport=window.visualViewport;
+  let stop;
+  input.addEventListener("focus",()=>{
+    stop?.();
+    if(!inTable() || !matchMedia("(pointer:coarse)").matches)return;
+    const width=()=>viewport?viewport.width*viewport.scale:innerWidth;
+    const height=()=>viewport?viewport.height*viewport.scale:innerHeight;
+    let across=width(), full=Math.max(height(),innerHeight), opened=false, timer=0;
+    const threshold=()=>Math.max(120,Math.min(200,full*.20));
+    function cancel(){clearTimeout(timer);timer=0;}
+    function restart(){
+      cancel();across=width();full=Math.max(height(),innerHeight);
+      opened=false;
+    }
+    function resize(){
+      if(document.hidden){cancel();return;}
+      if(!inTable() || Math.abs(width()-across)>10){restart();return;}
+      const h=height();
+      if(full-h>=threshold()){cancel();opened=true;return;}
+      // Ignore the suggestion strip, browser controls and intermediate animation frames.
+      if(!opened || h<full-64){cancel();return;}
+      if(timer)return;
+      timer=setTimeout(()=>{
+        timer=0;
+        if(document.activeElement===input && inTable() && !document.hidden &&
+           Math.abs(width()-across)<=10 && height()>=full-64)release();
+      },80);
+    }
+    // Tapping the still-focused field again takes precedence over a pending dismissal.
+    function retap(){if(opened && full-height()<threshold()){cancel();opened=false;}}
+    input.addEventListener("pointerdown",retap);
+    viewport?.addEventListener("resize",resize);
+    window.addEventListener("resize",resize);
+    document.addEventListener("visibilitychange",resize);
+    stop=()=>{
+      cancel();
+      input.removeEventListener("pointerdown",retap);
+      viewport?.removeEventListener("resize",resize);
+      window.removeEventListener("resize",resize);
+      document.removeEventListener("visibilitychange",resize);
+      input.removeEventListener("blur",stop);
+      stop=null;
+    };
+    input.addEventListener("blur",stop);
+    resize();
+  });
+}
 // Release the search caret before a table touch can turn into a cursor drag.
 // Blur lets the keyboard finish composition. Moving its selection first can cancel a candidate.
 // Keep the scroll surface for any final input arriving after blur, until the next search or clear.
-window.addEventListener("pointerdown",event=>{
-  if(event.pointerType!=="touch" || !event.isPrimary || document.activeElement!==searchEl ||
-     viewMode!=="table" || !tableWrap.contains(event.target))return;
+function releaseTableSearch(){
   panningKeyword=true;
   if(!composingKeyword){
     const end=searchEl.selectionEnd;
     if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
   }
   searchEl.blur();
+}
+watchSearchKeyboard(searchEl,()=>viewMode==="table",releaseTableSearch);
+window.addEventListener("pointerdown",event=>{
+  if(event.pointerType!=="touch" || !event.isPrimary || document.activeElement!==searchEl ||
+     viewMode!=="table" || !tableWrap.contains(event.target))return;
+  releaseTableSearch();
 },{capture:true,passive:true});
 searchEl.addEventListener("focus",()=>{clearedKeyword=false;panningKeyword=false;});
 searchEl.addEventListener("compositionstart",()=>{
