@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29E";
+const APP_VERSION = "2026.12.29F";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -12506,7 +12506,7 @@ let _searchDeb=null, lastFilteredKeyword=null, pendingKeyword=null, keywordFrame
 function cancelSearchUpdate(){
   if(keywordFrame)cancelAnimationFrame(keywordFrame);
   clearTimeout(_searchDeb);
-  keywordFrame=0;_searchDeb=null;pendingKeyword=null;panningKeyword=false;
+  keywordFrame=0;_searchDeb=null;pendingKeyword=null;
 }
 function syncSearchClear(){
   searchClearButton.classList.toggle("show",!!searchEl.value);
@@ -12918,17 +12918,19 @@ function scheduleSearch(event){
   _searchDeb=setTimeout(refreshSearchResults,150);
 }
 // Release the search caret before a table touch can turn into a cursor drag.
-// Keep unfinished IME input and leave native scrolling and cell taps alone.
+// Blur lets the keyboard finish composition. Moving its selection first can cancel a candidate.
+// Keep the scroll surface for any final input arriving after blur, until the next search or clear.
 window.addEventListener("pointerdown",event=>{
-  if(event.pointerType==="touch" && event.isPrimary && document.activeElement===searchEl &&
-     !composingKeyword && viewMode==="table" && tableWrap.contains(event.target)){
-    panningKeyword=pendingKeyword!==null;
+  if(event.pointerType!=="touch" || !event.isPrimary || document.activeElement!==searchEl ||
+     viewMode!=="table" || !tableWrap.contains(event.target))return;
+  panningKeyword=true;
+  if(!composingKeyword){
     const end=searchEl.selectionEnd;
     if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
-    searchEl.blur();
   }
+  searchEl.blur();
 },{capture:true,passive:true});
-searchEl.addEventListener("focus",()=>{clearedKeyword=false;});
+searchEl.addEventListener("focus",()=>{clearedKeyword=false;panningKeyword=false;});
 searchEl.addEventListener("compositionstart",()=>{
   composingKeyword=true;clearedKeyword=false;
   const {value,selectionStart:start,selectionEnd:end}=searchEl;
@@ -12961,7 +12963,7 @@ searchEl.addEventListener("keydown",event=>{
 });
 searchClearButton.addEventListener("click",()=>{
   if(composingKeyword)searchEl.blur();
-  composingKeyword=false;clearedKeyword=true;keywordSelection=null;
+  composingKeyword=false;clearedKeyword=true;keywordSelection=null;panningKeyword=false;
   cancelSearchUpdate();
   searchEl.value="";syncSearchClear();
   if(lastFilteredKeyword!=="")refreshSearchResults();
