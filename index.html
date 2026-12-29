@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29G";
+const APP_VERSION = "2026.12.29H";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -11671,6 +11671,15 @@ const listIsCoasting = (() => {
   }
   return () => performance.now()-lastScroll < 140;
 })();
+// Tap feedback belongs to committed local switches, never to a render or sync.
+function vibrateModeChange(){
+  try{ if(!window._saveBlocked && matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(15); }catch{}
+}
+function toggleListEditing(){
+  const next=!editMode;
+  setEditMode(next);
+  if(editMode===next) vibrateModeChange();
+}
 document.getElementById("viewBtn").addEventListener("click", () => {
   const viewport=[innerWidth,innerHeight];
   const leavingTable=viewMode==="table";
@@ -11698,6 +11707,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
     tableWrap.setAttribute("aria-hidden","true");
   }
   setViewMode(vm,switchViewRender,viewport);
+  if(viewMode===vm) vibrateModeChange();
   if(vm==="table"){
     const body=tableWrap.querySelector(".tbody-wrap");
     if(body){body.scrollTop=viewPositions.table.top;body.scrollLeft=viewPositions.table.left;}
@@ -11971,6 +11981,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     const anchor=redraw?readingCard():null;
     if(!saveVisibility("discreet",on,fields,applied))return false;
     discreet = {on,fields};
+    if(toggled) vibrateModeChange();
     refreshFormCaption();
     syncButton();
     if (redraw){
@@ -12049,7 +12060,10 @@ const discreetDialog = document.getElementById("discreetDialog");
     if(!saveVisibility("hiddenStatus",on&&values.size>0,[...values],applied))return false;
     exitSelectMode();
     const previous=visibilitySnapshot(true);
-    hiddenStatus={on:on&&values.size>0,values};
+    const enabled=on&&values.size>0;
+    const toggled=hiddenStatus.on!==enabled;
+    hiddenStatus={on:enabled,values};
+    if(toggled) vibrateModeChange();
     refresh();applyFilter(previous);
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
@@ -12117,7 +12131,7 @@ for(const dialog of [discreetDialog,statusHideDialog])dialog.addEventListener("c
     }
   },true);
   window.addEventListener("blur",cancelPress);
-  button.addEventListener("click",()=>setEditMode(!editMode));
+  button.addEventListener("click",toggleListEditing);
 })(document.getElementById("modeBtn"));
 
 function updateListSearchHelp(){
@@ -13745,7 +13759,7 @@ document.addEventListener("keydown", e => {
     e.preventDefault();
     flushEditing();                       // 正在編輯的格先落地,避免重繪時漏存
     if (document.getElementById("saveErrorRetry")) return;
-    setEditMode(!editMode);
+    toggleListEditing();
     toast(editMode ? "編輯模式" : "正常模式");
     return;
   }
@@ -18278,6 +18292,7 @@ document.getElementById("expFocusBtn").addEventListener("click",()=>{
   try{
     const saved=PropertyCore.local().setFocusPreference(on,window._resetAt||0);
     expFocus=on;saveExpFocus();applyExpFocus();
+    vibrateModeChange();
     if(visiblePreferences)visiblePreferences.expfocus=on;
     window.__settingsTs=saved.time;
     if(lastAppliedPropertySignature===saved.before)lastAppliedPropertySignature=saved.after;
