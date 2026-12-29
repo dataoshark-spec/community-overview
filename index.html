@@ -7385,7 +7385,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.30A";
+const APP_VERSION = "2026.12.30B";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13193,17 +13193,19 @@ searchClearButton.addEventListener("click",clearListKeyword);
   const cardControls=shared+",#selCancel,#selDelete";
   let pending=null,pan=null;
   // A naturally completed scroll must not consume the next ordinary tap.
-  tableWrap.addEventListener("scrollend",e=>{
-    if(pan?.pane===e.target)pan=null;
-  },{capture:true,passive:true});
-  document.addEventListener("scrollend",e=>{
-    if(pan?.pane!==document||e.target!==document)return;
-    // The end of the first fling can arrive with the next finger down.
-    // Require fresh movement from that contact before accepting another tap.
-    if(pan.contact)pan.start=performance.now();
-    else pan=null;
-  },{passive:true});
-  function lift(){if(pan?.pane===document)pan.contact=false;}
+  function finishScroll(e){
+    if(pan?.pane!==e.target)return;
+    // A previous fling can finish after the next finger goes down.
+    // Keep that finger armed, but require a fresh scroll from its own swipe.
+    if(!pan.contact){pan=null;return;}
+    pan.start=performance.now();
+    // The last horizontal scroll and scrollend can share a timestamp.
+    // Only a later change to this marker means the new gesture moved a heading.
+    pan.horizontal=lastTableHorizontal;
+  }
+  tableWrap.addEventListener("scrollend",finishScroll,{capture:true,passive:true});
+  document.addEventListener("scrollend",finishScroll,{passive:true});
+  function lift(){if(pan)pan.contact=false;}
   for(const type of ["touchend","touchcancel"])document.addEventListener(type,lift,{capture:true,passive:true});
   function reset(){
     if(!pending)return;
@@ -13224,7 +13226,7 @@ searchClearButton.addEventListener("click",clearListKeyword);
     const now=performance.now();
     const cards=viewMode==="card";
     const pane=cards?document:e.target.closest(".tbody-wrap");
-    if(cards||(pane&&tableWrap.contains(pane)))pan={pane,start:now,contact:cards};
+    if(cards||(pane&&tableWrap.contains(pane)))pan={pane,start:now,contact:true,horizontal:lastTableHorizontal};
     const last=cards?lastCardScroll:lastTableScroll;
     if(!previous||(previous.pane===document)!==cards||!previous.pane.isConnected||last<previous.start||now-last>=140)return;
     const p=feedbackTicket();
@@ -13233,7 +13235,7 @@ searchClearButton.addEventListener("click",clearListKeyword);
     // A late native click may arrive after scrollend. Decide at touchdown,
     // before a travelling link, card or cell can be mistaken for a tap.
     if(cards ? cardsEl.contains(e.target) :
-       pane===previous.pane&&(!header||lastTableHorizontal>=previous.start)){
+       pane===previous.pane&&(!header||lastTableHorizontal!==previous.horizontal)){
       p.listConsumed=true;
       return;
     }
@@ -13243,7 +13245,7 @@ searchClearButton.addEventListener("click",clearListKeyword);
        (node===searchClearButton&&!searchEl.value)||!node.contains(document.elementFromPoint(p.x,p.y)))return;
     const selection=cards&&node.closest("#selbar");
     if(selection&&(!selectMode||!selection.classList.contains("show")))return;
-    pending={node,header,pane:previous.pane,ticket:p,start:e.timeStamp,focus:document.activeElement,
+    pending={node,header,horizontal:previous.horizontal,pane:previous.pane,ticket:p,start:e.timeStamp,focus:document.activeElement,
              view:viewMode,selecting:selectMode,title:node.title,rows:items,ids:selection?[...selected]:null,
              mode:editMode,cat:currentCat,value:searchEl.value};
     node.addEventListener("touchend",finish,{passive:false});
@@ -13271,7 +13273,7 @@ searchClearButton.addEventListener("click",clearListKeyword);
                  a.ids.some(id=>!selected.has(id))))return;
     }
     if(header){
-      if(performance.now()-lastTableHorizontal>=140)openColFlt(node.dataset.flt,node,true);
+      if(lastTableHorizontal===a.horizontal)openColFlt(node.dataset.flt,node,true);
     }else if(node===searchEl){
       if(!node.readOnly&&!composingKeyword)node.focus({preventScroll:true});
     }else if(node===searchClearButton)clearListKeyword();
