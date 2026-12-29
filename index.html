@@ -1505,23 +1505,15 @@ async function openCommunityTarget(value,showOpenNotice=false){
     }
     /* A sticky cell in block flow cannot scroll past its own parent.
        Pin the entire group row instead. Keep the exit animation on the cell. */
-    /* The scroll handler already knows which rows are pinned. On desktop
-       mark those rows directly, retaining the same top and stacking order. */
-    @media (min-width:820px) and (pointer:fine) {
-      #tableWrap .windowed > tbody > tr.cl-row-pinned{
-        position:sticky;top:var(--cl-sticky-top,0px);z-index:10;
-      }
-      #tableWrap .windowed > tbody > tr.cl-plan-row.cl-row-pinned{z-index:11}
-    }
-    @media not all and (min-width:820px) and (pointer:fine) {
-    #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td:is(.cl-community-pinned,.cl-district-pinned)){
+    /* Pin just the two measured rows. Avoid checking every group for a
+       descendant whose pinned state changed on this scroll. */
+    #tableWrap .windowed > tbody > tr.cl-row-pinned{
       position:sticky;top:var(--cl-sticky-top,0px);z-index:10;
     }
-    #tableWrap .windowed > tbody > tr.cl-plan-row:has(> td.cl-district-pinned){z-index:11}
-    }
+    #tableWrap .windowed > tbody > tr.cl-plan-row.cl-row-pinned{z-index:11}
     #tableWrap .ptable.windowed > tbody > tr > td:is(.cl-community-pinned,.cl-district-pinned){position:relative;top:auto}
     @media(max-width:819px){
-      #tableWrap .windowed > tbody > tr:is(.cl-plan-row,.cl-community-row):has(> td.cl-native-pin:is(.cl-community-pinned,.cl-district-pinned)){top:var(--bar-anchor)}
+      #tableWrap .windowed > tbody > tr.cl-row-pinned.cl-row-native{top:var(--bar-anchor)}
     }
   }
   .ptable{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;font-size:.85rem;}
@@ -7385,7 +7377,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.30B";
+const APP_VERSION = "2026.12.30C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -25464,7 +25456,7 @@ function paintPropertyState(state,deferTable=false){
   }
   function unpin(entry){
     if(!entry)return;
-    if(afterEdges)entry.row.classList.remove('cl-row-pinned');
+    entry.row.classList.remove('cl-row-pinned');
     entry.cell.classList.remove('cl-community-pinned','cl-district-pinned');
     entry.cell.style.removeProperty('--cl-sticky-top');entry.row.style.removeProperty('--cl-sticky-top');
   }
@@ -25483,6 +25475,7 @@ function paintPropertyState(state,deferTable=false){
       const isDistrict=entry.row.classList.contains('cl-plan-row');
       if(isDistrict){districtHeight=entry.height;districtIndex++;}
       const eligible=nativePins&&(isDistrict||Boolean(entry.row.dataset.community));
+      entry.row.classList.toggle('cl-row-native',eligible);
       entry.cell.classList.toggle('cl-native-pin',eligible);
       if(!eligible){entry.cell.classList.remove('cl-native-exit');continue;}
       const inset=isDistrict?0:districtHeight;
@@ -25547,14 +25540,14 @@ function paintPropertyState(state,deferTable=false){
     const district=districts[districtIndex]||null,followingDistrict=districts[districtIndex+1];
     const districtHeight=district?.height||0;
     const districtTop=followingDistrict?Math.min(0,followingDistrict.top-scroll-districtHeight):0;
-    if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);if(afterEdges)district?.row.classList.add('cl-row-pinned');district?.cell.classList.add('cl-district-pinned');}
+    if(district?.cell!==activeDistrict?.cell){unpin(activeDistrict);district?.row.classList.add('cl-row-pinned');district?.cell.classList.add('cl-district-pinned');}
     activeDistrict=district;
     if(district&&!nativePins)setOffset(district,headerHeight+districtTop);
     const levelTop=districtHeight+districtTop;
     const index=firstAfter(groups,scroll+levelTop+.5)-1;
     const entry=groups[index];
     const next=entry?.row.dataset.community&&(!district||entry.top>district.top)?entry:null;
-    if(next?.cell!==active?.cell){unpin(active);if(afterEdges)next?.row.classList.add('cl-row-pinned');next?.cell.classList.add('cl-community-pinned');}
+    if(next?.cell!==active?.cell){unpin(active);next?.row.classList.add('cl-row-pinned');next?.cell.classList.add('cl-community-pinned');}
     active=next;
     let bottom=levelTop,groupTop=levelTop;
     if(active){
@@ -25593,8 +25586,6 @@ function paintPropertyState(state,deferTable=false){
     if(next===afterEdges)return;
     afterEdges?.removeEventListener('scroll',pinScrolledBody);
     afterEdges=next;
-    // The input type or window width can change with the same active row.
-    for(const entry of [activeDistrict,active])entry?.row.classList.toggle('cl-row-pinned',!!next);
     afterEdges?.addEventListener('scroll',pinScrolledBody,{passive:true});
   }
   function measure(){
