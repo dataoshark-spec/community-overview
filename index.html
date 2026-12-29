@@ -3798,7 +3798,7 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
   },opts);
   addEventListener('click',e=>{
     const p=ticket;
-    if(!e.detail||(!p?.tableConsumed&&(!p?.moved||!p.button||!p.button.contains(e.target))))return;
+    if(!e.detail||(!p?.listConsumed&&(!p?.moved||!p.button||!p.button.contains(e.target))))return;
     if(e.pointerType==='touch'?e.pointerId!==p.id:!e.sourceCapabilities?.firesTouchEvents)return;
     e.preventDefault();e.stopImmediatePropagation();
   },true);
@@ -7385,7 +7385,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29N";
+const APP_VERSION = "2026.12.30A";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13184,15 +13184,27 @@ function clearListKeyword(){
   else syncSearchHint();
 }
 searchClearButton.addEventListener("click",clearListKeyword);
-// A touch that stops table inertia may not produce a native click. Only
-// stationary controls qualify. Never forward taps to travelling rows.
+// A touch that stops inertia may not produce a native click. Only
+// stationary controls qualify. Never forward taps to travelling rows or cards.
 (()=>{
-  const controls="#search,#searchClear,#listGear,#listLed,#fab,#backBtn,#searchHelpBtn,#sortBtn,#tabs .tab,#catManage,#bulkTouch,#bulkCount,#listCountToggle,#listCountPrev,#listCountNext,#customOrderBtn,#communityDefaultsBtn,#rowHeightLabel,#communityRowDrag,#tryUndo,#tryRedo,#fltClearAll";
+  const shared="#listGear,#listLed,#fab,#backBtn,#searchHelpBtn,#sortBtn,#tabs .tab,#catManage,#listCountToggle,#listCountPrev,#listCountNext,#tryUndo,#tryRedo,#fltClearAll";
+  const controls=shared+",#search,#searchClear,#bulkTouch,#bulkCount,#customOrderBtn,#communityDefaultsBtn,#rowHeightLabel,#communityRowDrag";
+  // Card search and clear already own their gesture.
+  const cardControls=shared+",#selCancel,#selDelete";
   let pending=null,pan=null;
   // A naturally completed scroll must not consume the next ordinary tap.
   tableWrap.addEventListener("scrollend",e=>{
     if(pan?.pane===e.target)pan=null;
   },{capture:true,passive:true});
+  document.addEventListener("scrollend",e=>{
+    if(pan?.pane!==document||e.target!==document)return;
+    // The end of the first fling can arrive with the next finger down.
+    // Require fresh movement from that contact before accepting another tap.
+    if(pan.contact)pan.start=performance.now();
+    else pan=null;
+  },{passive:true});
+  function lift(){if(pan?.pane===document)pan.contact=false;}
+  for(const type of ["touchend","touchcancel"])document.addEventListener(type,lift,{capture:true,passive:true});
   function reset(){
     if(!pending)return;
     pending.node.removeEventListener("touchend",finish);
@@ -13208,25 +13220,31 @@ searchClearButton.addEventListener("click",clearListKeyword);
     const previous=pan;
     pan=null;
     if(!e.isTrusted||!e.isPrimary||e.pointerType!=="touch"||e.defaultPrevented||
-       viewMode!=="table"||_overlayLock||document.hidden||!listView.classList.contains("active")||!listView.contains(e.target))return;
+       _overlayLock||document.hidden||!listView.classList.contains("active")||!listView.contains(e.target))return;
     const now=performance.now();
-    const pane=e.target.closest(".tbody-wrap");
-    if(pane&&tableWrap.contains(pane))pan={pane,start:now};
-    if(!previous||!previous.pane.isConnected||lastTableScroll<previous.start||now-lastTableScroll>=140)return;
+    const cards=viewMode==="card";
+    const pane=cards?document:e.target.closest(".tbody-wrap");
+    if(cards||(pane&&tableWrap.contains(pane)))pan={pane,start:now,contact:cards};
+    const last=cards?lastCardScroll:lastTableScroll;
+    if(!previous||(previous.pane===document)!==cards||!previous.pane.isConnected||last<previous.start||now-last>=140)return;
     const p=feedbackTicket();
     if(!p||p.id!==e.pointerId)return;
-    const header=e.target.closest(".thead-wrap .th-flt");
-    // Chrome can still dispatch click during the last few pixels of a
-    // glide. This finger only stopped a moving cell or horizontal heading.
-    if(pane===previous.pane&&(!header||lastTableHorizontal>=previous.start)){
-      p.tableConsumed=true;
+    const header=!cards&&e.target.closest(".thead-wrap .th-flt");
+    // A late native click may arrive after scrollend. Decide at touchdown,
+    // before a travelling link, card or cell can be mistaken for a tap.
+    if(cards ? cardsEl.contains(e.target) :
+       pane===previous.pane&&(!header||lastTableHorizontal>=previous.start)){
+      p.listConsumed=true;
       return;
     }
-    const node=header||e.target.closest(controls);
+    const node=header||e.target.closest(cards?cardControls:controls);
     if(!node||node.disabled||node.getAttribute("aria-disabled")==="true"||
        (node===searchEl&&(document.activeElement===searchEl||composingKeyword))||
        (node===searchClearButton&&!searchEl.value)||!node.contains(document.elementFromPoint(p.x,p.y)))return;
+    const selection=cards&&node.closest("#selbar");
+    if(selection&&(!selectMode||!selection.classList.contains("show")))return;
     pending={node,header,pane:previous.pane,ticket:p,start:e.timeStamp,focus:document.activeElement,
+             view:viewMode,selecting:selectMode,title:node.title,rows:items,ids:selection?[...selected]:null,
              mode:editMode,cat:currentCat,value:searchEl.value};
     node.addEventListener("touchend",finish,{passive:false});
     node.addEventListener("touchcancel",reset,{passive:true});
@@ -13239,13 +13257,19 @@ searchClearButton.addEventListener("click",clearListKeyword);
     // Suppress a late compatibility click for this touch, including one
     // retargeted to the search input after the X disappears.
     if(e.cancelable)e.preventDefault();
-    p.tableConsumed=true;
+    p.listConsumed=true;
     if(p.moved||p.cancelled||e.touches.length||e.changedTouches.length!==1||
        e.timeStamp-a.start>350||Math.hypot(t.clientX-p.x,t.clientY-p.y)>p.slop||
-       document.hidden||_overlayLock||viewMode!=="table"||!listView.classList.contains("active")||
+       document.hidden||_overlayLock||viewMode!==a.view||!listView.classList.contains("active")||
        editMode!==a.mode||currentCat!==a.cat||searchEl.value!==a.value||document.activeElement!==a.focus||
        node.disabled||node.getAttribute("aria-disabled")==="true"||!node.isConnected||!a.pane.isConnected||
        !node.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
+    if(a.view==="card"){
+      if(selectMode!==a.selecting||node.title!==a.title||a.rows!==items)return;
+      // Only the current selection can open the existing confirmation dialog.
+      if(a.ids&&(!node.closest("#selbar.show")||selected.size!==a.ids.length||
+                 a.ids.some(id=>!selected.has(id))))return;
+    }
     if(header){
       if(performance.now()-lastTableHorizontal>=140)openColFlt(node.dataset.flt,node,true);
     }else if(node===searchEl){
