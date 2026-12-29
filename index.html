@@ -7383,7 +7383,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29L";
+const APP_VERSION = "2026.12.29M";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -13172,14 +13172,61 @@ searchEl.addEventListener("input",event=>{
 searchEl.addEventListener("keydown",event=>{
   if((composingKeyword||event.isComposing||event.keyCode===229)&&(event.key==="Enter"||event.key==="Escape"))event.stopPropagation();
 });
-searchClearButton.addEventListener("click",()=>{
+function clearListKeyword(){
   if(composingKeyword)searchEl.blur();
   composingKeyword=false;clearedKeyword=true;keywordSelection=null;panningKeyword=false;
   cancelSearchUpdate();
   searchEl.value="";syncSearchClear();
   if(lastFilteredKeyword!=="")refreshSearchResults();
   else syncSearchHint();
-});
+}
+searchClearButton.addEventListener("click",clearListKeyword);
+// A touch that brakes card momentum can end without a click. Only the X
+// owns this fallback. Keep normal clicks for keyboard, mouse and idle taps.
+function cardClearAvailable(){
+  return viewMode==="card" && listView.classList.contains("active") && !_overlayLock &&
+    !document.hidden && !searchClearButton.disabled && !!searchEl.value;
+}
+searchClearButton.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||!e.isTrusted||!e.isPrimary||e.defaultPrevented||
+     performance.now()-lastCardScroll>=140||!cardClearAvailable())return;
+  const p=feedbackTicket();
+  if(p?.id!==e.pointerId)return;
+  p.clearStart=e.timeStamp;
+  p.clearValue=searchEl.value;
+  p.clearMode=editMode;
+  p.clearCat=currentCat;
+  p.focus=document.activeElement;
+  if(!searchClearButton.contains(document.elementFromPoint(e.clientX,e.clientY)))p.moved=true;
+},{passive:true});
+function invalidateClearTap(){
+  const p=feedbackTicket();
+  if(p?.clearStart!=null)p.cancelled=true;
+}
+for(const name of ["input","compositionstart","compositionend"])searchEl.addEventListener(name,invalidateClearTap);
+for(const name of ["popstate","pagehide","visibilitychange"])window.addEventListener(name,invalidateClearTap);
+searchClearButton.addEventListener("touchcancel",invalidateClearTap,{passive:true});
+searchClearButton.parentElement.addEventListener("click",e=>{
+  const p=feedbackTicket();
+  if(e.detail && p?.handledClear && (e.pointerType==="touch"?e.pointerId===p.id:e.sourceCapabilities?.firesTouchEvents)){
+    e.preventDefault();e.stopImmediatePropagation();
+  }
+},true);
+searchClearButton.addEventListener("touchend",e=>{
+  const p=feedbackTicket();
+  if(p?.clearStart==null||!e.isTrusted||e.defaultPrevented)return;
+  const t=e.changedTouches[0];
+  const valid=!p.moved && !p.cancelled && !e.touches.length && e.changedTouches.length===1 &&
+    e.timeStamp-p.clearStart<=350 && Math.hypot(t.clientX-p.x,t.clientY-p.y)<=p.slop &&
+    cardClearAvailable() && editMode===p.clearMode && searchEl.value===p.clearValue &&
+    currentCat===p.clearCat && document.activeElement===p.focus &&
+    searchClearButton.contains(document.elementFromPoint(t.clientX,t.clientY));
+  // Consume this gesture only. Never let a delayed click reach the exposed input.
+  if(e.cancelable)e.preventDefault();
+  p.clearStart=null;
+  p.handledClear=true;
+  if(valid)clearListKeyword();
+},{passive:false});
 // 搜尋提示:點進搜尋框就點亮可搜尋欄位;離開時若沒有文字才熄滅
 function syncSearchHint(){ tableWrap.classList.toggle("search-hint", !websiteLookup && (!!searchEl.value || document.activeElement === searchEl)); }
 searchEl.addEventListener("focus", syncSearchHint);
