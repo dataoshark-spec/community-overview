@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29I";
+const APP_VERSION = "2026.12.29J";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -26582,7 +26582,7 @@ const communityInkHelp=(()=>{
   panel.addEventListener('click',e=>{if(backgroundDown&&e.target===panel)close();backgroundDown=false;});
   window.addEventListener('keydown',e=>{if(current&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);
   // Use the same editor for a stationary touch and a desktop right click.
-  let hold=null,consumeRelease=false;
+  let hold=null,consumeRelease=false,headingPress=null;
   function cancelHold(){
     if(hold)clearTimeout(hold.timer);
     hold=null;
@@ -26593,11 +26593,11 @@ const communityInkHelp=(()=>{
     return th&&tableWrap.contains(th)&&T_FIELDS.includes(th.dataset.col)?th:null;
   }
   window.addEventListener('pointerdown',e=>{
-    cancelHold();consumeRelease=false;
+    cancelHold();consumeRelease=false;headingPress=null;
     if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0)return;
     const th=touchHeading(e.target);
     if(!th)return;
-    hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    hold=headingPress={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
       cancelHold();
       if(!th.isConnected||!th.getClientRects().length||touchHeading(th)!==th)return;
       consumeRelease=true;
@@ -26605,23 +26605,44 @@ const communityInkHelp=(()=>{
       if(current&&panel.classList.contains('open'))vibrateModeChange();
     },500)};
   },{capture:true,passive:true});
-  window.addEventListener('pointermove',e=>{
-    if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)cancelHold();
-  },{capture:true,passive:true});
-  for(const type of ['pointerup','pointercancel']){
-    window.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancelHold();},{capture:true,passive:true});
+  // Chrome may still dispatch a tap after a short drag back to the start.
+  // A scroll stops the hold timer, but keep the touch origin until release.
+  function trackHeading(e){
+    const start=headingPress;
+    if(!start||start.moved||start.id!==e.pointerId)return;
+    const outside=p=>Math.hypot(p.clientX-start.x,p.clientY-start.y)>8;
+    if(outside(e)||e.getCoalescedEvents?.().some(outside)){
+      start.moved=true;
+      cancelHold();
+    }
   }
+  window.addEventListener('pointermove',trackHeading,{capture:true,passive:true});
+  window.addEventListener('pointerup',e=>{
+    trackHeading(e);
+    if(headingPress?.id===e.pointerId&&!headingPress.moved)headingPress=null;
+    if(hold?.id===e.pointerId)cancelHold();
+  },{capture:true,passive:true});
+  window.addEventListener('pointercancel',e=>{
+    if(hold?.id===e.pointerId)cancelHold();
+    if(headingPress?.id===e.pointerId)headingPress=null;
+  },{capture:true,passive:true});
   // A held finger may be directly over a newly mounted column settings control.
   window.addEventListener('touchend',e=>{
     if(consumeRelease&&e.cancelable)e.preventDefault();
   },{capture:true,passive:false});
   window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
-  window.addEventListener('blur',cancelHold);
+  window.addEventListener('blur',()=>{cancelHold();headingPress=null;});
   tableWrap.addEventListener('contextmenu',e=>{
     if((hold||consumeRelease||e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&e.target.closest('.thead-wrap th[data-col]')&&!e.target.closest('.col-resize'))e.preventDefault();
   });
   window.addEventListener('click',e=>{
-    if(consumeRelease&&e.detail){consumeRelease=false;e.preventDefault();e.stopImmediatePropagation();}
+    if(!e.detail)return;
+    const pan=headingPress?.moved&&(!e.pointerId||e.pointerId===headingPress.id)&&
+      tableWrap.contains(e.target)&&e.target.closest?.('.thead-wrap .th-flt');
+    if(consumeRelease||pan){
+      consumeRelease=false;headingPress=null;
+      e.preventDefault();e.stopImmediatePropagation();
+    }
   },true);
   desktop.addEventListener('change',()=>{if(!desktop.matches)close();});
   tableWrap.addEventListener('contextmenu',e=>{
