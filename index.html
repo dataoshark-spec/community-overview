@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29D";
+const APP_VERSION = "2026.12.29E";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -10096,7 +10096,7 @@ function stageFirstBody(list){
   pending.task=requestIdleCallback(step);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)discardFirstBody();});
-function renderTable(list, emptyText, modeBody=null,visibility=null){
+function renderTable(list, emptyText, modeBody=null,visibility=null,keepScroller=false){
   const staged=firstBody;
   discardFirstBody();
   hideNeedHover();
@@ -10130,12 +10130,22 @@ function renderTable(list, emptyText, modeBody=null,visibility=null){
   // 還原已展開的備註時，讓資料列從第一幀就維持原本的聚焦狀態。
   const noteClass = openNeedId && list.some(item => item.id === openNeedId) ? " note-open" : "";
   // One scrollport keeps the column headings and their data on the same frame.
-  tableWrap.innerHTML = `<div class="tbody-wrap"><table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead class="thead-wrap"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const table = `<table class="ptable ${cls}${noteClass}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead class="thead-wrap"><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  // A pending search may finish mid-swipe, including transitions to or from zero hits.
+  // Preserve the scroll surface and native momentum in the full-render fallback.
+  const previous=keepScroller&&oldScroll?.querySelector(".ptable");
+  if(previous){
+    tableHover.delete(oldScroll);
+    previous.outerHTML=table;
+  }
+  else tableWrap.innerHTML = `<div class="tbody-wrap">${table}</div>`;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
   syncRowTracks(bodyWrap.querySelector('.ptable'),list.length);
   if(ready)bodyWrap.querySelector("tbody").replaceWith(staged.body);
-  if(sTop)bodyWrap.scrollTop = sTop;
-  if(sLeft)bodyWrap.scrollLeft = sLeft;
+  if(bodyWrap!==oldScroll){
+    if(sTop)bodyWrap.scrollTop = sTop;
+    if(sLeft)bodyWrap.scrollLeft = sLeft;
+  }
   observeTableEdges(bodyWrap,sLeft);
   // 重繪後還原展開中的備註列(搜尋/同步/切換造成重繪時,展開狀態不消失)
   if (openNeedId){
@@ -12492,17 +12502,18 @@ function refreshFilterHead(body){
 }
 
 const searchClearButton=document.getElementById("searchClear");
-let _searchDeb=null, lastFilteredKeyword=null, pendingKeyword=null, keywordFrame=0;
+let _searchDeb=null, lastFilteredKeyword=null, pendingKeyword=null, keywordFrame=0, panningKeyword=false;
 function cancelSearchUpdate(){
   if(keywordFrame)cancelAnimationFrame(keywordFrame);
   clearTimeout(_searchDeb);
-  keywordFrame=0;_searchDeb=null;pendingKeyword=null;
+  keywordFrame=0;_searchDeb=null;pendingKeyword=null;panningKeyword=false;
 }
 function syncSearchClear(){
   searchClearButton.classList.toggle("show",!!searchEl.value);
 }
 function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
   if(!resumeTable?.shortcut)clearShortcutReturn();
+  const keepScroller=resumeTable===keywordRender&&panningKeyword;
   // This render will already consume the current value, e.g. on an immediate mode change.
   cancelSearchUpdate();
   closeTableMoreLinks();
@@ -12584,7 +12595,7 @@ function applyFilter(resumeTable=null,currentViewport=[innerWidth,innerHeight]){
       const prior=delta|| (membership?visibilitySnapshot():
         reusable&&resumeTable?.addedId?additionSnapshot(list,resumeTable.addedId,body,currentViewport):resumeTable);
       if(prior?.shortcut&&reusable&&list.length)prior.restore=useShortcutReturn(prior,list,modeKey,true);
-      renderTable(list,emptyText,modeOnly,reusable?prior:null);
+      renderTable(list,emptyText,modeOnly,reusable?prior:null,keepScroller);
       if(delta?.retainedRows&&resumeTable===filterRender&&body.isConnected)refreshFilterHead(body);
     }
     if(pendingColumnFit&&!columnFitFrame)scheduleColumnFit(pendingColumnFit);
@@ -12906,6 +12917,17 @@ function scheduleSearch(event){
   pendingKeyword=value;
   _searchDeb=setTimeout(refreshSearchResults,150);
 }
+// Release the search caret before a table touch can turn into a cursor drag.
+// Keep unfinished IME input and leave native scrolling and cell taps alone.
+window.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="touch" && event.isPrimary && document.activeElement===searchEl &&
+     !composingKeyword && viewMode==="table" && tableWrap.contains(event.target)){
+    panningKeyword=pendingKeyword!==null;
+    const end=searchEl.selectionEnd;
+    if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
+    searchEl.blur();
+  }
+},{capture:true,passive:true});
 searchEl.addEventListener("focus",()=>{clearedKeyword=false;});
 searchEl.addEventListener("compositionstart",()=>{
   composingKeyword=true;clearedKeyword=false;
@@ -27111,7 +27133,7 @@ function layout(){
 // row positions only when content, view, sizing, or the stored marks change.
 const observe=new MutationObserver(changes=>{
  // Reattach the existing marks before the replacement table is painted.
- if(changes.some(m=>m.type==='childList'&&m.target===table)&&table.querySelector('.tbody-wrap .ptable')!==grid){
+ if(changes.some(m=>m.type==='childList'&&(m.target===table||m.target.matches?.('.tbody-wrap')))&&table.querySelector('.tbody-wrap .ptable')!==grid){
    cancelAnimationFrame(frame);layout();return;
  }
  if(changes.some(m=>m.target===table||m.target.matches?.('tbody')||m.target===listView||m.target===document.getElementById('communityRowDrag')))schedule();
