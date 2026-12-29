@@ -7309,7 +7309,7 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.29H";
+const APP_VERSION = "2026.12.29I";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
@@ -9186,7 +9186,9 @@ const ChoiceOrder=(()=>{
   function dismiss(){
     if(!session)return;
     window.removeEventListener('touchmove',orderTouch,true);
+    const standalone=session.shortcut;
     cancelRowPress();clearPressedRow();drag?.();drag=null;session=null;swipe=null;hideOrder();list.replaceChildren();
+    if(standalone&&window._pendingMerge)applyPendingMergeIfAny();
   }
   let touchDone=null;
   function complete(event){
@@ -9201,12 +9203,13 @@ const ChoiceOrder=(()=>{
     dismiss();
     if(!changed)notifyUnchanged();
   }
-  function open(field,values,commit,focus,block='nearest'){
-    const counts=columnOptionCounts(field);
+  function open(field,values,commit,focus,block='nearest',shortcutEntries=null){
+    const counts=shortcutEntries?new Map(shortcutEntries.map(({name,count})=>[columnValueKey(name),count])):columnOptionCounts(field);
     if(session||!values.length)return;
-    session={field,values,commit};
+    session={field,values,commit,shortcut:!!shortcutEntries};
     window.addEventListener('touchmove',orderTouch,{capture:true,passive:false});
-    choiceHeading(dialog.querySelector('#choiceOrderTitle'),choiceFieldTitle(field),'排序');
+    const title=shortcutEntries?(field==='name'?'社區名稱':'重劃區'):choiceFieldTitle(field);
+    choiceHeading(dialog.querySelector('#choiceOrderTitle'),title,'排序');
     alert.textContent='';
     const frag=document.createDocumentFragment();
     for(const value of values){
@@ -9232,19 +9235,31 @@ const ChoiceOrder=(()=>{
     if(to>from)dest.after(row);else dest.before(row);
     row.querySelector('button').focus({preventScroll:true});row.scrollIntoView({block:'nearest'});
   }
-  function bind(root,selector,start){
+  function bind(root,selector,start,shortcut=false){
     const option=e=>e.target.closest(selector);
     root.addEventListener('pointerdown',e=>{
       stopPress();
       const el=option(e);
       if(!el||!e.isPrimary||e.button!==0||session)return;
+      const touch=e.pointerType==='touch';
+      if(shortcut&&(!touch||!matchMedia('(pointer:coarse)').matches))return;
+      const offset=shortcut?root.scrollLeft:0;
       press={x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
         stopPress();if(!el.isConnected||!el.getClientRects().length||session)return;
+        if(document.hidden||(shortcut&&offset!==root.scrollLeft)||
+           (touch&&!el.contains(document.elementFromPoint(e.clientX,e.clientY))))return;
         if(root.hasPointerCapture(e.pointerId)||el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId);
         try{root.setPointerCapture(e.pointerId);}catch(_){return;}
         start(el);
-      },470)};
+        if(touch&&session&&dialog.open)vibrateModeChange();
+      },touch?450:470)};
     });
+    if(shortcut){
+      root.addEventListener('contextmenu',e=>{
+        if(option(e)&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents))e.preventDefault();
+      });
+      return;
+    }
     root.addEventListener('contextmenu',e=>{
       const el=option(e);
       if(!el)return;
@@ -9261,6 +9276,7 @@ const ChoiceOrder=(()=>{
   // 觸控跨列的短滑動仍可能在起點產生 click，也要取消待觸發的長按排序。
   let touchRow=null;
   window.addEventListener('pointerdown',e=>{
+    if(press&&e.pointerId!==press.id)stopPress();
     touchRow=null;
     if(e.pointerType!=='touch'||!e.isPrimary||session)return;
     const row=e.target.closest?.('#fieldOptionMenu :is(.field-choice-ring,.fo-clear),#modalBg .form-choice-menu [data-card-value]');
@@ -9428,7 +9444,7 @@ const ChoiceOrder=(()=>{
     }
   }
   for(const type of ['touchstart','touchend','touchcancel'])window.addEventListener(type,orderTouch,{capture:true,passive:type!=='touchend'});
-  return {open,bind,dismiss,get active(){return !!session;}};
+  return {open,bind,dismiss,get active(){return !!session;},get standalone(){return !!session?.shortcut;}};
 })();
 // 分類頁籤與管理器本來就讀 catalogs。篩選、選值共用該順序，只有純資料欄保留獨立排列。
 const sharedChoiceFields=new Set(['planUnit','area','name','layout','status','parkingCount','parkingType']);
@@ -10448,7 +10464,7 @@ function isNeedExpEditing(){
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function({includeCategoryManager=true,includeRecentScroll=true}={}){
-  if(customOrderOpen()||window.CommunityBulkSelection?.dragging())return true;
+  if(customOrderOpen()||ChoiceOrder.standalone||window.CommunityBulkSelection?.dragging())return true;
   if(viewMode==="table" && ((includeRecentScroll && performance.now()-lastTableScroll<180) || document.body.classList.contains("col-resizing") || tableWrap.hasAttribute("data-column-press")))return true;
   if (document.getElementById("discreetDialog").open || document.getElementById("statusHideDialog").open) return true;
   if (needOrderBusy) return true;
@@ -11747,15 +11763,17 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
       button.contains(document.elementFromPoint(point.clientX,point.clientY));
   }
   function showChoices(){
+    const feedback=hold?.touch&&!dialog.open;
     cancelHold();
     suppressDialogClick=true;
     openDialog();
+    if(feedback&&dialog.open)vibrateModeChange();
   }
   function begin(point,time,id,touch=false){
     stopHold();
     suppressTap=false;
     const listeners=new AbortController(),signal=listeners.signal;
-    hold={id,x:point.clientX,y:point.clientY,time,listeners};
+    hold={id,x:point.clientX,y:point.clientY,time,listeners,touch};
     hold.hint=setTimeout(()=>button.classList.add("hold-hint"),hintMs);
     hold.settings=setTimeout(showChoices,settingsMs);
     // Chrome can deliver the final scroll of a stopped fling just after touchdown.
@@ -12848,6 +12866,17 @@ function bindFilterTabScrolling(strip){
   },true);
 }
 bindFilterTabScrolling(filterTabStrip);
+// The shortcut strip and manager share one catalog. Leave the active filter and detailed row order alone.
+ChoiceOrder.bind(filterTabStrip,'.tab[data-district],.tab[data-community-tab]',button=>{
+  if(selectMode||tselMode||!filterTabsVisible()||window._saveBlocked)return;
+  flushEditing();
+  if(window._saveBlocked||tableWrap.querySelector('[aria-invalid="true"]')||document.getElementById('saveErrorRetry'))return;
+  const field=tabKind,key=button.dataset.communityTab||button.dataset.district;
+  const entries=managerEntries(field),values=entries.map(o=>o.name);
+  if(!key||!values.includes(key))return;
+  const commit=persistChoiceOrder(field,values,()=>renderDistrictTabs(),()=>tabKind===field&&filterTabsVisible());
+  ChoiceOrder.open(field,values,commit,key,'nearest',entries);
+},true);
 // A shortcut changes membership. Take the old display key before changing the district.
 // Keep at most one bounded set of removed nodes for an immediate return to All.
 // Nothing is kept in the document or storage. Other renders and hiding the page drop it.
@@ -18703,7 +18732,11 @@ cardsEl.addEventListener("click", e => {
   }
 });
 
-selCancel.addEventListener("click", exitSelectMode);
+selCancel.addEventListener("click",()=>{
+  const active=selectMode||tselMode;
+  exitSelectMode();
+  if(active&&!selectMode&&!tselMode)vibrateModeChange();
+});
 // ---- 底部「已選 N 筆/刪除」工具列:跟著「視覺視窗」走 ----
 // 手機雙指放大後,position:fixed 貼的是「版面視窗」而不是你看到的那塊,工具列會被推到畫面外,
 // 看起來就變成「卡片選起來了、卻沒有刪除列」。這裡用 visualViewport 把它拉回可視範圍底部,
@@ -26569,6 +26602,7 @@ const communityInkHelp=(()=>{
       if(!th.isConnected||!th.getClientRects().length||touchHeading(th)!==th)return;
       consumeRelease=true;
       open(th);
+      if(current&&panel.classList.contains('open'))vibrateModeChange();
     },500)};
   },{capture:true,passive:true});
   window.addEventListener('pointermove',e=>{
@@ -26993,11 +27027,12 @@ function enableIconDrag(section){
    end(false);suppressClick=false;
    const g=gesture={id:e.pointerId,tile,x:e.clientX,y:e.clientY,scroll:colorDialog.scrollTop,order:[...iconOrder]};
    g.timer=setTimeout(()=>{
-     if(gesture!==g)return;
+     if(gesture!==g||!colorDialog.open||!tile.isConnected||document.hidden)return;
      const rect=tile.getBoundingClientRect();g.ghost=tile.cloneNode(true);g.ghost.removeAttribute('data-shape');
      g.ghost.setAttribute('aria-hidden','true');g.ghost.tabIndex=-1;g.ghost.className='mark-drag-ghost';
      Object.assign(g.ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
      colorDialog.append(g.ghost);tile.classList.add('drag-source');section.setPointerCapture(g.id);
+     if(e.pointerType==='touch'&&colorDialog.open)vibrateModeChange();
    },500);
  });
  section.addEventListener('pointermove',e=>{
@@ -27111,12 +27146,22 @@ function openMark(b){
  editingId=item.id;baseMark=item.priorityMark||'';openEpoch=window._resetAt||0;
  modeDrafts.clear();const mark=markParts(baseMark);setMode(!!(mark.shape||mark.color));colorDialog.showModal();
 }
-gutter.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-mark-id]');if(b){e.preventDefault();openMark(b)}});
+gutter.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-mark-id]');if(b){
+ e.preventDefault();
+ if(!hold&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)openMark(b);
+}});
 let hold=null;
 function cancelHold(){if(hold)clearTimeout(hold.timer);hold=null;}
-gutter.addEventListener('pointerdown',e=>{cancelHold();if(e.pointerType!=='touch'||!e.isPrimary)return;const b=e.target.closest('[data-mark-id]');if(!b)return;hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{cancelHold();openMark(b)},550)}});
+gutter.addEventListener('pointerdown',e=>{cancelHold();if(e.pointerType!=='touch'||!e.isPrimary)return;const b=e.target.closest('[data-mark-id]');if(!b)return;hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{cancelHold();
+ if(!colorDialog.open&&b.isConnected&&!document.hidden){
+  openMark(b);
+  if(colorDialog.open)vibrateModeChange();
+ }
+},550)}});
 gutter.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7)cancelHold()});
 for(const type of ['pointercancel','pointerup','pointerleave'])gutter.addEventListener(type,cancelHold);
+window.addEventListener('blur',()=>{cancelHold();stopIconDrag();});
+window.addEventListener('pointerdown',e=>{if(!e.isPrimary){cancelHold();stopIconDrag();}},true);
 apply.onclick=()=>{
  if(picker&&!picker.validate())return;
  let unchanged;
@@ -27380,12 +27425,18 @@ function clearTableTextSelection(){
  if(active?.matches('input,textarea')||active?.isContentEditable)return;
  if(sel.getRangeAt(0).intersectsNode(table))sel.removeAllRanges();
 }
+function endTouchSelection(){
+ const manual=touchSelecting;
+ clear();
+ if(manual&&!touchSelecting)vibrateModeChange();
+}
 touch.onclick=()=>{
- if(touchSelecting)return clear();
+ if(touchSelecting)return endTouchSelection();
  if(!available())return;
  touchSelecting=true;
  clearTableTextSelection();
  paint();
+ if(touchSelecting)vibrateModeChange();
 };
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
 table.addEventListener('selectstart',e=>{
@@ -27450,6 +27501,7 @@ function armSweep(tap){
   // 依目前欄序與實際欄寬記錄內容座標，僅計資料欄，排除垃圾桶。
   sweep=makeSweep(tap,pane,visible,start,tap.td.cellIndex,keys());
   tapCell=null;swallowClick=true;anchor=tap.key;
+  vibrateModeChange();
   if(!selection.has(tap.key)){
    sweep.added.add(tap.key);
    toggleCell(tap.key,tap.td);
@@ -27841,7 +27893,7 @@ window.addEventListener('contextmenu',e=>{
  halt(e);if(touchSelecting&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents))return;
  if(!selection.has(k)){selection=new Set([k]);anchor=k;paint();}showMenu(e.clientX,e.clientY);
 },true);
-menu.querySelector('[data-end]').onclick=()=>{clear();table.focus({preventScroll:true});};
+menu.querySelector('[data-end]').onclick=()=>{endTouchSelection();table.focus({preventScroll:true});};
 menu.querySelector('[data-rows]').onclick=selectRows;
 const exportBtn=actions.querySelector('[data-export-image]');
 const dialog=document.createElement('dialog');dialog.id='imageExportPreview';dialog.setAttribute('aria-label','匯出圖片');
