@@ -14,11 +14,12 @@ try{
   }
 }catch{}
 </script>
-<link rel="icon" type="image/png" href="icon-192.png?v=20261122N">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261122N">
+<link rel="icon" type="image/png" id="communityFavicon">
+<link rel="apple-touch-icon" id="communityTouchIcon">
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
+const APP_VERSION = "2026.12.31A";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -116,11 +117,15 @@ async function openCommunityTarget(value,showOpenNotice=false){
 
 (function(){
  var base=new URL("./",document.baseURI);
- var absolute=function(file){return new URL(file,base).href};
+ // 與 sw.js 的預快取鍵共用完整版本，保留版序。
+ const iconVersion=APP_VERSION.replaceAll(".","");
+ const iconURL=size=>new URL("icon-"+size+".png?v="+iconVersion,base).href;
+ document.getElementById("communityFavicon").href=iconURL(192);
+ document.getElementById("communityTouchIcon").href=iconURL(180);
  var manifest={id:base.href,name:"社區總覽",short_name:"社區總覽",start_url:base.href,scope:base.href,display:"standalone",
   orientation:"portrait",background_color:"#F4F6F7",theme_color:"#AFBBC1",
-  icons:[{src:absolute("icon-192.png?v=20261122N"),sizes:"192x192",type:"image/png",purpose:"any"},
-         {src:absolute("icon-512.png?v=20261122N"),sizes:"512x512",type:"image/png",purpose:"any"}]};
+  icons:[{src:iconURL(192),sizes:"192x192",type:"image/png",purpose:"any"},
+         {src:iconURL(512),sizes:"512x512",type:"image/png",purpose:"any"}]};
  document.getElementById("propertyManifest").href="data:application/manifest+json;charset=utf-8,"+encodeURIComponent(JSON.stringify(manifest));
 })();
 </script>
@@ -7377,7 +7382,6 @@ root.addEventListener("storage",e=>{
 })(typeof window==="undefined"?globalThis:window);
 </script>
 <script id="property-app-source" type="application/x-property-app">
-const APP_VERSION = "2026.12.30C";
 const { UNKNOWN_DUE, dueValue, setDueValue } = PropertyCore;
 // ---- Helpers ----
 const NEED_URL_EDGE = "§§§§";  // 兩對空標題，只有網址與刪線無法由字串區分時才保存。
