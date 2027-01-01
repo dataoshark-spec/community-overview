@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.01D";
+const APP_VERSION = "2027.01.02B";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -3816,6 +3816,10 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
   }
   return {touchFeedback,touchSlid:b=>ticket?.moved&&(b===ticket.button||b?.contains(ticket.button)),feedbackTicket:()=>ticket};
 })();
+// 非同步剪貼簿完成時，只回饋仍有效的原手勢。
+function completedTouch(p,ms){
+  if(p&&!p.moved)touchFeedback(ms,"",p);
+}
 </script>
 <script>
 // Keep the input focused until the clear click actually lands. If blur
@@ -11240,9 +11244,11 @@ tableWrap.addEventListener("click", e=>{
 function copyCellText(cell, overrideText){
   const text = (overrideText != null ? overrideText : (cell.dataset.fullDue ?? cell.textContent ?? "")).replace(/\s+/g, " ").trim();
   if (!text) return;
+  const copyTicket=feedbackTicket();
   const stillVisible = () => tableFields().includes(cell.dataset.field);
   const ok = () => {
     if (!stillVisible()) return;
+    if(cell.isConnected)completedTouch(copyTicket,15);
     cell.classList.remove("saved"); void cell.offsetWidth; cell.classList.add("saved");
     setTimeout(() => cell.classList.remove("saved"), 700);
     toast("已複製：", text, "copied-value");
@@ -11267,10 +11273,12 @@ function legacyCopy(text){
 function copyFieldText(el){
   const text = (el.dataset.copy || "").replace(/\s+/g, " ").trim();
   if (!text) return;
+  const copyTicket=feedbackTicket();
   const field = el.closest("[data-community-field]")?.dataset.communityField;
   const stillVisible = () => !field || tableFields().includes(field);
   const ok = () => {
     if (!stillVisible()) return;
+    if(el.isConnected)completedTouch(copyTicket,15);
     el.classList.remove("copied"); void el.offsetWidth; el.classList.add("copied");
     setTimeout(() => el.classList.remove("copied"), 700);
     toast("已複製：", text, "copied-value");
@@ -11466,6 +11474,7 @@ function openMoreLinks(button){
   tableMorePanel.scrollTop=0;
   positionTableLinkPanel(tableMorePanel,anchor);
   tableMorePanel.querySelector("button").focus({preventScroll:true});
+  touchFeedback(10);
 }
 tableMorePanel.addEventListener("click",e=>{
   const choice=e.target.closest("button[data-slot]"),anchor=tableMoreAnchor;
@@ -11717,17 +11726,23 @@ document.getElementById("lpDone").addEventListener("click",()=>finishLinkEditor(
 document.getElementById("lpClear").addEventListener("click", ()=>{ if(lpInput.value)touchFeedback(10); lpSession++; lpInput.value=""; lpRefresh(); lpInput.focus(); });
 document.getElementById("lpPaste").addEventListener("click", ()=>{
   const session = ++lpSession, before = lpInput.value;
+  const pasteTicket=feedbackTicket();
   const current = () => session === lpSession && lpop.classList.contains("show") && lpInput.value === before;
   if (navigator.clipboard && navigator.clipboard.readText){
     navigator.clipboard.readText().then(t=>{
       if (!current()) return;
-      lpInput.value=(t||"").trim(); lpRefresh(); lpInput.focus();
+      const value=(t||"").trim();
+      if(value&&value!==before){lpInput.value=value;lpRefresh();completedTouch(pasteTicket,10);}
+      lpInput.focus();
     }).catch(()=>{ if (current()) lpInput.focus(); });
   } else lpInput.focus();
 });
-function copyWebsiteText(text, fallbackFocus){
+function copyWebsiteText(text, fallbackFocus, copyTicket=feedbackTicket()){
   if (!text) return;
-  const copied = () => toast("已複製網址");
+  const copied = () => {
+    if(fallbackFocus?.isConnected && (!("value" in fallbackFocus)||fallbackFocus.value.trim()===text))completedTouch(copyTicket,15);
+    toast("已複製網址");
+  };
   const fallback = () => {
     const ok = legacyCopy(text); fallbackFocus?.focus({preventScroll:true});
     if (ok) copied(); else toast("無法複製網址", "請選取網址後手動複製。", "copy-hint");
@@ -14148,14 +14163,15 @@ function setFormWebsite(value){
   websiteInput.dispatchEvent(new Event("input",{bubbles:true}));
   websiteInput.focus();
 }
-websiteClear.addEventListener("click",()=>{websiteName.value="";setFormWebsite("");});
+websiteClear.addEventListener("click",()=>{if(websiteInput.value||websiteName.value)touchFeedback(10);websiteName.value="";setFormWebsite("");});
 websitePaste.addEventListener("click",async()=>{
   const generation=++websiteGeneration;
+  const pasteTicket=feedbackTicket(),before=websiteInput.value;
   const current=()=>generation===websiteGeneration&&modalBg.classList.contains("open")&&!websiteNone.checked;
   try{
     const text=(await navigator.clipboard.readText()).trim();
     if(!current())return;
-    if(text&&text.length<=websiteInput.maxLength){setFormWebsite(text);return;}
+    if(text&&text.length<=websiteInput.maxLength){setFormWebsite(text);if(text!==before)completedTouch(pasteTicket,10);return;}
   }catch{}
   if(current()){websiteInput.focus();toast("請在網址欄位手動貼上");}
 });
@@ -14305,14 +14321,7 @@ function setupFormNeedFonts(d){
  modalBg.querySelectorAll(".fneed-seg[data-need-font-seg]").forEach(seg=>{
   const sg=+seg.dataset.needFontSeg;
   seg.querySelector(".nseg-btns").innerHTML=needFormatButtons(sg)+needFontButtons(sg);
-  seg.querySelectorAll(".nseg-tbtn,.nseg-sbtn").forEach(button=>{
-   button.addEventListener("pointerdown",e=>{if(e.button===0)e.preventDefault();});
-   button.addEventListener("click",e=>{
-    e.preventDefault();e.stopPropagation();
-    if(button.classList.contains("nseg-tbtn"))toggleNeedHeading(seg);
-    else toggleNeedStrike(seg);
-   });
-  });
+  bindNeedFormatButtons(seg);
  });
  initNeedFontControls(modalBg,
   ()=>({...formNeedFontSizes,t1:F.t1.value,t2:F.t2.value,t3:F.t3.value}),
@@ -15356,12 +15365,12 @@ detailBg.addEventListener("pointerdown", e => {
   suppressWebsiteClick = null;
   const link = e.target.closest("a.dtl-website");
   if (!link || !e.isPrimary || e.button !== 0) return;
-  const press = {link, id:e.pointerId, x:e.clientX, y:e.clientY};
+  const press = {link, ticket:feedbackTicket(), id:e.pointerId, x:e.clientX, y:e.clientY};
   websitePress = press;
   press.timer = setTimeout(() => {
     if (!link.isConnected || !link.contains(document.elementFromPoint(press.x, press.y))) return;
     suppressWebsiteClick = link;
-    copyWebsiteText(localLinkPath(link.href) || link.href, link);
+    copyWebsiteText(localLinkPath(link.href) || link.href, link, press.ticket);
   }, 500);
 });
 window.addEventListener("pointermove", e => {
@@ -16964,6 +16973,7 @@ function rememberTableNeedEditor(ed, original){
 }
 function commitTableNeedEditor(ed, {redraw=false, history=false, raw=editToNeed(ed)}={}){
   const prior = tableNeedEdits.get(ed);
+  let saved=false;
   if (!prior) return;
   if (raw !== prior.raw){
     const row = ed.closest(".needexp");
@@ -16976,18 +16986,20 @@ function commitTableNeedEditor(ed, {redraw=false, history=false, raw=editToNeed(
     prior.raw = raw;
     prior.normalized = restore ? raw : normalizeNeedStorage(raw);
     prior.lastStored = restore ? prior.original : prior.normalized;
-    commitNeedSeg(record, sg, prior.lastStored);
+    saved=commitNeedSeg(record, sg, prior.lastStored);
   }
   if (redraw && raw !== prior.normalized){
     syncNeedEdFromStorage(ed, prior.normalized);
     rememberTableNeedEditor(ed);
   }
+  return saved;
 }
 function commitNeedSeg(it, sg, val){
   if (needSeg(it,sg) === val) return;
   if (sg===2) it.note2 = val; else if (sg===3) it.note3 = val; else it.note = val;
-  it.updatedAt = Date.now(); saveTableEdit(it.id,sg===1?"note":"note"+sg);
+  it.updatedAt = Date.now(); const saved=saveTableEdit(it.id,sg===1?"note":"note"+sg);
   if(sg===needOrder(it)[0])refreshNeedSummary(it);
+  return saved;
 }
 function commitTableNeedTitle(el){
   if (!tableNeedTitles.has(el) || tableNeedTitles.get(el) === el.textContent) return;
@@ -17147,18 +17159,7 @@ function openNeedExp(tr, doFocus){
   if (editMode){
     exp.querySelectorAll(".nseg-ed").forEach(ed=>rememberTableNeedEditor(ed,needSeg(it,+ed.dataset.seg)));
     exp.querySelectorAll(".nseg-t[contenteditable=true]").forEach(el => tableNeedTitles.set(el, el.textContent));
-    exp.querySelectorAll("button.nseg-tbtn").forEach(hb => {
-      hb.addEventListener("pointerdown", ev => {
-        ev.preventDefault();
-        toggleNeedHeading(exp);
-      });
-    });
-    exp.querySelectorAll("button.nseg-sbtn").forEach(sb => {
-      sb.addEventListener("pointerdown", ev => {
-        ev.preventDefault();
-        toggleNeedStrike(exp);
-      });
-    });
+    exp.querySelectorAll(".nseg[data-need-font-seg]").forEach(bindNeedFormatButtons);
     if (doFocus){ const f = exp.querySelector(".nseg-ed"); if (f) f.focus({preventScroll:true}); }
   }
   if(anchor!==null && scroller){
@@ -17626,15 +17627,44 @@ function needFormatEditor(scope,range){
  const ed=needContentEditorFrom(node.nodeType===1?node:node.parentElement);
  return ed&&scope.contains(ed)&&ed.contains(range.endContainer)?ed:null;
 }
+// 按下只保留選字。沿用全頁的觸控取消、第二指及最大偏移檢查，放開才套用本欄。
+function bindNeedFormatButtons(seg){
+  seg.querySelectorAll(".nseg-tbtn,.nseg-sbtn").forEach(button=>{
+    bindNeedFormatButton(button,seg,button.classList.contains("nseg-tbtn")?toggleNeedHeading:toggleNeedStrike);
+  });
+}
+function bindNeedFormatButton(button,seg,action){
+  let press=null;
+  button.addEventListener("pointerdown",e=>{
+    press=null;
+    if(e.button!==0||!e.isPrimary)return;
+    e.preventDefault();
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==="touch",ticket:feedbackTicket()};
+  });
+  const track=e=>{
+    if(!press||press.id!==e.pointerId)return;
+    const out=t=>Math.hypot(t.clientX-press.x,t.clientY-press.y)>8;
+    if(e.type==="pointercancel"||out(e)||e.getCoalescedEvents?.().some(out)){press=null;return;}
+    if(e.type==="pointerup")press.up=button.contains(document.elementFromPoint(e.clientX,e.clientY));
+  };
+  for(const type of ["pointermove","pointercancel","pointerup"])button.addEventListener(type,track,{passive:true});
+  button.addEventListener("click",e=>{
+    e.preventDefault();e.stopPropagation();
+    const p=press;press=null;
+    if(e.detail&&(!p?.up||(e.pointerType&&p.id!==e.pointerId)||
+       (p.touch&&(!p.ticket||p.ticket!==feedbackTicket()||p.ticket.moved||p.ticket.cancelled))))return;
+    if(seg.isConnected&&seg.contains(button)&&action(seg))noteTapFeedback(e);
+  });
+}
 function commitNeedFormatChange(scope,ed,value){
- if(ed.classList.contains("fneed-ed")){
-  syncNeedEdFromStorage(ed,value);
-  saveFormDraft(); // 表單只保存草稿，正式物件由「儲存」統一提交。
- }else{
-  commitTableNeedEditor(ed,{raw:value});
+  if(ed.classList.contains("fneed-ed")){
+    syncNeedEdFromStorage(ed,value);
+    return saveFormDraft(); // 表單只保存草稿，正式物件由「儲存」統一提交。
+  }
+  const saved=commitTableNeedEditor(ed,{raw:value});
   syncNeedEdFromStorage(ed,value);
   rememberTableNeedEditor(ed);
- }
+  return saved;
 }
 function toggleNeedStrike(exp){
   const sel = window.getSelection();
@@ -17660,10 +17690,9 @@ function toggleNeedStrike(exp){
   normalizeNeedInlineRoot(ed);
   cleanupNeedEd(ed);
   const after = editToNeed(ed);
-  if (after !== before){
-    commitNeedFormatChange(exp,ed,after);
-  }
+  const changed=after!==before&&commitNeedFormatChange(exp,ed,after);
   reselectAfterNeedOp(ed, bookmark, pick);
+  return changed;
 }
 // —— inline 標題:與刪線同一套「選取範圍」邏輯,把選取的文字包成 <span class="need-h">(序列化為 §..§)。
 //    標題與刪線各自獨立、可並存(巢狀);沒選取則提示先選。跟 toggleNeedStrike 對稱。
@@ -17720,10 +17749,9 @@ function toggleNeedHeading(exp){
   normalizeNeedInlineRoot(ed);
   cleanupNeedEd(ed);
   const after = editToNeed(ed);
-  if (after !== before){
-    commitNeedFormatChange(exp,ed,after);
-  }
+  const changed=after!==before&&commitNeedFormatChange(exp,ed,after);
   reselectAfterNeedOp(ed, bookmark, pick);
+  return changed;
 }
 // 收合目前展開的客戶需求(供 ESC 使用):先提交編輯,再移除展開列並清狀態
 // 收合目前展開的客戶需求(供 ESC 使用):先提交編輯,再移除展開列並清狀態
@@ -24214,6 +24242,7 @@ function paintPropertyState(state,deferTable=false){
       copy.addEventListener('click',async ()=>{
         const text=input.value;
         if(!text.trim())return;
+      const copyTicket=feedbackTicket();
         try{
           await navigator.clipboard.writeText(text);
         }catch{
@@ -24225,7 +24254,7 @@ function paintPropertyState(state,deferTable=false){
           }
           copy.focus({preventScroll:true});
         }
-        if(input.isConnected)toast('已複製連結');
+        if(input.isConnected&&input.value===text){completedTouch(copyTicket,15);toast('已複製連結');}
       });
     }
     lockOverlay();backdrop.classList.add('open');namesButton.setAttribute('aria-expanded',String(kind==='names'));
@@ -24319,7 +24348,7 @@ function paintPropertyState(state,deferTable=false){
     const button=event.target.closest('button');if(!button||!editor)return;
     if(button.hasAttribute('data-cl-close')){close();return;}
     if(button.hasAttribute('data-cl-save')){commit();return;}
-    if(button.hasAttribute('data-cl-clear')){const input=dialog.querySelector('#communityLinkURL');input.value='';input.dispatchEvent(new Event('input'));input.focus();return;}
+    if(button.hasAttribute('data-cl-clear')){const input=dialog.querySelector('#communityLinkURL');if(input.value)touchFeedback(10);input.value='';input.dispatchEvent(new Event('input'));input.focus();return;}
     if(editor.kind==='url')return;
     if(button.hasAttribute('data-district-mode')){const changed=editor.draft.mode!==button.dataset.districtMode;editor.draft.mode=button.dataset.districtMode;updatePreview();if(changed)touchFeedback(10);return;}
     if(button.hasAttribute('data-cl-ink')){const changed=editor.draft.ink!==button.dataset.clInk;editor.draft.ink=button.dataset.clInk;updatePreview();if(changed)touchFeedback(10);}
@@ -26057,7 +26086,7 @@ function paintPropertyState(state,deferTable=false){
         if (!placeholder) continue;
         const button = document.createElement('button');button.type = 'button';
         button.className = 'nseg-hbtn ' + className;button.dataset.seg = String(sg);button.textContent = label;
-        button.addEventListener('pointerdown', event => {event.preventDefault();action(expansion);});
+        bindNeedFormatButton(button, section, action);
         placeholder.replaceWith(button);state.formatButtons.push({button, placeholder});
       }
     }
@@ -28509,7 +28538,7 @@ async function copySelectedImage(event){
 }
 copyButtons.forEach(b=>b.addEventListener('click',copySelectedImage));
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupSelect.onchange=renderPreview;
-dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視'};
+dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視';touchFeedback(10);};
 dialog.querySelector('.ix-download').onclick=async()=>{
  const exportTicket=feedbackTicket();
  if(!field.value.trim()){field.value=defaultImageTitle(shot.rows);draw();}
