@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2026.12.31B";
+const APP_VERSION = "2027.01.01A";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -4160,7 +4160,12 @@ const protectRepeatPress=(()=>{
 #mark-outside.mark-disabled .mark-action{visibility:hidden;}
 .mark-gutter-cover::before{content:"";display:block;height:calc(var(--mark-cover-pixels,0) * 1px);background:var(--paper);border-inline-end:1px solid var(--line);pointer-events:auto;}
 @media(max-width:819px){
-  .mark-gutter-cover::before{height:1px;transform-origin:top;transform:scaleY(var(--mark-cover-pixels,0));will-change:transform;}
+  /* Shift a full-height strip. A stretched 1px strip magnifies device-pixel rounding. */
+  .mark-gutter-cover::before{
+    position:absolute;inset-inline:0;bottom:0;
+    height:max(128px,calc(var(--mark-cover-pixels,0) * 1px));
+    transform:translateY(calc(var(--mark-cover-pixels,0) * 1px));will-change:transform;
+  }
 }
 
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:manipulation;}
@@ -8465,7 +8470,11 @@ const listCounter=(()=>{
     if(pages.length<=1||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
     e.preventDefault();const now=Date.now();if(now-wheelAt<250)return;wheelAt=now;move(e.deltaX>0?1:-1);
   },{passive:false});
-  prev.addEventListener("click",()=>move(-1));next.addEventListener("click",()=>move(1));
+  function turnPage(delta){
+    const from=page;move(delta);
+    if(page!==from)touchFeedback(10);
+  }
+  prev.addEventListener("click",()=>turnPage(-1));next.addEventListener("click",()=>turnPage(1));
   if(sizeObserver)sizeObserver.observe(space);
   window.addEventListener("resize",layout);
   if(document.fonts){
@@ -13354,7 +13363,7 @@ searchHelpBtn.addEventListener("click", () => {
   searchHelpPop.hidden = false;
   searchHelpBtn.setAttribute("aria-expanded", "true");
   searchHelpBtn.setAttribute("aria-describedby", "searchHelpPop");
-  positionSearchHelp();
+  positionSearchHelp();touchFeedback(10);
 });
 searchEl.addEventListener("focus", closeSearchHelp);
 document.addEventListener("click", e => {
@@ -15379,7 +15388,7 @@ detailBg.addEventListener("click", e => {
     panel.toggleAttribute("data-just-expanded",!panel.hidden && !areaReducedMotion.matches);
     // 同一幀收合再展開時，先結束上一輪文字動畫。
     if(panel.hidden)panel.querySelector(".dtl-area-heading")?.getAnimations?.();
-    toggle.setAttribute("aria-expanded",String(!panel.hidden));
+    toggle.setAttribute("aria-expanded",String(!panel.hidden));touchFeedback(10);
     return;
   }
   const cp = e.target.closest(".dtl-copy"); if (cp) copyFieldText(cp);
@@ -15740,7 +15749,7 @@ cardsEl.addEventListener("pointerdown", e => {
     if (editMode && !selectMode){ card.classList.add("lp-done"); setTimeout(() => card.classList.remove("lp-done"), 460); }   // 畫滿後整圈亮一下作完成回饋
     if (selectMode) return;
     longPressed = true;
-    if (navigator.vibrate){ try { navigator.vibrate(editMode ? 20 : 15); } catch (err){} }
+    if(e.pointerType==="touch" && feedbackTicket()?.id===e.pointerId)touchFeedback(15);
     if (editMode){ enterSelectMode(); toggleSelect(pressId,card); _cselDragStart(card,e); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
     else { toggleDensity(pressId); }                             // 正常模式:長按切換 正常 ↔ 緊湊(以這張卡片為錨點,切換後停在原位)
   }, holdMs);
@@ -16045,7 +16054,7 @@ tableWrap.addEventListener("pointerdown", e => {
     const tr = btn.closest("tr[data-id]");
     btn.classList.remove("lp-run"); btn.classList.add("lp-done");
     setTimeout(() => { btn.classList.remove("lp-done"); const g = btn.querySelector(".lp-ring"); if (g) g.remove(); }, 460);
-    try { navigator.vibrate && navigator.vibrate(18); } catch (_){}
+    if(tr && e.pointerType==="touch" && feedbackTicket()?.id===e.pointerId)touchFeedback(15);
     if (tr){ enterTselMode(tr.dataset.id); _tselDragStart(tr, e); }   // 長按不放手 → 可直接上下拖曳連選
   }, 600);
 });
@@ -26728,6 +26737,7 @@ const communityInkHelp=(()=>{
     const palette=controls.querySelector('.ct-palette');
     palette.insertAdjacentHTML(part==='head'?'beforebegin':'afterend','<fieldset data-part="'+part+'"><legend>'+labels[part]+'</legend><div class="ct-pair"><label class="ct-line">字級<select aria-label="'+labels[part]+'字級">'+options+'</select></label><div class="ct-line">字色<div class="ct-color-entry"><input type="text" data-ct-hex aria-label="'+labels[part]+'字色色碼" placeholder="原字色" spellcheck="false" autocomplete="off"><button type="button" title="開啟調色盤" aria-label="'+labels[part]+'字色調色盤" aria-expanded="false" aria-controls="columnTypePalette" data-ct-color><span class="ct-swatch"></span></button></div></div></div><div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+labels[part]+'字體粗細">'+weightButtons+'</div></div></fieldset>');
   }
+  function weightChoice(weight){return weight>=650?900:weight>=400?500:300;}
   function preview(){
     for(const part of parts){
       const group=controls.querySelector('[data-part='+part+']'),look=current.draft[part],base=current.base[part];
@@ -26738,7 +26748,7 @@ const communityInkHelp=(()=>{
       }
       select.value=String(look.size??basePx);
       const weight=look.weight??Number(base.weight);
-      const selected=weight>=650?900:weight>=400?500:300;
+      const selected=weightChoice(weight);
       group.querySelectorAll('[data-ct-weight]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.ctWeight)===selected)));
       group.querySelector('.ct-swatch').style.backgroundColor=look.color||base.color;
       const sample=panel.querySelector('[data-preview='+part+']');sample.style.color=base.individualInk||look.color||base.color;
@@ -26851,7 +26861,11 @@ const communityInkHelp=(()=>{
     if(b.hasAttribute('data-ct-save'))save();
     if(b.hasAttribute('data-ct-weight')){
       const part=b.closest('fieldset').dataset.part;
-      if(Number(current.draft[part].weight??current.base[part].weight)!==Number(b.dataset.ctWeight))touchFeedback(10);current.draft[part].weight=Number(b.dataset.ctWeight);
+      const next=Number(b.dataset.ctWeight),draft=current.draft[part];
+      if(b.getAttribute('aria-pressed')==='true')return;
+      if(next===weightChoice(Number(current.base[part].weight)) && current.original[part]?.weight!==next)delete draft.weight;
+      else draft.weight=next;
+      touchFeedback(10);
       preview();
     }
     if(b.hasAttribute('data-ct-reset')){if(parts.some(p=>Object.values(current.draft[p]).some(v=>v!=null)))touchFeedback(10);closePicker();current.draft={head:{},body:{}};parts.forEach(syncHex);preview();}
@@ -28163,11 +28177,15 @@ function selectedLinkTargets(){
 }
 openLinksAction.onclick=async()=>{
  if(openingSelection)return;
- const targets=selectedLinkTargets();hideMenu(true);
+    const selected=selectedLinkTargets();hideMenu(true);
+    const targets=selected.some(target=>target.file)&&(!supportsWindowsFiles()||isCommunityPhone())
+      ?selected.filter(target=>!target.file):selected;
+    const skipped=selected.length-targets.length;
+    if(skipped&&!targets.length){report('檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。');return;}
  if(!targets.length)return;
  const hasFiles=targets.some(target=>target.file);
  if(hasFiles&&openingLocalFile){report('開檔工具正在使用中，請稍後再試。');return;}
- openingSelection=true;if(hasFiles)openingLocalFile=true;touchFeedback(10);
+    openingSelection=true;if(hasFiles)openingLocalFile=true;
  let blocked=0,failed=0,opened=0,serviceError='';
  try{
   // Reserve web tabs during the click. Waiting for the file service consumes user activation.
@@ -28176,6 +28194,7 @@ openLinksAction.onclick=async()=>{
    target.tab=window.open('about:blank','_blank');
    if(target.tab)target.tab.opener=null;else blocked++;
   }
+      if(hasFiles||targets.some(target=>target.tab))touchFeedback(10);
   for(const target of targets){
    if(target.file){
     if(serviceError){failed++;continue;}
@@ -28186,6 +28205,7 @@ openLinksAction.onclick=async()=>{
    }
   }
   const status=['已送出 '+opened+' 個開啟要求'];
+      if(skipped)status.push(skipped+' 個檔案或資料夾須在 Windows 電腦開啟');
   if(blocked)status.push(blocked+' 個分頁遭封鎖，請允許本站開啟彈出式視窗');
   if(failed)status.push(failed+' 個未能開啟');
   if(serviceError)status.push(serviceError);
