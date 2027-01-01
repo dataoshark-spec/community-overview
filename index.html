@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.01A";
+const APP_VERSION = "2027.01.01B";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -8441,12 +8441,21 @@ const listCounter=(()=>{
     try{if(storageOK)localStorage.setItem(KEY,mode);}catch(err){}
     layout();
   });
+  window.addEventListener("pointerdown",e=>{
+    if(gesture&&e.pointerType==="touch"&&!e.isPrimary)endGesture({pointerId:gesture.id},true);
+  },{capture:true,passive:true});
   button.addEventListener("pointerdown",e=>{
     ignoreClick=false;
     if(e.button!==0||!e.isPrimary)return;
     gesture={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,width:button.clientWidth};
     button.setPointerCapture(e.pointerId);
   });
+  // Keep a horizontal counter swipe local; otherwise Chrome may swallow the next independent tap.
+  button.addEventListener("touchmove",e=>{
+    if(!gesture||e.touches.length!==1||!e.cancelable)return;
+    const t=e.touches[0],x=Math.abs(t.clientX-gesture.x),y=Math.abs(t.clientY-gesture.y);
+    if(x>8&&x>y*1.2)e.preventDefault();
+  },{passive:false});
   button.addEventListener("pointermove",e=>{
     if(!gesture||gesture.id!==e.pointerId)return;
     gesture.dx=e.clientX-gesture.x;gesture.dy=e.clientY-gesture.y;
@@ -13383,7 +13392,8 @@ document.getElementById("backBtn").addEventListener("click", showCover);
   const led = document.getElementById(ledId);
   if (!led) return;
   let lpTimer = null, longFired = false;
-  function startLP(){
+  function startLP(e){
+      if(e.isPrimary===false)return;
     longFired = false; clearTimeout(lpTimer);
     lpTimer = setTimeout(function(){
       if(touchSlid(led))return;
@@ -13678,7 +13688,7 @@ function scrollCustomDrag(){
   customDragFrame=requestAnimationFrame(scrollCustomDrag);
 }
 customOrderUI.list.addEventListener("pointerdown",e=>{
-  const handle=e.target.closest("[data-order-grip]");if(!handle||e.button!==0)return;e.preventDefault();
+  const handle=e.target.closest("[data-order-grip]");if(!handle||e.button!==0||e.isPrimary===false)return;e.preventDefault();
   const row=handle.closest("[data-order-key]");
   customDrag={pointerId:e.pointerId,row,key:row.dataset.orderKey,y:e.clientY,before:customOrderDraft.orders[customOrderDraft.kind].slice()};
   row.classList.add("dragging");customOrderUI.list.setPointerCapture(e.pointerId);customDragFrame=requestAnimationFrame(scrollCustomDrag);
@@ -15726,6 +15736,9 @@ function endPress(){
 }
 
 let rightPressedCardId = null;
+window.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"&&!e.isPrimary&&pressCard&&!longPressed)endPress();
+},{capture:true,passive:true});
 cardsEl.addEventListener("pointerdown", e => {
   const card = e.target.closest(".card[data-id]");
   rightPressedCardId = e.pointerType === "mouse" && e.button === 2 && !isLink(e.target) ? card?.dataset.id : null;
@@ -25301,6 +25314,9 @@ function paintPropertyState(state,deferTable=false){
       customAnnounce(customRowText(drag.key).name+' 已移到第 '+(customVisibleOrder().indexOf(drag.key)+1)+' 位，按完成套用。');
     }else customAnnounce('已取消拖曳，順序未變動。');
   };
+  window.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch'&&!event.isPrimary&&owned()&&customDrag.touch)stopCustomDrag(true);
+  },{capture:true,passive:true});
   ui.list.addEventListener('pointerdown',event=>{
     if(!customOrderDraft||event.button!==0||event.isPrimary===false)return;
     suppressClickUntil=0; // A fresh press is a new action, even just after a drop.
