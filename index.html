@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02B";
+const APP_VERSION = "2027.01.02C";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -3781,8 +3781,10 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
     }
     mouseOpener=null;
     if(!e.isPrimary){if(ticket){ticket.moved=true;ticket.cancelled=true;}return;}
-    const button=e.target.closest?.('button,[role="button"],.tab,select,#appChoiceList [role="option"],[data-mark-id],.cl-count-follow,.form-website-none,.floor-order label,.bulk-values label,.bulk-clear,.bulk-value,.link-none-check,.fopt,.fopt label,#discreetDialog label,#statusHideDialog label,input[type="checkbox"],.mark-inheritance,.tchip,.need-link,.need-link-chip,#cards article[data-id]');
-    ticket={id:e.pointerId,button,x:e.clientX,y:e.clientY,slop:button?.matches('#viewBtn,#expFocusBtn')?9:8};
+    const button=e.target.closest?.('button,[role="button"],.tab,select,#appChoiceList [role="option"],[data-mark-id],.cl-count-follow,.form-website-none,.floor-order label,.bulk-values label,.bulk-clear,.bulk-value,.link-none-check,.fopt,.fopt label,#discreetDialog label,#statusHideDialog label,input[type="checkbox"],.mark-inheritance,.tchip,.need-link,.need-link-chip,#cards article[data-id],.dtl-copy');
+    // 明細沿用被動移動追蹤，僅在複製入口判斷，不攔截原生選字與捲動。
+    const detail=button?.classList.contains("dtl-copy")?button:null;
+    ticket={id:e.pointerId,button:detail?null:button,detail,x:e.clientX,y:e.clientY,slop:button?.matches('#viewBtn,#expFocusBtn')?9:8};
     if(e.target.id==="search" && document.activeElement!==e.target && viewMode==="card" &&
        listView.classList.contains("active") && !composingKeyword && !_overlayLock && performance.now()-lastCardScroll<140){
       ticket.searchStart=e.timeStamp;ticket.focus=document.activeElement;
@@ -11586,7 +11588,7 @@ function lpRefresh(typing=false,composing=false){
   document.getElementById("lpPaste").disabled=none;document.getElementById("lpClear").disabled=none;
   refreshWebsiteTitle(typing,composing);
 }
-lpNone.addEventListener("change",()=>{lpSession++;lpRefresh();});
+lpNone.addEventListener("change",e=>{lpSession++;lpRefresh();if(e.isTrusted&&lpTableTarget)touchFeedback(10);});
 function openLinkPop(source,slot=Number(source.dataset.slot)){
   const itemId=source.closest("tr[data-id]")?.dataset.id;
   if(!itemId)return;
@@ -11710,6 +11712,10 @@ function finishLinkEditor(save){
     anchor?.focus({preventScroll:true});
   }
 }
+// 系統貼上可能直接替換已選取的註欄網址。「清空」按鈕仍可正常移除。
+lpInput.addEventListener("paste",e=>{
+  if(lpNeed && lpInput.value.trim() && e.clipboardData && !e.clipboardData.getData("text/plain").trim())e.preventDefault();
+});
 lpInput.addEventListener("compositionstart",()=>{lpSession++;lpRefresh(true,true);});
 lpInput.addEventListener("compositionend",()=>{lpSession++;lpRefresh(true);});
 lpInput.addEventListener("input", e=>{ lpSession++; lpRefresh(true,e.isComposing); });
@@ -12950,7 +12956,7 @@ document.getElementById("cats").addEventListener("click", e => {
   if (btn){ viewMode = "card"; saveViewMode(); openList(btn.dataset.cat); touchFeedback(10); }   // 首頁點類別一律進卡片檢視
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); touchFeedback(10); });
-document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList("",{district:""}); searchEl.focus(); });
+document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList("",{district:""}); searchEl.focus(); if(listView.classList.contains("active")&&document.activeElement===searchEl)touchFeedback(10); });
 // Scroll only this strip. The current filter and the statistics pager stay independent.
 function bindFilterTabScrolling(strip){
   const row=strip.parentElement;
@@ -14156,7 +14162,7 @@ function refreshFormWebsite(){
     raw&&isRecognizedWebAddress(raw,lookupWebUrl(safeUrl(raw)))?"網址":"";
   websiteName.placeholder=kind&&!none?"連結名稱（"+kind+"）":"連結名稱";
 }
-websiteNone.addEventListener("change",refreshFormWebsite);
+websiteNone.addEventListener("change",e=>{refreshFormWebsite();if(e.isTrusted)touchFeedback(10);});
 websiteInput.addEventListener("input",refreshFormWebsite);
 function setFormWebsite(value){
   websiteInput.value=value;
@@ -15418,7 +15424,13 @@ detailBg.addEventListener("click", e => {
     toggle.setAttribute("aria-expanded",String(!panel.hidden));touchFeedback(10);
     return;
   }
-  const cp = e.target.closest(".dtl-copy"); if (cp) copyFieldText(cp);
+  const cp = e.target.closest(".dtl-copy");
+  if (!cp) return;
+  if(e.detail && (e.pointerType==="touch" || e.sourceCapabilities?.firesTouchEvents)){
+    const p=feedbackTicket();
+    if(!p || p.detail!==cp || p.moved || p.cancelled || (e.pointerType==="touch"&&e.pointerId!==p.id))return;
+  }
+  copyFieldText(cp);
 });
 
 function buildFormRec(){
@@ -15606,7 +15618,7 @@ function withCardSaveLock(save,stillCurrent=()=>true){
     }).catch(failed).finally(clear);
   }catch(e){clear();failed();}
 }
-function saveForm(){
+function saveForm(saveTouch){
   if(!modalBg.classList.contains("open"))return;
   settlePendingNewDraft();
   let rec;
@@ -15626,7 +15638,7 @@ function saveForm(){
       closeForm();applyFilter();toast("沒有任何變更");return;
     }
   }
-  if(window.CommunityShared){window.CommunityShared.saveFormRecord(rec);return;}
+  if(window.CommunityShared){window.CommunityShared.saveFormRecord(rec,saveTouch);return;}
   const isEdit=!!editingId;
   if(editingId){
     const i=items.findIndex(x=>x.id===editingId);
@@ -15646,7 +15658,7 @@ function saveForm(){
     if(!isEdit) { try{formPendingNewAliasRaw=sessionStorage.getItem(FORM_DRAFT_KEY+":new")}catch(e){} editingId=items[items.length-1].id;formPendingNewId=editingId;formPendingNewBase=PropertyCore.draftValues(readDraftRec());formPendingNewSaved=false;document.getElementById("modalTitle").textContent="編輯物件"; }
     saveFormDraft(); return;
   }
-  clearFormDraft();closeForm();applyFilter();onLocalChange("data");touchFeedback(15);
+  clearFormDraft();closeForm();applyFilter();onLocalChange("data");completedTouch(saveTouch,15);
   toast(isEdit?"已更新":"已新增");
 }
 
@@ -15986,13 +15998,19 @@ document.addEventListener("pointerdown", e => {
   if (!scroller || (!button && !e.target.closest("td.tdel")) || (tCellIsEditing(button) && !directText)) return;
   tableActionTouch = {id:e.pointerId, button, x:e.clientX, y:e.clientY, scroller,
     top:scroller.scrollTop, left:scroller.scrollLeft, blocked:!insideTableAction(button,e),
+    copyTap:!editMode && !tselMode && !tableWrap.classList.contains("bulk-on") &&
+      !!button?.closest(".ptable.ro .tcell[data-field]") && !e.target.closest(".tneed,.tchip,.need-link,button,a"),
     directText, editing:tCellIsEditing(button), started:e.timeStamp, moved:false, held:false, released:false};
 }, true);
 function trackTableActionTouch(e){
   const t = tableActionTouch;
   if (!t || t.id !== e.pointerId || t.held || t.released) return;
   const dx = t.x - e.clientX, dy = t.y - e.clientY;
-  if (!t.moved && Math.hypot(dx,dy) >= 3){
+  const distance=Math.hypot(dx,dy);
+  if(t.copyTap && (distance>8 || e.getCoalescedEvents?.().some(p=>Math.hypot(t.x-p.clientX,t.y-p.clientY)>8))){
+    t.copyTap=false;t.blocked=true;
+  }
+  if (!t.moved && distance >= 3){
     t.moved = true;
     lastTextTouch = null;
     _tCellTap.cell = null;
@@ -16001,6 +16019,9 @@ function trackTableActionTouch(e){
   if (e.type !== "pointerup") return;
   t.released = true;
   const alreadyScrolled = t.scroller.scrollTop !== t.top || t.scroller.scrollLeft !== t.left;
+  // 僅原格折返且停在起點附近才視作手抖，單向 3px 以上仍保留原本短滑。
+  if(t.copyTap && !t.blocked && !alreadyScrolled && !editMode && !tselMode &&
+     !tableWrap.classList.contains("bulk-on") && distance<3 && insideTableAction(t.button,e))t.moved=false;
   t.blocked ||= t.moved || alreadyScrolled || !insideTableAction(t.button,e);
   // 一般拖曳由瀏覽器原生捲動並送出 pointercancel。極短的拖曳可能只送 pointerup。
   if (t.moved && !t.editing && t.scroller.isConnected && !alreadyScrolled){
@@ -19120,8 +19141,9 @@ selDelete.addEventListener("click", () => {
 for (const id of ["modalSave","modalCancel","modalClose"]) {
   document.getElementById(id).addEventListener("click", event => {
     if (id === "modalSave") {
+      const saveTouch=feedbackTicket();
       withCardSaveLock(()=>{
-        saveForm();
+        saveForm(saveTouch);
         if (!modalBg.classList.contains("open")) protectRepeatPress(event);
       });
       return;
@@ -24675,9 +24697,11 @@ function paintPropertyState(state,deferTable=false){
     const values=draftDefaults();if(!validateDraft(values))return;
     if(overlay.kind==='resolution'){
       if(recordSignature(items)!==overlay.plan.snapshot){error('資料已變動，請取消後重新選擇。');return;}
-      const requested=overlay;
+      const requested=overlay,saveTouch=feedbackTicket();
       const finish=()=>{
-        const plan=finalizePlan(overlay.plan,items,values);plan.context={...plan.context,catalogBase:overlay.catalogBase};finishPlan(plan);
+        const plan=finalizePlan(overlay.plan,items,values);plan.context={...plan.context,catalogBase:overlay.catalogBase};
+        if(plan.form)plan.context.onSaved=afterFormSave(saveTouch);
+        finishPlan(plan);
       };
       if(requested.plan.form&&requested.plan.isEdit)withCardSaveLock(finish,()=>overlay===requested&&JSON.stringify(values)===JSON.stringify(draftDefaults()));
       else finish();
@@ -24718,7 +24742,10 @@ function paintPropertyState(state,deferTable=false){
     const before=createState(records,window._resetAt||0,features.locations||null);
     features.locations=renameState(before,field,from,to);
   }
-  function saveFormRecord(rec){
+  function afterFormSave(tap){
+    return ()=>{clearFormDraft();closeForm();completedTouch(tap,15);};
+  }
+  function saveFormRecord(rec,saveTouch){
     ensureState();
     // A new card reads the current list synchronously. Only retain a private copy
     // if the user needs to resolve shared fields in another dialog.
@@ -24731,7 +24758,7 @@ function paintPropertyState(state,deferTable=false){
       next.updatedAt=Date.now();
     }
     const community=communityOf(next.name),oldCommunity=communityOf(old?.name),nextState=copy(state);
-    const context={newCard:!isEdit&&viewMode==="card"?next.id:null,resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved(){clearFormDraft();closeForm();touchFeedback(15);}};
+    const context={newCard:!isEdit&&viewMode==="card"?next.id:null,resetAt:formBaseResetAt,baseItems:records,locationBase:JSON.stringify(CommunityData.read('locations',null)),onSaved:afterFormSave(saveTouch)};
     const tints=[...formChoiceTints].filter(([field,t])=>next[field]===t.name&&!CommunityFields.getOptions(field).some(o=>choiceNameKey(o.name)===choiceNameKey(t.name)));
     if(tints.length){
       context.formTints=tints;
@@ -24787,7 +24814,11 @@ function paintPropertyState(state,deferTable=false){
     if(target.hasAttribute('data-caf-close'))close();
     else if(target.hasAttribute('data-caf-save')||target.hasAttribute('data-caf-resolve'))saveDefaults();
     else if(target.hasAttribute('data-caf-candidate')){
-      const field=target.dataset.cafCandidate,input=dialog.querySelector('[data-caf-field="'+field+'"]');input.selectedIndex=Array.from(input.options).findIndex(option=>!option.disabled&&!option.hasAttribute('data-caf-custom')&&option.value===target.dataset.cafValue);input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
+      const field=target.dataset.cafCandidate,input=dialog.querySelector('[data-caf-field="'+field+'"]');const index=Array.from(input.options).findIndex(option=>!option.disabled&&!option.hasAttribute('data-caf-custom')&&option.value===target.dataset.cafValue);
+      const changed=index>=0&&input.selectedIndex!==index;
+      if(index<0)return;
+      input.selectedIndex=index;input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
+      if(changed)touchFeedback(10);
     }
   });
   dialog.addEventListener('change',event=>{
