@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.01B";
+const APP_VERSION = "2027.01.01C";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -10465,7 +10465,7 @@ let lastTableScroll=-Infinity,lastTableHorizontal=-Infinity;
 function prepareJumpRows(body){
   const desktop=matchMedia('(min-width:820px) and (pointer:fine)');
   // The first touch may move only a few pixels. Prime even that short scroll.
-  let previous=desktop.matches?0:-Infinity,active=new Set();
+  let previous=desktop.matches?0:-Infinity,active=new Set(),last=0;
   function clear(){
     for(const row of active)row.style.removeProperty('content-visibility');
     active.clear();
@@ -10478,7 +10478,14 @@ function prepareJumpRows(body){
     if(fine){
       previous=y;
       if(dy<=400)return;
-    }else if(dy<360)return;
+    }else{
+      const step=Math.abs(y-last);last=y;
+      // Chrome prepaints the nearby rows of a continuous scroll. Avoid
+      // invalidating that layout at every accumulated 360px. Keep the
+      // original buffer for the first move, fast jumps and drag selection.
+      if(dy<360 || (step<144 && Number.isFinite(previous) &&
+         !tableWrap.classList.contains("bulk-touch-selecting")))return;
+    }
     const table=body.querySelector('.ptable.windowed'),rows=table?.tBodies[0]?.children;
     if(!rows?.length)return;
     previous=y;
@@ -20551,8 +20558,18 @@ bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').
     return closed;
   }
 
+  // Live collections follow dynamically opened dialogs without a full selector scan per touch.
+  const backDialogs = document.getElementsByTagName("dialog");
+  const backSheets = document.getElementsByClassName("cl-backdrop open");
+  const backPanels = document.getElementsByClassName("caf-backdrop open");
+  function backGestureBlocked(){
+    if (document.getElementById("dataSafetyPanel") || document.getElementById("confirmBg")?.classList.contains("open") ||
+        backSheets.length || backPanels.length) return true;
+    for (const dialog of backDialogs) if (dialog.hasAttribute("open")) return true;
+    return false;
+  }
   document.addEventListener("touchstart", function(e){
-    if (e.touches.length !== 1 || customOrderOpen() || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open") || e.target.closest(".need-order-handle,.discreet-toggle,#statusHideBtn")){ track = false; return; }
+    if (e.touches.length !== 1 || customOrderOpen() || backGestureBlocked() || e.target.closest(".need-order-handle,.discreet-toggle,#statusHideBtn")){ track = false; return; }
     const t = e.touches[0];
     sx = t.clientX; sy = t.clientY; st = Date.now(); track = true;
     detailWasOpen = detailBg.classList.contains("open");
@@ -20570,7 +20587,7 @@ bindTablePanelSwipe(catBg,()=>!!managerSession&&matchMedia('(max-width:819px)').
   document.addEventListener("touchend", function(e){
     if (!track){ return; }
     track = false;
-    if (skip || document.querySelector("dialog[open],.cl-backdrop.open,.caf-backdrop.open,#dataSafetyPanel,#confirmBg.open")) return;
+    if (skip || backGestureBlocked()) return;
     if (e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
