@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02C";
+const APP_VERSION = "2027.01.02D";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -96,7 +96,7 @@ function openCommunityWeb(value){
     referrer.name='referrer';referrer.content='no-referrer';
     tab.document.head.append(referrer);
     tab.location.replace(href);
-    toast('已開啟網址');
+    toast('已開啟網址');return true;
   }catch{tab.close();toast('無法開啟網址。');}
 }
 function communityLinkResult(result, opened=false){
@@ -3810,7 +3810,7 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
   },true);
   addEventListener('blur',()=>{stop();if(ticket){ticket.moved=true;ticket.cancelled=true;}});
   function touchFeedback(ms=10,phase='',p=ticket){
-    if(!p||p!==ticket||p.cancelled||window._saveBlocked)return;
+    if(!p||p!==ticket||p.cancelled||(window._saveBlocked&&phase!=='rescue'))return;
     const key=phase==='drop'?'dropped':'fired';
     if(p[key])return;
     p[key]=true;
@@ -3819,6 +3819,10 @@ const {touchFeedback, touchSlid, feedbackTicket}=(()=>{
   return {touchFeedback,touchSlid:b=>ticket?.moved&&(b===ticket.button||b?.contains(ticket.button)),feedbackTicket:()=>ticket};
 })();
 // 非同步剪貼簿完成時，只回饋仍有效的原手勢。
+function buttonTouch(event){
+  const p=feedbackTicket();
+  return event.isTrusted&&event.detail&&p&&!p.moved&&!p.cancelled&&p.button===event.currentTarget?p:null;
+}
 function completedTouch(p,ms){
   if(p&&!p.moved)touchFeedback(ms,"",p);
 }
@@ -5528,10 +5532,11 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
     title.textContent="資料需要先檢查";
     detail.replaceChildren(reason||appName+"無法讀取本機資料。","\n",sentence("已暫停寫入與同步，建議先匯出原始資料。"));
     actions.replaceChildren();
-    add("export","匯出原始資料",async()=>{
+    add("export","匯出原始資料",async e=>{
+      const p=buttonTouch(e);
       if(box.dataset.stage!=="rescue")return;
       busy("exporting");
-      try{await exportRaw();if(box.isConnected)home();}
+      try{await exportRaw();if(box.isConnected){touchFeedback(15,"rescue",p);home();}}
       catch(e){if(box.isConnected)home(e?.message||"無法匯出原始資料，請稍後再試。");}
     });
     if(prepare)add("choose","選擇備份還原",()=>{
@@ -7278,9 +7283,13 @@ function panel(title,message,buttons){
  const p=document.createElement("p");p.id="dataSafetyDetail";p.textContent=message;card.appendChild(p);
  const actions=document.createElement("div");actions.className="safety-actions";
  if(buttons?.length)card.appendChild(actions);
- for(const [label,fn] of buttons||[]){
+ for(const [label,fn,rescueExport] of buttons||[]){
   const b=document.createElement("button");b.type="button";b.textContent=label;
-  b.onclick=async()=>{try{await fn()}catch(e){p.textContent=e.message}};actions.appendChild(b);
+  b.onclick=async event=>{
+    const t=rescueExport?buttonTouch(event):null;
+    try{const accepted=await fn();if(accepted!==false&&t&&box.isConnected)touchFeedback(15,"rescue",t)}
+    catch(e){p.textContent=e.message}
+  };actions.appendChild(b);
  }
  box.appendChild(card);box.focus();return box;
 }
@@ -7365,8 +7374,8 @@ api.showSaveError=(e,retry,exportPending)=>{
  root.refreshLed?.();
  const box=panel("尚未儲存成功",storageReason(e)+"\n目前輸入仍保留。請重試儲存，或先匯出未儲存資料。",[
   ["重試儲存",async()=>{if(await retry()){root._saveBlocked=false;api.dismissPanel();if(root.onLocalChange)root.onLocalChange("data")}}],
-  ["匯出未儲存資料",exportPending],
-  ["匯出本機安全副本",()=>api.download(api.local().rawBackup(),"社區總覽_本機安全副本.json")]
+  ["匯出未儲存資料",exportPending,true],
+  ["匯出本機安全副本",()=>api.download(api.local().rawBackup(),"社區總覽_本機安全副本.json"),true]
  ]);
  const retryButton=box.querySelector("button");
  retryButton.id="saveErrorRetry";
@@ -7387,7 +7396,7 @@ root.addEventListener("storage",e=>{
   root._saveBlocked=true;
   root.refreshLed?.();
   panel("偵測到舊版視窗修改資料","請關閉舊版社區總覽，先分別備份兩版資料，再從同一個新版視窗繼續。",[
-   ["匯出本視窗資料",()=>{if(root.backupData)api.download(root.backupData(),"社區總覽_視窗資料備份.json")}]
+   ["匯出本視窗資料",()=>{if(!root.backupData)return false;api.download(root.backupData(),"社區總覽_視窗資料備份.json")},true]
   ]);
  }
 });
@@ -11757,7 +11766,22 @@ function copyWebsiteText(text, fallbackFocus, copyTicket=feedbackTicket()){
   else fallback();
 }
 lpCopyBtn.addEventListener("click", () => copyWebsiteText(lpInput.value.trim(), lpInput));
-lpOpenBtn.addEventListener("click", ()=>{ const u=lpInput.value.trim(); if(lpTableTarget?.slot===COMMUNITY_PROPERTY_LINK_SLOT)openCommunityTarget(u,true);else if (u) openExtUrl(normUrl(u)); });
+function openEditorLink(event,value,allowFile){
+  const u=value.trim(),p=buttonTouch(event);
+  if(!u)return;
+  if(allowFile&&localLinkPath(u)){if(supportsWindowsFiles())openCommunityTarget(u,true);else toast("檔案及資料夾路徑請在裝有開檔工具的 Windows 電腦上開啟。");return;}
+  const href=safeUrl(u);
+  if(/^tel:/i.test(href)){openExtUrl(href);return;}
+  const web=lookupWebUrl(href);
+  if(!web){toast('無法開啟網址。');return;}
+  if(allowFile){
+    if(openCommunityWeb(href))completedTouch(p,10);
+  }else{
+    // noopener 正常受理也可能回傳 null，回饋代表已送出開啟要求。
+    openExtUrl(href);completedTouch(p,10);
+  }
+}
+lpOpenBtn.addEventListener("click",e=>openEditorLink(e,lpInput.value,lpTableTarget?.slot===COMMUNITY_PROPERTY_LINK_SLOT));
 
 // ---- toggle handlers ----
 document.getElementById("coverVT").addEventListener("click", e=>{
@@ -14182,7 +14206,7 @@ websitePaste.addEventListener("click",async()=>{
   if(current()){websiteInput.focus();toast("請在網址欄位手動貼上");}
 });
 websiteCopy.addEventListener("click",()=>copyWebsiteText(websiteInput.value.trim(),websiteInput));
-websiteOpen.addEventListener("click",()=>openCommunityTarget(websiteInput.value.trim(),true));
+websiteOpen.addEventListener("click",e=>openEditorLink(e,websiteInput.value,true));
 function formWebsiteValues(){
   const slot=COMMUNITY_PROPERTY_LINK_SLOT,url=websiteInput.value.trim();
   const label=linkName(websiteSource,slot);
@@ -15533,9 +15557,20 @@ function showLegacyDraftNotice(){
  const p=document.createElement("div");p.textContent="找到舊版未完成的草稿，已保留原檔。為避免蓋掉新資料，請先匯出核對，再填入需要的內容。";
  notice.appendChild(p);
  const download=document.createElement("button");download.type="button";download.className="nseg-hbtn";download.textContent="匯出舊草稿";download.style.marginTop="8px";
- download.onclick=()=>{let fields;try{fields=JSON.parse(raw)}catch(e){fields={raw}}PropertyCore.download({app:"community-table-v3-form-draft",id:editingId||null,fields},"社區總覽_舊草稿.json")};
+ download.onclick=e=>{const p=buttonTouch(e);let fields;try{fields=JSON.parse(raw)}catch(e){fields={raw}}PropertyCore.download({app:"community-table-v3-form-draft",id:editingId||null,fields},"社區總覽_舊草稿.json");completedTouch(p,15)};
  const discard=document.createElement("button");discard.type="button";discard.className="nseg-hbtn";discard.textContent="捨棄舊草稿";discard.style.marginLeft="8px";
- discard.onclick=()=>askConfirm("捨棄這份舊草稿？","目前已儲存的物件資料不受影響。",()=>{try{draftStorage.removeItem(key);showLegacyDraftNotice()}catch(e){toast("尚未移除，請稍後重試")}});
+ discard.onclick=e=>{
+   const p=buttonTouch(e);
+   askConfirm("捨棄這份舊草稿？","目前已儲存的物件資料不受影響。",()=>{
+     try{
+       if(draftStorage.getItem(key)!==raw){showLegacyDraftNotice();toast("草稿已變動，請重新確認");return;}
+       draftStorage.removeItem(key);
+       if(draftStorage.getItem(key)!==null){toast("尚未移除，請稍後重試");return;}
+       showLegacyDraftNotice();touchFeedback(18);
+     }catch(e){toast("尚未移除，請稍後重試")}
+   });
+   completedTouch(p,10);
+ };
  notice.append(download,discard);notice.hidden=false;
 }
 
@@ -19438,6 +19473,8 @@ function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
   if(!scope.threshold)start();
   handle.setPointerCapture(down.pointerId);
   const touch=down.pointerType==='touch';
+  function interruptOrder(e){if(e.pointerType==='touch'&&!e.isPrimary)finish(false);}
+  if(touch)window.addEventListener('pointerdown',interruptOrder,true);
   let waitForLift=touch&&!scope.held;
   if(touch&&scope.held)touchFeedback(15);
   function position(){
@@ -19484,6 +19521,7 @@ function dragOrderRow(down,handle,row,isCurrent,onMove,scope={}){
     document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);
     document.removeEventListener('pointercancel',cancel);handle.removeEventListener('lostpointercapture',cancel);
     window.removeEventListener('blur',cancel);
+    if(touch)window.removeEventListener('pointerdown',interruptOrder,true);
     if(handle.hasPointerCapture(down.pointerId))handle.releasePointerCapture(down.pointerId);
     list.classList.remove('is-dragging');row.classList.remove('fo-moving');rows.forEach(el=>el.style.transform='');
     scope.onEnd?.();
@@ -21310,14 +21348,14 @@ function sortKeys(o){ const r = {}; Object.keys(o).sort().forEach(function(k){ r
       setStatus(value.message,"warn");
     }
   }
-  document.getElementById("gRawExport").addEventListener("click",()=>{
+  document.getElementById("gRawExport").addEventListener("click",e=>{
     const saved=remoteProblem;
     if(!saved||saved.signal.aborted||needReauth||saved.session!==binding?.session||
        saved.id!==fileId||saved.id!==binding.mainId||!sameAccount())return;
     const url=URL.createObjectURL(new Blob([saved.raw],{type:"application/json"}));
     const a=document.createElement("a");
     a.href=url;a.download="社區總覽_雲端原始資料救援.json";
-    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),10000)}
+    try{a.click();touchFeedback(15,"rescue",buttonTouch(e))}finally{setTimeout(()=>URL.revokeObjectURL(url),10000)}
   });
   // completion-check-only:start
   // Display observer only: no writes, requests, timers or changes to sync state.
@@ -22046,7 +22084,7 @@ function showFormConflict(message){
  const notice=document.getElementById("legacyDraftNotice");notice.replaceChildren();notice.hidden=false;
  const p=document.createElement("div");p.textContent=message;
  const b=document.createElement("button");b.type="button";b.className="nseg-hbtn";b.textContent="匯出這份草稿";
- b.onclick=()=>PropertyCore.download({app:"community-table-v3-form-draft",id:editingId,base:formBaseRec,values:readDraftRec()},"社區總覽_保留草稿.json");
+ b.onclick=e=>{const ticket=buttonTouch(e);PropertyCore.download({app:"community-table-v3-form-draft",id:editingId,base:formBaseRec,values:readDraftRec()},"社區總覽_保留草稿.json");completedTouch(ticket,15)};
  notice.append(p,b);notice.scrollIntoView({block:"nearest"});
 }
 function syncStorageSnapshot(){
@@ -23667,7 +23705,7 @@ function paintPropertyState(state,deferTable=false){
       if(hex!==(color||defaultFieldHex))setColor(hex);else refs.hex.value=hex||'';
       clearError();return true;
     }
-    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const before=color;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);if(color!==before)touchFeedback(10);},{signal});
+    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const before=color,follow=options.isFollowing?.();if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);if(color!==before||follow!==options.isFollowing?.())touchFeedback(10);},{signal});
     refs.hue.addEventListener('input',()=>{hsv.h=Number(refs.hue.value);fromHSV();},{signal});
     refs.value.addEventListener('input',()=>{hsv.v=Number(refs.value.value);fromHSV();},{signal});
     refs.hex.addEventListener('input',()=>{const text=refs.hex.value.trim(),hex=normalizeHex(text);clearError();if(!text)setColor(null,false);else if(hex)setColor(hex,false);},{signal});
@@ -24052,6 +24090,7 @@ function paintPropertyState(state,deferTable=false){
       const {from,to,pointer,rows,active,valid,touch}=drag;drag=null;
       cancelAnimationFrame(frame);frame=0;
       window.removeEventListener('blur',cancel);
+      if(touch)window.removeEventListener('pointerdown',interruptOrder,true);
       if(list.hasPointerCapture(pointer))list.releasePointerCapture(pointer);
       list.classList.remove('is-reordering');
       rows.forEach((row,i)=>{
@@ -24062,6 +24101,7 @@ function paintPropertyState(state,deferTable=false){
       if(commit&&active&&valid){moveName(from,to);if(touch&&from!==to)touchFeedback(10,'drop');}
     }
     function cancel(){finish(false);}
+    function interruptOrder(e){if(e.pointerType==='touch'&&!e.isPrimary)cancel();}
     function track(){
       if(!drag)return;
       if(!editor||!list.isConnected){cancel();return;}
@@ -24099,6 +24139,7 @@ function paintPropertyState(state,deferTable=false){
       drag={touch:event.pointerType==='touch',from,to:from,rows,tops:rows.map(el=>el.getBoundingClientRect().top),startScroll:scroller.scrollTop,
         pointer:event.pointerId,startY:event.clientY,x:event.clientX,y:event.clientY,active:false,valid:true};
       list.setPointerCapture(event.pointerId);window.addEventListener('blur',cancel);
+      if(drag.touch)window.addEventListener('pointerdown',interruptOrder,true);
     });
     list.addEventListener('pointermove',event=>{
       if(drag?.pointer!==event.pointerId)return;
@@ -24245,7 +24286,7 @@ function paintPropertyState(state,deferTable=false){
       }
       updateActions();
       input.addEventListener('input',updateActions);
-      openUrl.addEventListener('click',()=>openCommunityWeb(webAddress()));
+      openUrl.addEventListener('click',e=>openEditorLink(e,input.value,true));
       location.addEventListener('click',async ()=>{
         const file=localLinkPath(input.value);
         if(!file || !supportsWindowsFiles() || openingLocalFile)return;
@@ -26405,7 +26446,7 @@ function paintPropertyState(state,deferTable=false){
       controls();
       if(e.code!=='HISTORY_CONFLICT'){toast(rev ? "未能還原" : "未能重做", e.message);return;}
       askConfirm('保留目前資料，略過這一步？',e.message+'\n略過後可繼續操作其他紀錄。',()=>{
-        try{store.commit(null,{move,id:head.id,skip:true});controls();toast('已略過這一步');}
+        try{store.commit(null,{move,id:head.id,skip:true});controls();toast('已略過這一步');touchFeedback(15);}
         catch(error){controls();toast(error.message);}
       });
       $('confirmOk').textContent='略過這一步';
@@ -27508,7 +27549,7 @@ function setMode(next){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
    b.onclick=()=>{if(inherit||draft!==hex)touchFeedback(10);picker.setColor(hex)};palette.append(b);
  }
- picker=CommunityLinkColorPicker.mount(panel,{textLabel:'標記顏色',color:draft,onPreview(c){
+ picker=CommunityLinkColorPicker.mount(panel,{textLabel:'標記顏色',color:draft,isFollowing:()=>inherit,onPreview(c){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
