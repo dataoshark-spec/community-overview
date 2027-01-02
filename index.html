@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02H";
+const APP_VERSION = "2027.01.03A";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -27534,6 +27534,61 @@ function enableIconDrag(section){
 }
 
 const modeDrafts=new Map();
+// Preferences stay on this device. Only an explicit override changes the shared record.
+const shapeKey=prefKey+'-shape';
+let originalPrefs=null;
+function readPrefs(){
+ return [localStorage.getItem(prefKey),localStorage.getItem(shapeKey)];
+}
+function pendingAppearance(){
+ const live={draft,draftShape,inherit};
+ const daily=custom?modeDrafts.get(false):live;
+ const single=custom?live:modeDrafts.get(true);
+ const before=markParts(baseMark);
+ const ink=single&&!single.inherit?single.draft:'';
+ const local=!!daily&&(daily.draft!==defaultInk||daily.draftShape!==defaultShape);
+ const changed=!!single&&(before.shape!==single.draftShape||before.color.toUpperCase()!==ink);
+ return {daily,local,changed,value:changed?['1',single.draftShape,ink].join('|'):baseMark};
+}
+function labelSave(){
+ const {local,changed}=pendingAppearance();
+ const label=local&&changed?'一併儲存':'儲存';
+ if(apply.textContent!==label)apply.textContent=label;
+}
+function saveAppearance({daily,local,changed,value}){
+ const written=[];
+ function undoLocal(){
+   for(const [key,before,after] of written.reverse()){
+     try{
+       if(localStorage.getItem(key)!==after)continue;
+       if(before===null)localStorage.removeItem(key);
+       else localStorage.setItem(key,before);
+     }catch{return false}
+   }
+   return true;
+ }
+ if(local){
+   try{
+     if(!originalPrefs||readPrefs().some((x,i)=>x!==originalPrefs[i])){
+       toast('日常預設已更新，請重新開啟。');return false;
+     }
+     const updates=[[prefKey,defaultInk,daily.draft],[shapeKey,defaultShape,daily.draftShape]];
+     for(const [i,[key,before,after]] of updates.entries()){
+       if(before===after)continue;
+       localStorage.setItem(key,after);
+       written.push([key,originalPrefs[i],after]);
+     }
+   }catch{
+     toast(undoLocal()?'日常預設尚未儲存，請再試一次。':'請重新開啟並核對日常預設。');return false;
+   }
+ }
+ if(changed&&!setMark(editingId,baseMark,value,openEpoch)){
+   if(!undoLocal())toast('請重新開啟並核對日常預設。');
+   return false;
+ }
+ if(local){defaultInk=daily.draft;defaultShape=daily.draftShape;}
+ return true;
+}
 function addMarkSwitch(header,caption,checked,onChange){
  const label=document.createElement('label'),input=document.createElement('input');
  label.className='mark-inheritance';input.type='checkbox';input.setAttribute('role','switch');input.checked=checked;
@@ -27545,7 +27600,6 @@ function setMode(next){
  if(picker&&colorDialog.open){if(!picker.validate())return;modeDrafts.set(custom,{draft,draftShape,inherit})}
  stopIconDrag();custom=next;picker?.destroy();picker=null;host.replaceChildren();draftShape=custom?markParts(baseMark).shape:defaultShape;
  for(const b of modesUI)b.setAttribute('aria-pressed',(b.dataset.mode==='custom')===custom);
- apply.textContent=custom?'套用至此物件':'儲存';
  // Keep inheritance as a flag, never as the unsaved default's literal value.
  const daily=modeDrafts.get(false);
  const previewShape=daily?.draftShape||defaultShape,previewInk=daily?.draft||defaultInk;
@@ -27554,19 +27608,13 @@ function setMode(next){
  if(modeDrafts.has(custom))({draft,draftShape,inherit}=modeDrafts.get(custom));
 
  if(inherit)draft=previewInk;
- const notice=document.createElement('p');
- notice.setAttribute('role','status');notice.className='mark-preview-note';
- notice.textContent='目前預覽未儲存的日常預設，請回日常預設儲存後生效。';
- function updateNotice(){
-   notice.hidden=!(custom&&((!draftShape&&previewShape!==defaultShape)||(inherit&&previewInk!==defaultInk)));
- }
  const palette=document.createElement('div');palette.className='mark-swatches';palette.setAttribute('role','group');palette.setAttribute('aria-label','基本顏色');
  const panel=document.createElement('div');host.append(palette,panel);
  let colorSwitch;
  const syncSwatches=()=>{
    for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft);
    if(colorSwitch)colorSwitch.checked=inherit;
-   updateNotice();
+   labelSave();
  };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
@@ -27577,6 +27625,7 @@ function setMode(next){
    if(!c)picker?.syncColor(draft,false);
    syncSwatches();
  }});
+ panel.querySelector('.clcp-presets').remove();
  const colorReset=panel.querySelector('[data-clcp-reset]');
  const head=colorReset.parentElement;
  head.after(palette);
@@ -27621,7 +27670,7 @@ function setMode(next){
  function showShape(){
    const current=shapeParts(draftShape||previewShape);
    if(shapeSwitch)shapeSwitch.checked=!draftShape;
-   updateNotice();
+   labelSave();
    for(const [key,[b,caption]] of tiles){
      b.setAttribute('aria-pressed',key===current.key);
      b.title=caption+'（'+(current.style==='solid'?'實心':'空心')+'）點選圖示，再點切換整組實心／空心';
@@ -27629,7 +27678,7 @@ function setMode(next){
      b.innerHTML=markIconHTML(shapeID(key,current.style))+'<span>'+caption+'</span>';
    }
  }
- host.prepend(section);if(custom)host.prepend(notice);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
+ host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
 for(const b of modesUI)b.onclick=()=>{const next=b.dataset.mode==='custom';if(next===custom)return;setMode(next);if(custom===next)touchFeedback(10);};
@@ -27637,6 +27686,12 @@ function openMark(b){
  if(colorDialog.open||isBlocked())return;
  const item=items.find(i=>i.id===b.dataset.markId);if(!item)return;
  editingId=item.id;baseMark=item.priorityMark||'';openEpoch=window._resetAt||0;
+ try{
+   originalPrefs=readPrefs();
+   const [ink,shape]=originalPrefs;
+   defaultInk=/^#[0-9a-f]{6}$/i.test(ink||'')?ink.toUpperCase():factoryInk;
+   defaultShape=validShape(shape)?shape:'star';
+ }catch{originalPrefs=null}
  modeDrafts.clear();const mark=markParts(baseMark);setMode(!!(mark.shape||mark.color));colorDialog.showModal();
 }
 gutter.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-mark-id]');if(b){
@@ -27656,26 +27711,15 @@ for(const type of ['pointercancel','pointerup','pointerleave'])gutter.addEventLi
 window.addEventListener('blur',()=>{cancelHold();stopIconDrag();});
 window.addEventListener('pointerdown',e=>{if(!e.isPrimary){cancelHold();stopIconDrag();}},true);
 apply.onclick=()=>{
- if(picker&&!picker.validate())return;
- let unchanged;
- if(custom){
-   const prior=markParts(baseMark),ink=inherit?'':draft;
-   // Preserve the exact stored representation when both choices are unchanged.
-   const same=!!baseMark&&prior.shape===draftShape&&prior.color.toUpperCase()===ink;
-   const value=same?baseMark:['1',draftShape,ink].join('|');
-   if(!setMark(editingId,baseMark,value,openEpoch))return;
-   unchanged=baseMark===value;
- }else if(defaultInk===draft&&defaultShape===draftShape){
-   unchanged=true;
- }else{
-   defaultInk=draft;defaultShape=draftShape;try{localStorage.setItem(prefKey,defaultInk);localStorage.setItem(prefKey+'-shape',defaultShape)}catch{}
- }
+ if(!colorDialog.open||!picker?.validate())return;
+ const change=pendingAppearance();
+ if(!saveAppearance(change))return;
  colorDialog.close();
- if(unchanged)notifyUnchanged();else touchFeedback(15);
+ if(change.local||change.changed)touchFeedback(15);else notifyUnchanged();
 };
-// In the per-property editor Enter applies the draft through the same validation as the button.
+// Both tabs submit the same draft. Keep native keyboard and IME handling.
 colorDialog.addEventListener('keydown',event=>{
- if(!custom||event.key!=='Enter'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ if(event.key!=='Enter'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
  if(event.isComposing||event.keyCode===229)return;
  if(event.target.closest('button,input[type="checkbox"],select,textarea,[aria-expanded="true"]'))return;
  event.preventDefault();event.stopPropagation();
@@ -27688,7 +27732,7 @@ colorDialog.addEventListener('close',()=>{
    toastEl.classList.remove('show');
    toastHome.append(toastEl);
  }
- stopIconDrag();picker?.destroy();picker=null;schedule()});
+ stopIconDrag();picker?.destroy();picker=null;modeDrafts.clear();originalPrefs=null;schedule()});
 let frame=0;
 const schedule=()=>{if(!frame)frame=requestAnimationFrame(layout)};
 const track=document.createElement('div');
