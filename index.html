@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02F";
+const APP_VERSION = "2027.01.02H";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -10163,7 +10163,15 @@ function updateVisibleRows(list,prior){
     }
   }
   if(prior.restore){
-    table.tBodies[0].replaceChildren(...prior.restore);
+    // Restoring All keeps surviving rows attached. Only detached rows need a new layout.
+    const body=table.tBodies[0];
+    if(kept.length!==prior.rows.length)for(const row of prior.rows)if(!wanted.has(row.dataset.id))row.remove();
+    let pending=[];
+    for(const row of prior.restore){
+      if(row.parentElement!==body)pending.push(row);
+      else if(pending.length){row.before(...pending);pending=[];}
+    }
+    if(pending.length)body.append(...pending);
     prior.retainedRows=new Set(prior.restore);
     prior.addedFields=addedFields;
     observeTableRows();
@@ -27538,22 +27546,36 @@ function setMode(next){
  stopIconDrag();custom=next;picker?.destroy();picker=null;host.replaceChildren();draftShape=custom?markParts(baseMark).shape:defaultShape;
  for(const b of modesUI)b.setAttribute('aria-pressed',(b.dataset.mode==='custom')===custom);
  apply.textContent=custom?'套用至此物件':'儲存';
- draft=custom?(markParts(baseMark).color||defaultInk):defaultInk;inherit=custom&&!markParts(baseMark).color;
+ // Keep inheritance as a flag, never as the unsaved default's literal value.
+ const daily=modeDrafts.get(false);
+ const previewShape=daily?.draftShape||defaultShape,previewInk=daily?.draft||defaultInk;
+ const initial=markParts(baseMark);
+ draft=custom&&initial.color?initial.color.toUpperCase():defaultInk;inherit=custom&&!initial.color;
  if(modeDrafts.has(custom))({draft,draftShape,inherit}=modeDrafts.get(custom));
 
+ if(inherit)draft=previewInk;
+ const notice=document.createElement('p');
+ notice.setAttribute('role','status');notice.className='mark-preview-note';
+ notice.textContent='目前預覽未儲存的日常預設，請回日常預設儲存後生效。';
+ function updateNotice(){
+   notice.hidden=!(custom&&((!draftShape&&previewShape!==defaultShape)||(inherit&&previewInk!==defaultInk)));
+ }
  const palette=document.createElement('div');palette.className='mark-swatches';palette.setAttribute('role','group');palette.setAttribute('aria-label','基本顏色');
  const panel=document.createElement('div');host.append(palette,panel);
  let colorSwitch;
  const syncSwatches=()=>{
    for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft);
    if(colorSwitch)colorSwitch.checked=inherit;
+   updateNotice();
  };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
    b.onclick=()=>{if(inherit||draft!==hex)touchFeedback(10);picker.setColor(hex)};palette.append(b);
  }
  picker=CommunityLinkColorPicker.mount(panel,{textLabel:'標記顏色',color:draft,isFollowing:()=>inherit,onPreview(c){
-   inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
+   inherit=custom&&!c;draft=c||(custom?previewInk:factoryInk);
+   if(!c)picker?.syncColor(draft,false);
+   syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
  const head=colorReset.parentElement;
@@ -27561,12 +27583,13 @@ function setMode(next){
  if(custom){
    colorReset.hidden=true;
    colorSwitch=addMarkSwitch(head,'跟隨預設顏色',inherit,checked=>{
-     picker.setColor(checked?defaultInk:draft);
-     inherit=checked;syncSwatches();
+     inherit=checked;
+     if(checked)draft=previewInk;
+     picker.syncColor(draft);syncSwatches();
    });
  }else{
-   colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復預設');
-   colorReset.textContent='恢復預設';
+   colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復系統預設');
+   colorReset.textContent='恢復系統預設';
    colorReset.onclick=event=>{event.stopPropagation();if(draft!==factoryInk)touchFeedback(10);picker.setColor(factoryInk)};
  }
  syncSwatches();
@@ -27577,11 +27600,11 @@ function setMode(next){
  let lastPickedKey=null,shapeSwitch;
  if(custom){
    shapeSwitch=addMarkSwitch(header,'跟隨預設圖示',!draftShape,checked=>{
-     draftShape=checked?'':defaultShape;lastPickedKey=null;showShape();
+     draftShape=checked?'':previewShape;lastPickedKey=null;showShape();
    });
  }else{
    const reset=document.createElement('button');reset.type='button';reset.className='mark-section-reset';
-   reset.textContent='恢復預設';reset.setAttribute('aria-label','標記圖示恢復預設');
+   reset.textContent='恢復系統預設';reset.setAttribute('aria-label','標記圖示恢復系統預設');
    reset.onclick=()=>{if(draftShape!=='star')touchFeedback(10);draftShape='star';lastPickedKey=null;showShape()};header.append(reset);
  }
  const tiles=new Map();
@@ -27589,15 +27612,16 @@ function setMode(next){
    const button=document.createElement('button');button.type='button';button.dataset.shape=key;
    const caption=key==='star'?'星星':markIcons[key][0];button.setAttribute('aria-label',caption);
    button.onclick=()=>{
-     let {style}=shapeParts(draftShape||defaultShape);
+     let {style}=shapeParts(draftShape||previewShape);
      if(lastPickedKey===key)style=style==='solid'?'outline':'solid';
      const next=shapeID(key,style);if(next!==draftShape)touchFeedback(10);draftShape=next;lastPickedKey=key;showShape();
    };
    tiles.set(key,[button,caption]);section.append(button);
  }
  function showShape(){
-   const current=shapeParts(draftShape||defaultShape);
+   const current=shapeParts(draftShape||previewShape);
    if(shapeSwitch)shapeSwitch.checked=!draftShape;
+   updateNotice();
    for(const [key,[b,caption]] of tiles){
      b.setAttribute('aria-pressed',key===current.key);
      b.title=caption+'（'+(current.style==='solid'?'實心':'空心')+'）點選圖示，再點切換整組實心／空心';
@@ -27605,7 +27629,7 @@ function setMode(next){
      b.innerHTML=markIconHTML(shapeID(key,current.style))+'<span>'+caption+'</span>';
    }
  }
- host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
+ host.prepend(section);if(custom)host.prepend(notice);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
 for(const b of modesUI)b.onclick=()=>{const next=b.dataset.mode==='custom';if(next===custom)return;setMode(next);if(custom===next)touchFeedback(10);};
@@ -27635,7 +27659,10 @@ apply.onclick=()=>{
  if(picker&&!picker.validate())return;
  let unchanged;
  if(custom){
-   const value=['1',draftShape,inherit?'':draft].join('|');
+   const prior=markParts(baseMark),ink=inherit?'':draft;
+   // Preserve the exact stored representation when both choices are unchanged.
+   const same=!!baseMark&&prior.shape===draftShape&&prior.color.toUpperCase()===ink;
+   const value=same?baseMark:['1',draftShape,ink].join('|');
    if(!setMark(editingId,baseMark,value,openEpoch))return;
    unchanged=baseMark===value;
  }else if(defaultInk===draft&&defaultShape===draftShape){
@@ -27650,12 +27677,13 @@ apply.onclick=()=>{
 colorDialog.addEventListener('keydown',event=>{
  if(!custom||event.key!=='Enter'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
  if(event.isComposing||event.keyCode===229)return;
- if(event.target.closest('button[value="cancel"],button[data-shape],select,textarea,[aria-expanded="true"]'))return;
+ if(event.target.closest('button,input[type="checkbox"],select,textarea,[aria-expanded="true"]'))return;
  event.preventDefault();event.stopPropagation();
  if(!event.repeat)apply.click();
 },true);
 colorDialog.addEventListener('close',()=>{
- if(!colorDialog.open && toastEl.parentNode===colorDialog){
+ if(colorDialog.open)return;
+ if(toastEl.parentNode===colorDialog){
    clearTimeout(toastTimer);
    toastEl.classList.remove('show');
    toastHome.append(toastEl);
