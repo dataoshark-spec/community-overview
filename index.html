@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.03A";
+const APP_VERSION = "2027.01.03C";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -4235,6 +4235,23 @@ const protectRepeatPress=(()=>{
 [data-theme=dark] #mark-color-dialog{--mark-reset-bg:var(--surface-2)}
 @media(pointer:coarse){#mark-color-dialog .mark-section-reset::after{content:"";position:absolute;inset:-4px 0;}}
 #mark-color-dialog .clcp-inline-head h3{margin:0}
+#mark-color-dialog .mark-shape-head,#mark-color-dialog .clcp-inline-head{min-height:36px}
+#mark-color-dialog .mark-inheritance{min-height:24px;height:24px}
+#mark-color-dialog .mark-palette button.mark-section-reset{width:115px;padding:0 7px;min-height:18px;height:18px;line-height:18px}
+#mark-color-dialog .mark-inheritance{position:relative}
+#mark-color-dialog .mark-palette button.mark-section-reset::after{content:"";position:absolute;inset:-7px 0}
+@media(pointer:coarse){#mark-color-dialog .mark-inheritance::before{content:"";position:absolute;inset:-6px 0}}
+#mark-color-dialog .clcp-hex-row{margin:0 0 9px;gap:8px;height:40px}
+#mark-color-dialog .clcp-hex{width:0;min-width:0;padding-inline:5px}
+#mark-color-dialog button.mark-picker-lock{display:inline-flex;align-items:center;gap:5px;width:136px;height:40px;flex:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#mark-color-dialog .mark-lock-badge{display:inline-flex;flex:1;align-items:center;justify-content:center;gap:3px;height:30px;border-radius:18px;font-size:12px;font-weight:600;color:#22353d;background:#eef2f3}
+#mark-color-dialog .mark-lock-badge svg{width:14px;height:14px}
+#mark-color-dialog .mark-picker-lock[aria-pressed=false] .mark-lock-badge{color:#087456;background:#e4f5ed}
+[data-theme=dark] #mark-color-dialog .mark-lock-badge{color:#e4eaee;background:#39484f}
+[data-theme=dark] #mark-color-dialog .mark-picker-lock[aria-pressed=false] .mark-lock-badge{color:#b3f3d6;background:#184c3c}
+#mark-color-dialog .mark-picker-zone[data-locked=true]{touch-action:pan-y pinch-zoom;user-select:none}
+#mark-color-dialog .mark-picker-zone[data-locked=true] *{pointer-events:none!important}
+@media(max-width:355px){#mark-color-dialog .clcp-hex-row{gap:5px;margin-bottom:5px}#mark-color-dialog button.mark-picker-lock{width:130px;font-size:12px}#mark-color-dialog .clcp-current{width:27px;height:27px}}
 @media(forced-colors:active){#mark-color-dialog .mark-inheritance input{appearance:auto}}
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
@@ -27467,7 +27484,7 @@ let editingId='',picker=null,custom=false,draft='',inherit=false;
 const colorDialog=document.createElement('dialog');
 colorDialog.id='mark-color-dialog';
 colorDialog.setAttribute('aria-labelledby','mark-color-title');
-colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button data-dialog-close class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="default">日常預設</button><button type="button" data-mode="custom">獨立自訂</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
+colorDialog.innerHTML='<form method="dialog"><header class="mark-dialog-head"><h3 id="mark-color-title">標記外觀</h3><button data-dialog-close class="fo-close" type="submit" value="cancel" aria-label="關閉標記外觀" title="關閉">×</button></header><div class="mark-colormodes"><button type="button" data-mode="custom">獨立自訂</button><button type="button" data-mode="default">日常預設</button></div><div class="mark-palette"></div><footer><button value="cancel">取消</button><button type="button" data-apply></button></footer></form>';
 bindColorPanelSwipe(colorDialog,()=>colorDialog.open,()=>colorDialog.close('cancel'));
 document.body.append(colorDialog);
 const modesUI=[...colorDialog.querySelectorAll('[data-mode]')], host=colorDialog.querySelector('.mark-palette'),apply=colorDialog.querySelector('[data-apply]');
@@ -27595,6 +27612,35 @@ function addMarkSwitch(header,caption,checked,onChange){
  input.onchange=()=>{onChange(input.checked);touchFeedback(10);};label.append(input,caption);header.append(label);
  return input;
 }
+// Per-opening UI state only. The two drafts never contain lock state.
+const pickerLocks=[true,true];
+function addPickerLock(panel,palette,slot){
+ const find=s=>panel.querySelector(s),row=find('.clcp-hex-row'),sv=find('.clcp-sv');
+ const zone=document.createElement('div'),button=document.createElement('button');
+ zone.className='mark-picker-zone';
+ zone.append(sv,find('.clcp-sr'),find('.clcp-range-row'),find('.clcp-value-row'));
+ palette.after(row,zone);
+ button.type='button';button.className='mark-picker-lock';
+ button.innerHTML='選色盤鎖<span class="mark-lock-badge"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path/><path d="M12 15v2"/></svg><span></span></span>';
+ row.append(button);
+ const shackle=button.querySelector('path'),status=button.querySelector('span span');
+ function paint(){
+   const locked=pickerLocks[slot];
+   button.setAttribute('aria-pressed',String(locked));
+   shackle.setAttribute('d',locked?'M7 10V7a5 5 0 0 1 10 0v3':'M7 10V7a5 5 0 0 1 10 0');
+   status.textContent=locked?'已鎖住':'已解鎖';
+   zone.dataset.locked=String(locked);
+   sv.tabIndex=locked?-1:0;sv.setAttribute('aria-disabled',String(locked));
+   for(const control of zone.children)control.inert=locked;
+   for(const range of zone.querySelectorAll('input'))range.disabled=locked;
+ }
+ button.onclick=event=>{
+   if(!button.isConnected||!colorDialog.open||touchSlid(button))return;
+   pickerLocks[slot]=!pickerLocks[slot];paint();
+   const tap=buttonTouch(event);if(tap)touchFeedback(10,'',tap);
+ };
+ paint();
+}
 function setMode(next){
  const keepScroll=colorDialog.scrollTop;
  if(picker&&colorDialog.open){if(!picker.validate())return;modeDrafts.set(custom,{draft,draftShape,inherit})}
@@ -27629,6 +27675,7 @@ function setMode(next){
  const colorReset=panel.querySelector('[data-clcp-reset]');
  const head=colorReset.parentElement;
  head.after(palette);
+ addPickerLock(panel,palette,Number(custom));
  if(custom){
    colorReset.hidden=true;
    colorSwitch=addMarkSwitch(head,'跟隨預設顏色',inherit,checked=>{
@@ -27692,7 +27739,7 @@ function openMark(b){
    defaultInk=/^#[0-9a-f]{6}$/i.test(ink||'')?ink.toUpperCase():factoryInk;
    defaultShape=validShape(shape)?shape:'star';
  }catch{originalPrefs=null}
- modeDrafts.clear();const mark=markParts(baseMark);setMode(!!(mark.shape||mark.color));colorDialog.showModal();
+ modeDrafts.clear();pickerLocks.fill(true);setMode(true);colorDialog.showModal();colorDialog.scrollTop=0;
 }
 gutter.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-mark-id]');if(b){
  e.preventDefault();
@@ -27732,7 +27779,7 @@ colorDialog.addEventListener('close',()=>{
    toastEl.classList.remove('show');
    toastHome.append(toastEl);
  }
- stopIconDrag();picker?.destroy();picker=null;modeDrafts.clear();originalPrefs=null;schedule()});
+ stopIconDrag();picker?.destroy();picker=null;modeDrafts.clear();pickerLocks.fill(true);originalPrefs=null;schedule()});
 let frame=0;
 const schedule=()=>{if(!frame)frame=requestAnimationFrame(layout)};
 const track=document.createElement('div');
