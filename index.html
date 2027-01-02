@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02E";
+const APP_VERSION = "2027.01.02F";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -28561,14 +28561,50 @@ function defaultImageTitle(rows){
 function imageDefaults(shot){
  return {...readExportStyle(),title:defaultImageTitle(shot.rows),group:'none'};
 }
-function openExport(){
- shot=snapshot();if(!shot.fs.length)return;hideMenu(false);
- const options=imageDefaults(shot);
- const districtOption=groupSelect.querySelector('option[value="district"]');
- districtOption.hidden=districtOption.disabled=shot.fs.includes('planUnit');
- dialog.removeAttribute('data-pointer-focus');
- field.value=options.title;groupSelect.value=options.group;ink.value=options.ink;density.value=options.density;
- stage.classList.remove('ix-large');dialog.querySelector('.ix-zoom').textContent='放大檢視';if(!renderPreview())return;dialog.showModal();dialog.querySelector('.ix-close').focus();touchFeedback(10);
+// Keep the original gesture for Clipboard.write, but give the working notice a paint first.
+let outputBusy=false;
+function outputSelection(){
+ if(outputBusy||menu.hidden||!on()||!selection.size)return null;
+ let content=false;
+ for(const td of painted)if(td.isConnected&&td.textContent.trim()){content=true;break;}
+ if(!content){
+   report('沒有可複製的內容');return null;
+ }
+ const selected=[...selection],list=items,body=table.querySelector('.tbody-wrap');
+ return ()=>{
+   if(!on()||list!==items||!body?.isConnected||selection.size!==selected.length||!selected.every(k=>selection.has(k)))
+     throw Error('選取範圍已變更，請重新選取');
+   const data=snapshot();
+   if(!data.fs.length||data.counts.reduce((a,b)=>a+b,0)!==selected.length)throw Error('請重新選取儲存格');
+   return data;
+ };
+}
+function paintOutputNotice(){
+ return new Promise(resolve=>{
+   let frame,done=false;
+   const next=()=>{if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(frame);resolve();};
+   const timer=setTimeout(next,200);
+   frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(next);});
+ });
+}
+async function openExport(event){
+ const capture=outputSelection();if(!capture||dialog.open)return;
+ outputBusy=true;hideMenu(false);
+ completedTouch(buttonTouch(event),10);
+ const notice=toast('正在準備圖片…',null,null,false,'working');
+ try{
+  await paintOutputNotice();
+  if(notice!==noticeRevision||!menu.hidden)return;
+  shot=capture();
+  const options=imageDefaults(shot);
+  const districtOption=groupSelect.querySelector('option[value="district"]');
+  districtOption.hidden=districtOption.disabled=shot.fs.includes('planUnit');
+  dialog.removeAttribute('data-pointer-focus');
+  field.value=options.title;groupSelect.value=options.group;ink.value=options.ink;density.value=options.density;
+  stage.classList.remove('ix-large');dialog.querySelector('.ix-zoom').textContent='放大檢視';if(!renderPreview())return;
+  dialog.showModal();dialog.querySelector('.ix-close').focus();
+ }catch(err){if(notice===noticeRevision)report(err.message);}
+ finally{outputBusy=false;clearOwnedNotice(notice);}
 }
 function renderPreview(){
  try{draw();dialog.querySelector('.ix-download').disabled=false;return true;}
@@ -28586,43 +28622,60 @@ const copyButtons=actions.querySelectorAll('[data-copy-image]');
 async function copySelectedImage(event){
  const button=event.currentTarget;
  if(button.disabled||button.hidden)return;
- const group=button.dataset.copyImage;
+ const capture=outputSelection();if(!capture)return;
+ const group=button.dataset.copyImage,ticket=buttonTouch(event);
  hideMenu(true);
- if(!navigator.clipboard?.write||!window.ClipboardItem){
-   report('此瀏覽器無法複製圖片，請使用「匯出圖片」下載 PNG');return;
+ const unavailable='此瀏覽器無法複製圖片，請使用「匯出圖片」下載 PNG';
+ const denied='無法複製圖片，請確認剪貼簿權限或使用「匯出圖片」';
+ if(typeof navigator.clipboard?.write!=='function'||typeof window.ClipboardItem!=='function'||
+    (typeof ClipboardItem.supports==='function'&&!ClipboardItem.supports('image/png'))){
+    report(unavailable);return;
  }
- const copyTicket=feedbackTicket();
+ outputBusy=true;
  copyButtons.forEach(b=>{b.disabled=true;});
- const canvas=document.createElement('canvas');
- let renderingError;
+ let canvas,notice,settled=false,renderingError;
  try{
-   // Register the clipboard write in the click handler, before rendering or PNG encoding.
-   const png=Promise.resolve().then(()=>{
-     const data=snapshot();
-     if(!data.fs.length)throw new Error('請先選取儲存格');
+   const png=paintOutputNotice().then(async()=>{
+     if(settled)throw Error(denied);
+     const data=capture();
+     canvas=document.createElement('canvas');
      drawImageSheet(data,canvas,{...imageDefaults(data),group});
      return pngBlob(canvas);
    });
    png.catch(err=>{renderingError=err;});
-   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-   report('已複製圖片，可直接貼上');touchFeedback(15,'',copyTicket);
+   const writing=navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+   completedTouch(ticket,15);
+   notice=toast('正在複製圖片…',null,null,false,'working');
+   await Promise.all([writing,png]);
+   if(notice===noticeRevision)report('已複製圖片，可直接貼上');
  }catch(err){
-   report(renderingError?.message||'無法複製圖片，請確認剪貼簿權限或使用「匯出圖片」');
+   if(notice==null||notice===noticeRevision)report(renderingError?.message||denied);
  }finally{
-   canvas.width=canvas.height=1;copyButtons.forEach(b=>{b.disabled=false;});
+   settled=true;
+   if(canvas)canvas.width=canvas.height=1;
+   outputBusy=false;copyButtons.forEach(b=>{b.disabled=false;});
  }
 }
 copyButtons.forEach(b=>b.addEventListener('click',copySelectedImage));
 exportBtn.onclick=openExport;dialog.querySelector('.ix-close').onclick=()=>dialog.close();field.oninput=renderPreview;groupSelect.onchange=renderPreview;
 dialog.querySelector('.ix-zoom').onclick=e=>{e.target.textContent=stage.classList.toggle('ix-large')?'符合視窗':'放大檢視';touchFeedback(10);};
-dialog.querySelector('.ix-download').onclick=async()=>{
- const exportTicket=feedbackTicket();
+let downloading=false;
+dialog.querySelector('.ix-download').onclick=async event=>{
+ const btn=event.currentTarget,current=shot;
+ if(downloading||!current||!dialog.open||btn.disabled)return;
+ const ticket=buttonTouch(event);
+ downloading=true;btn.textContent='正在產生 PNG…';
+ try{
  if(!field.value.trim()){field.value=defaultImageTitle(shot.rows);draw();}
  const filename=field.value.trim().replace(/[\\/:*?"<>|]/g,'_')+'.png';
- try{
-   const url=URL.createObjectURL(await pngBlob(cv)),link=document.createElement('a');
-   link.download=filename;link.href=url;link.click();touchFeedback(15,'',exportTicket);setTimeout(()=>URL.revokeObjectURL(url),1200);
- }catch(err){report(err.message);}
+   const pending=pngBlob(cv);
+   completedTouch(ticket,15);
+   const blob=await pending;
+   if(!dialog.open||shot!==current)return;
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.download=filename;link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+ }catch(err){if(dialog.open&&shot===current)dialog.querySelector('small').textContent=err.message;}
+ finally{downloading=false;btn.textContent='下載 PNG';}
 };
 
 
@@ -28976,7 +29029,11 @@ window.addEventListener('keydown',e=>{
  }
 },true);
 
- function selectedMatrix(){const all=rows().map(r=>r.dataset.id),fields=keys();const chosen=[...selection].map(JSON.parse);return {ids:all.filter(id=>chosen.some(pair=>pair[0]===id)),fs:fields.filter(f=>chosen.some(pair=>pair[1]===f))}}
+ function selectedMatrix(){
+  const ids=new Set(),fields=new Set();
+  for(const k of selection){const [id,f]=JSON.parse(k);ids.add(id);fields.add(f);}
+  return {ids:rows().map(r=>r.dataset.id).filter(id=>ids.has(id)),fs:keys().filter(f=>fields.has(f))};
+ }
  const richType='application/x-community-overview-cells-v1';
  const slot=COMMUNITY_PROPERTY_LINK_SLOT, urlKey=linkUrlField(slot), noneKey='linkNone'+slot;
  const noteKeys=['note','note2','note3','t1','t2','t3','noteOrder','noteFont1','noteFont2','noteFont3'];
@@ -28999,20 +29056,33 @@ window.addEventListener('keydown',e=>{
   const text=cells.map(line=>line.map(cell=>escape(cell?.value??'')).join('\t')).join('\r\n');
   return {text,meta:JSON.stringify({version:1,fields:fs,cells})};
  }
+ let menuCopy=null;
  window.addEventListener('copy',e=>{
   if(!on()||!selection.size||document.activeElement!==table)return;
   halt(e);
+  if(outputBusy||!e.clipboardData)return;
   try{
+   if(menuCopy){
+    completedTouch(menuCopy.ticket,15);
+    menuCopy.notice=toast('正在複製文字…',null,null,false,'working');
+   }
    const clip=collectClipboard();
    e.clipboardData.setData('text/plain',clip.text);
-   e.clipboardData.setData(richType,clip.meta);copiedRange=true;
-   report('已複製 '+selection.size+' 格');if(menuCopy)touchFeedback(15);
+   e.clipboardData.setData(richType,clip.meta);
+   if(menuCopy)menuCopy.ready=true;
+   else{copiedRange=true;report('已複製 '+selection.size+' 格');}
   }catch(err){report(err.message)}
  },true);
-let menuCopy=false;
- menu.querySelector('[data-copy]').onclick=()=>{
+ menu.querySelector('[data-copy]').onclick=event=>{
+  if(!outputSelection()||menuCopy)return;
+  const cmd=menuCopy={ticket:buttonTouch(event)};
   hideMenu(true);
-  menuCopy=true;try{if(!document.execCommand('copy'))report('按 Ctrl+C 複製所選範圍');}finally{menuCopy=false;}
+  try{
+   const ok=document.execCommand('copy')&&cmd.ready;
+   if(ok)copiedRange=true;
+   if(cmd.notice==null||cmd.notice===noticeRevision)report(ok?'已複製 '+selection.size+' 格':'按 Ctrl+C 複製所選範圍');
+  }catch{if(cmd.notice==null||cmd.notice===noticeRevision)report('無法複製文字，請再試一次');}
+  finally{menuCopy=null;}
  };
  function parse(text){const out=[];let row=[],v='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&(quoted||!v)){if(quoted&&text[i+1]==='"'){v+='"';i++}else quoted=!quoted}
   else if(!quoted&&(c==='\t'||c==='\r'||c==='\n')){row.push(v);v='';if(c!=='\t'){if(c==='\r'&&text[i+1]==='\n')i++;out.push(row);row=[];if(i===text.length-1)return out}}else v+=c}
