@@ -19,7 +19,7 @@ try{
 <link rel="manifest" id="propertyManifest">
 <script>
 'use strict';
-const APP_VERSION = "2027.01.02D";
+const APP_VERSION = "2027.01.02E";
 // A drive path is shared by the two link editors; the actual opener is device-specific.
 function communityLocalFilePath(input) {
   let path = String(input ?? '').trim();
@@ -10498,9 +10498,12 @@ function prepareJumpRows(body){
       const step=Math.abs(y-last);last=y;
       // Chrome prepaints the nearby rows of a continuous scroll. Avoid
       // invalidating that layout at every accumulated 360px. Keep the
-      // original buffer for the first move, fast jumps and drag selection.
+      // original buffer for the first move and fast jumps. A held touch
+      // advances at most 240px/s with a 32ms cap. Let native prepaint keep
+      // up with these small steps instead of forcing layout mid-selection.
       if(dy<360 || (step<144 && Number.isFinite(previous) &&
-         !tableWrap.classList.contains("bulk-touch-selecting")))return;
+         (!tableWrap.classList.contains("bulk-touch-selecting") ||
+          (step<=10 && window.CommunityBulkSelection?.panningIn(body)))))return;
     }
     const table=body.querySelector('.ptable.windowed'),rows=table?.tBodies[0]?.children;
     if(!rows?.length)return;
@@ -27805,6 +27808,7 @@ function endForModeChange(){
 window.CommunityBulkSelection={
  endForModeChange,
  dragging:()=>!!(gesture||sweep||(tapCell&&!tapCell.awaitClick)),
+ panningIn:body=>!!sweep&&!sweep.mouse&&sweep.pane===body,
  releaseForNote(target){
   const key=cellAt(target);
   if(!copiedRange || !key || selection.has(key) || !target.closest('td.tneedcell') ||
